@@ -1,0 +1,38 @@
+name: Morn website
+on:
+  push:
+    branches: [main]
+    paths: ['site/**', 'scripts/site.mjs', '.github/workflows/pages.yml']
+  workflow_dispatch:
+permissions:
+  pages: write
+  contents: read
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+      - uses: actions/configure-pages@v6.0.0
+      - name: Generate Morn Pages site
+        env:
+          MORN_CONTACT: ${{ vars.MORN_CONTACT }}
+        run: node scripts/site.mjs
+      - uses: actions/upload-pages-artifact@v5.0.0
+        with:
+          path: _site
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5.0.1
+
