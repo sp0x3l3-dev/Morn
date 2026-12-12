@@ -1,0 +1,255 @@
+.accounts-dialog {
+  width: min(430px, 90vw);
+  max-height: min(80vh, 670px);
+  position: fixed;
+  margin: auto;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 24px 100px #000a;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #38373c transparent;
+}
+.accounts-dialog::backdrop {
+  background: #030306b3;
+}
+.accounts-body {
+  position: relative;
+  padding: 25px;
+}
+.accounts-body h2 {
+  margin-right: 28px;
+  font-size: 18px;
+  font-weight: 720;
+  letter-spacing: -0.34px;
+}
+.accounts-body p {
+  color: #aaa9b4;
+  margin: 12px 0 5px;
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+.accounts-body label {
+  display: block;
+  font-size: 12px;
+  font-weight: 650;
+  margin: 18px 0 7px;
+}
+.accounts-body input {
+  width: 100%;
+  height: 42px;
+  padding-inline: 11px;
+  background: var(--base);
+  color: var(--ink);
+  border: 1px solid #424047;
+  border-radius: 10px;
+  font:
+    13px/1.5 Consolas,
+    monospace;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.accounts-body input:focus {
+  outline: 1px solid var(--accent);
+}
+.accounts-body button:disabled {
+  opacity: 0.55;
+}
+.account-primary,
+.account-secondary,
+.account-small,
+.account-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 650;
+  border-radius: 10px;
+  transition:
+    background-color 120ms,
+    filter 120ms;
+}
+.account-primary,
+.account-secondary {
+  width: 100%;
+  min-height: 41px;
+  margin-top: 16px;
+}
+.account-primary {
+  background: var(--accent);
+  color: #200913;
+}
+.account-primary:hover {
+  filter: brightness(1.09);
+}
+.account-secondary,
+.account-small {
+  background: var(--tile);
+}
+.account-secondary {
+  margin-top: 9px;
+}
+.account-small {
+  padding: 7px 11px;
+}
+.account-icon {
+  width: 31px;
+  height: 31px;
+  color: #c3c2cd;
+  flex-shrink: 0;
+}
+.account-secondary:hover,
+.account-small:hover,
+.account-icon:hover {
+  background: #2a292e;
+}
+.account-error {
+  display: flex;
+  gap: 8px;
+  padding: 11px;
+  border: 1px solid #f2839926;
+  border-radius: 10px;
+  background: #391a2559;
+  color: #f7b9c6;
+  font-size: 11.7px;
+  line-height: 1.6;
+  margin-top: 13px;
+}
+.account-error svg {
+  margin-top: 1px;
+  flex: none;
+}
+.account-label strong,
+.player-info strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.account-avatar:has(.player-head) {
+  background: var(--tile);
+}
+.player-head,
+.head-letter {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+.player-head {
+  image-rendering: pixelated;
+  object-fit: cover;
+}
+.head-letter {
+  color: #fff;
+  font-weight: 750;
+}
+.players {
+  margin-block: 7px 0;
+}
+.player {
+  padding: 15px 0;
+  border-bottom: 1px solid var(--line);
+}
+.player:last-child {
+  border: 0;
+  padding-bottom: 0;
+}
+.player > .account-small {
+  margin-top: 10px;
+}
+.player-line {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.player .account-avatar {
+  height: 36px;
+  width: 36px;
+  margin-right: 6px;
+  flex-shrink: 0;
+}
+.player-info {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+.player-info strong {
+  font-size: 13px;
+  font-weight: 700;
+}
+.player-info span {
+  font-size: 11px;
+  color: var(--muted);
+}
+.active-player {
+  color: color-mix(in srgb, var(--accent) 68%, white);
+  font-size: 11px;
+  margin-right: 6px;
+}
+.auth-stage {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #d1cfd7;
+  font-size: 12px;
+  margin: 16px 0;
+}
+.auth-stage svg {
+  color: var(--accent);
+}
+.auth-spin {
+  animation: auth-spin 1.2s linear infinite;
+}
+@keyframes auth-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-spin {
+    animation: none;
+  }
+}
+.device-code {
+  display: flex;
+  align-items: center;
+  background: var(--base);
+  padding: 14px 12px 14px 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  gap: 8px;
+  margin: 16px 0 9px;
+}
+.device-code code {
+  letter-spacing: 0.12em;
+  font:
+    700 23px/1.4 Consolas,
+    monospace;
+  color: color-mix(in srgb, var(--accent) 66%, white);
+  overflow-wrap: anywhere;
+  flex: 1;
+  user-select: all;
+  -webkit-user-select: all;
+}
+.verification-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: #a3a1ae;
+  font-variant-numeric: tabular-nums;
+}
+.verification-uri {
+  user-select: text;
+  -webkit-user-select: text;
+  overflow-wrap: anywhere;
+}
+.accounts-body .device-safety {
+  font-size: 11px;
+  color: #a9a8b3;
+}

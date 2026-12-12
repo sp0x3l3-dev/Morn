@@ -1,0 +1,84 @@
+@import "tailwindcss";
+@import "./home.css";
+@import "./overlays.css";
+@import "./accounts.css";
+@import "./workspace.css";
+
+@theme {
+  --font-sans: "Sora Variable", "Segoe UI", sans-serif;
+  --color-canvas: #09090b;
+  --color-panel: #141316;
+  --color-tile: #1e1d22;
+  --color-ink: #eeeef1;
+  --color-muted: #93939e;
+  --color-rose: #ff5d9a;
+  --color-hot: #ff2d7e;
+  --color-blush: #f590b4;
+}
+
+:root {
+  color-scheme: dark;
+  font-family: var(--font-sans);
+  text-rendering: geometricPrecision;
+  font-synthesis: none;
+  --ink: var(--color-ink);
+  --muted: var(--color-muted);
+  --base: var(--color-canvas);
+  --panel: var(--color-panel);
+  --tile: var(--color-tile);
+  --line: rgb(255 255 255 / 9%);
+  --accent: var(--color-hot);
+  --accent-ink: color-mix(in srgb, var(--accent) 65%, #10070e);
+  --title-height: 30px;
+  --sidebar: 232px;
+  --gap: 13px;
+  --panel-right: 9px;
+  --panel-bottom: 18px;
+  background-color: var(--base);
+  color: var(--ink);
+}
+:root[data-accent="hot"] {
+  --accent: var(--color-hot);
+}
+:root[data-accent="rose"] {
+  --accent: var(--color-rose);
+}
+:root[data-accent="blush"] {
+  --accent: var(--color-blush);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+body {
+  user-select: none;
+  -webkit-user-select: none;
+}
+button {
+  cursor: pointer;
+  font: inherit;
+}
+button:disabled {
+  cursor: wait;
+}
+button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}

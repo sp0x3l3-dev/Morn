@@ -1,0 +1,110 @@
+import { useEffect, useLayoutEffect } from "react"
+import { AnimatePresence, MotionConfig, motion } from "framer-motion"
+import { Accounts } from "./components/Accounts"
+import { useAccountEvents } from "./lib/auth"
+import { Home } from "./components/Home"
+import { LookPicker } from "./components/LookPicker"
+import { Sidebar } from "./components/Sidebar"
+import { TitleBar } from "./components/TitleBar"
+import { Instances, Detail, Editor, Importer } from "./components/Instances"
+import { Settings, Servers, Downloads, Progress, Palette } from "./components/Tools"
+import { Skins } from "./components/Skins"
+import { Discover } from "./components/Discover"
+import { Status } from "./components/Shared"
+import { useUi } from "./lib/store"
+import { useDashboard, useEvents } from "./lib/engine"
+
+export default function App() {
+  useAccountEvents()
+  useEvents()
+  const { modal, appearance, notice, page, selected, go, open } = useUi()
+  const dashboard = useDashboard()
+  const data = dashboard.data
+  const active = data?.instances.find((i) => i.id === selected.id)
+  useLayoutEffect(() => {
+    document.documentElement.dataset.accent = appearance.accent
+    document.documentElement.dataset.logo = appearance.logo
+  }, [appearance])
+  useEffect(() => {
+    function keys(e: KeyboardEvent) {
+      if (modal || (!e.ctrlKey && !e.metaKey)) return
+      switch (e.key.toLowerCase()) {
+        case "k":
+          open("palette")
+          break
+        case "n":
+          open("create")
+          break
+        case "j":
+          go("Downloads")
+          break
+        case ",":
+          go("Settings")
+          break
+        default:
+          return
+      }
+      e.preventDefault()
+    }
+    window.addEventListener("keydown", keys)
+    return () => window.removeEventListener("keydown", keys)
+  }, [modal, go, open])
+
+  return (
+    <MotionConfig reducedMotion={data?.settings.reduced ? "always" : "user"}>
+      <div className="launcher">
+        <TitleBar />
+        <Sidebar />
+        {page === "Home" && data ? (
+          <>
+            <Home />
+            <LookPicker />
+          </>
+        ) : (
+          <main key={page}>
+            <motion.div
+              className="surface page"
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.14 }}
+            >
+              <Status query={dashboard} />
+              {data && (
+                <>
+                  {page === "Instances" && <Instances />}
+                  {page === "Detail" && (active ? <Detail key={active.id} i={active} /> : <Instances />)}
+                  {page === "Discover" && <Discover />}
+                  {page === "Skins" && <Skins />}
+                  {page === "Settings" && <Settings data={data} />}
+                  {page === "Servers" && <Servers s={data.settings} />}
+                  {page === "Downloads" && <Downloads data={data} />}
+                </>
+              )}
+            </motion.div>
+          </main>
+        )}
+        {page !== "Downloads" && <Progress mini />}
+        {modal === "account" && <Accounts />}
+        {modal === "palette" && <Palette />}
+        {modal === "create" && <Editor />}
+        {modal === "import" && <Importer />}
+        <div role="status" className="notice-area">
+          <AnimatePresence initial={false}>
+            {notice && (
+              <motion.div
+                key={notice}
+                className="notice"
+                initial={{ opacity: 0, y: 5 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.14 }}
+              >
+                {notice}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      </div>
+    </MotionConfig>
+  )
+}

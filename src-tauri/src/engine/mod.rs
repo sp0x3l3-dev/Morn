@@ -1,0 +1,696 @@
+mod content;
+mod extras;
+mod game;
+mod loaders;
+mod net;
+mod packs;
+pub mod shell;
+mod skins;
+use super::{appearance, auth};
+use anyhow::{anyhow, bail, ensure, Context as _, Result};
+use net::FileSpec;
+use rusqlite::{params, Connection, OptionalExtension};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex,
+    },
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
+use tauri::{AppHandle, Emitter, Manager};
+use tauri_plugin_dialog::DialogExt;
+use uuid::Uuid;
+
+fn now() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs() as i64
+}
+fn string<'a>(v: &'a Value, k: &str) -> Result<&'a str> {
+    v[k].as_str()
+        .filter(|s| !s.is_empty())
+        .with_context(|| format!("Missing {k}"))
+}
+fn items(v: &Value) -> &[Value] {
+    v.as_array().map_or(&[], Vec::as_slice)
+}
+fn leaf(s: &str) -> Result<&str> {
+    ensure!(
+        !s.trim().is_empty()
+            && s.len() <= 250
+            && !s.contains(['/', '\\', ':', '\0', '*', '?', '"', '<', '>', '|'])
+            && !s.ends_with(['.', ' '])
+            && !s.chars().any(char::is_control),
+        "Invalid file name"
+    );
+    let name = s
+        .split('.')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_ascii_uppercase();
+    ensure!(
+        !matches!(name.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+            && !(name.len() == 4
+                && (name.starts_with("COM") || name.starts_with("LPT"))
+                && name.as_bytes()[3].is_ascii_digit()),
+        "Reserved file name"
+    );
+    Ok(s)
+}
+fn identifier(s: &str) -> Result<&str> {
+    leaf(s)?;
+    ensure!(
+        s.bytes()
+            .all(|c| c.is_ascii_alphanumeric() || b"-_.+".contains(&c)),
+        "Invalid identifier"
+    );
+    Ok(s)
+}
+fn safe(root: &Path, path: &str) -> Result<PathBuf> {
+    let mut p = root.to_owned();
+    for piece in path.split('/') {
+        p.push(leaf(piece)?);
+        ensure!(
+            !p.is_symlink(),
+            "Symlinks are not permitted in managed paths"
+        )
+    }
+    Ok(p)
+}
+fn directory(p: PathBuf) -> Result<PathBuf> {
+    ensure!(!p.is_symlink(), "Cannot use a linked folder");
+    fs::create_dir_all(&p)?;
+    Ok(p)
+}
+fn read_json(p: &Path) -> Result<Value> {
+    Ok(serde_json::from_reader(fs::File::open(p)?)?)
+}
+fn pick(app: &AppHandle, extensions: &[&str]) -> Result<PathBuf> {
+    let path = app
+        .dialog()
+        .file()
+        .add_filter("Choose file", extensions)
+        .blocking_pick_file()
+        .context("Selection cancelled")?
+        .into_path()
+        .map_err(|_| anyhow!("Choose a local file"))?;
+    ensure!(
+        path.extension()
+            .is_some_and(|x| extensions.iter().any(|ext| x.eq_ignore_ascii_case(ext))),
+        "Unsupported file extension"
+    );
+    Ok(path)
+}
+
+#[derive(Clone, Deserialize, Serialize, Default)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+struct Instance {
+    id: String,
+    name: String,
+    version: String,
+    loader: String,
+    loader_version: String,
+    group: String,
+    pinned: bool,
+    icon: String,
+    ram: u32,
+    java: String,
+    jvm: String,
+    env: String,
+    pre: String,
+    post: String,
+    quick: String,
+    profile: String,
+    last_played: i64,
+    mod_count: usize,
+    automatic_backup: bool,
+}
+impl Instance {
+    fn validate(&self) -> Result<()> {
+        ensure!(
+            !self.name.trim().is_empty() && self.name.len() <= 120,
+            "Enter a name of 1–120 bytes"
+        );
+        identifier(&self.version)?;
+        ensure!(
+            matches!(
+                self.loader.as_str(),
+                "Vanilla" | "Fabric" | "Quilt" | "Forge" | "NeoForge"
+            ),
+            "Unknown loader"
+        );
+        if !self.loader_version.is_empty() {
+            identifier(&self.loader_version)?;
+        }
+        ensure!(
+            self.ram == 0 || (512..=65536).contains(&self.ram),
+            "Choose between 512 and 65536 MB"
+        );
+        Ok(())
+    }
+}
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields, rename_all = "camelCase")]
+struct Settings {
+    root: String,
+    ram: u32,
+    java: String,
+    jvm: String,
+    proxy: String,
+    language: String,
+    reduced: bool,
+    discord: bool,
+    tray: bool,
+    notifications: bool,
+    backups: u32,
+    servers: Vec<String>,
+}
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            root: String::new(),
+            ram: 4096,
+            java: String::new(),
+            jvm: String::new(),
+            proxy: String::new(),
+            language: "en".into(),
+            reduced: false,
+            discord: false,
+            tray: false,
+            notifications: true,
+            backups: 5,
+            servers: vec![],
+        }
+    }
+}
+#[derive(Serialize, Default, Clone)]
+struct Metrics {
+    label: String,
+    done: u64,
+    total: u64,
+    speed: u64,
+    paused: bool,
+}
+#[derive(Default)]
+pub struct Work {
+    gate: tokio::sync::Mutex<()>,
+    current: Mutex<Option<Arc<Job>>>,
+    waiting: Mutex<Vec<(String, String)>>,
+    pub tray: AtomicBool,
+}
+struct Job {
+    app: AppHandle,
+    paused: AtomicBool,
+    stop: AtomicBool,
+    metrics: Mutex<Metrics>,
+    key: String,
+}
+impl Job {
+    fn check(&self) -> Result<()> {
+        loop {
+            ensure!(!self.stop.load(Ordering::Relaxed), "Operation cancelled");
+            if !self.paused.load(Ordering::Relaxed) {
+                return Ok(());
+            }
+            std::thread::sleep(Duration::from_millis(160));
+        }
+    }
+    fn progress(&self, label: &str, done: u64, total: u64, speed: u64) {
+        let m = Metrics {
+            label: label.into(),
+            done,
+            total,
+            speed,
+            paused: self.paused.load(Ordering::Relaxed),
+        };
+        *self.metrics.lock().unwrap() = m.clone();
+        let _ = self.app.emit("morn-progress", m);
+    }
+    fn phase(&self, s: &str) {
+        self.progress(s, 0, 0, 0)
+    }
+}
+struct Context {
+    app: AppHandle,
+    db: Connection,
+    root: PathBuf,
+    config: Settings,
+    http: reqwest::blocking::Client,
+    job: Arc<Job>,
+}
+fn database(app: &AppHandle) -> Result<Connection> {
+    let db = appearance::open(app).map_err(anyhow::Error::msg)?;
+    db.execute_batch(
+        "CREATE TABLE IF NOT EXISTS instances(id TEXT PRIMARY KEY, body TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS web_cache(url TEXT PRIMARY KEY, stamp INTEGER,bytes BLOB);
+    CREATE TABLE IF NOT EXISTS history(stamp INTEGER,label TEXT, result TEXT);
+    CREATE TABLE IF NOT EXISTS skins(id TEXT PRIMARY KEY,body TEXT);
+    CREATE TABLE IF NOT EXISTS logs(instance TEXT,line TEXT);",
+    )?;
+    Ok(db)
+}
+fn settings(db: &Connection) -> Result<Settings> {
+    let raw: Option<String> = db
+        .query_row("SELECT value FROM settings WHERE key='launcher'", [], |r| {
+            r.get(0)
+        })
+        .optional()?;
+    Ok(raw
+        .as_deref()
+        .map(serde_json::from_str)
+        .transpose()?
+        .unwrap_or_default())
+}
+fn all(db: &Connection) -> Result<Vec<Instance>> {
+    let mut stmt = db.prepare("SELECT body FROM instances ORDER BY rowid")?;
+    let rows = stmt.query_map([], |r| r.get::<_, String>(0))?;
+    let mut list: Vec<Instance> = rows
+        .map(|r| Ok(serde_json::from_str(&r?)?))
+        .collect::<Result<_>>()?;
+    list.sort_by_key(|i| std::cmp::Reverse((i.pinned, i.last_played)));
+    Ok(list)
+}
+impl Context {
+    fn new(app: AppHandle, job: Arc<Job>) -> Result<Self> {
+        let db = database(&app)?;
+        let config = settings(&db)?;
+        let root = directory(if config.root.is_empty() {
+            app.path().app_local_data_dir()?.join("launcher")
+        } else {
+            PathBuf::from(&config.root)
+        })?;
+        let http = net::client(&config.proxy)?;
+        let context = Self {
+            app,
+            db,
+            root,
+            http,
+            job,
+            config,
+        };
+        if context.db.query_row(
+            "SELECT count(*) FROM settings WHERE key='starter.v1'",
+            [],
+            |r| r.get::<_, i32>(0),
+        )? == 0
+        {
+            let tx = context.db.unchecked_transaction()?;
+            if tx.execute(
+                "INSERT OR IGNORE INTO settings VALUES('starter.v1','1')",
+                [],
+            )? != 0
+                && all(&tx)?.is_empty()
+            {
+                for (name, loader, version) in [
+                    ("Survival", "Fabric", "1.21.11"),
+                    ("PvP Practice", "Vanilla", "1.21.11"),
+                    ("Modded Test", "NeoForge", "1.21.1"),
+                ] {
+                    context.save(&Instance {
+                        id: Uuid::new_v4().to_string(),
+                        name: name.into(),
+                        loader: loader.into(),
+                        version: version.into(),
+                        automatic_backup: true,
+                        ..Default::default()
+                    })?;
+                }
+            }
+            tx.commit()?;
+        }
+        Ok(context)
+    }
+    fn instance(&self, id: &str) -> Result<Instance> {
+        Uuid::parse_str(id)?;
+        let s: String = self
+            .db
+            .query_row("SELECT body FROM instances WHERE id=?1", [id], |r| r.get(0))
+            .context("Select an instance first")?;
+        let instance: Instance = serde_json::from_str(&s)?;
+        ensure!(instance.id == id, "Invalid instance record");
+        instance.validate()?;
+        Ok(instance)
+    }
+    fn dir(&self, i: &Instance) -> Result<PathBuf> {
+        Uuid::parse_str(&i.id)?;
+        safe(&self.root, &format!("instances/{}", i.id))
+    }
+    fn save(&self, i: &Instance) -> Result<()> {
+        i.validate()?;
+        let home = directory(self.dir(i)?)?;
+        for path in ["mods", "resourcepacks", "shaderpacks", "saves", "config"] {
+            directory(safe(&home, path)?)?;
+        }
+        self.db.execute(
+            "INSERT OR REPLACE INTO instances VALUES(?1,?2)",
+            params![i.id, serde_json::to_string(i)?],
+        )?;
+        Ok(())
+    }
+    fn configure(&self, mut s: Settings) -> Result<()> {
+        s.root = self.config.root.clone();
+        ensure!(
+            (512..=65536).contains(&s.ram) && (1..=30).contains(&s.backups),
+            "Check memory and backup retention"
+        );
+        if !s.proxy.is_empty() {
+            let u = reqwest::Url::parse(&s.proxy)?;
+            ensure!(
+                u.username().is_empty()
+                    && u.password().is_none()
+                    && matches!(u.scheme(), "http" | "https" | "socks5" | "socks5h"),
+                "Use a proxy URL without credentials"
+            );
+            net::client(&s.proxy)?;
+        }
+        self.write_settings(&s)
+    }
+    fn write_settings(&self, s: &Settings) -> Result<()> {
+        self.db.execute(
+            "INSERT OR REPLACE INTO settings VALUES('launcher',?1)",
+            [serde_json::to_string(s)?],
+        )?;
+        if s.tray && self.app.tray_by_id("morn").is_none() {
+            bail!("The system tray could not start on this desktop.")
+        }
+        Ok(())
+    }
+    fn dashboard(&self) -> Result<Value> {
+        let mut entries = all(&self.db)?;
+        for i in &mut entries {
+            i.mod_count = fs::read_dir(self.dir(i)?.join("mods"))
+                .into_iter()
+                .flatten()
+                .flatten()
+                .filter(|f| f.path().extension().is_some_and(|e| e == "jar"))
+                .count();
+        }
+        let history=self.db.prepare("SELECT stamp,label,result FROM history ORDER BY rowid DESC LIMIT 50")?.query_map([],|r|Ok(json!({"time":r.get::<_,i64>(0)?,"label":r.get::<_,String>(1)?,"result":r.get::<_,String>(2)?})))?.collect::<rusqlite::Result<Vec<_>>>()?;
+        let work = self.app.state::<Work>();
+        let queue = work.waiting.lock().unwrap().clone();
+        let metrics = work
+            .current
+            .lock()
+            .unwrap()
+            .as_ref()
+            .map(|j| (j.key.clone(), j.metrics.lock().unwrap().clone()));
+        Ok(
+            json!({"instances":entries,"settings":self.config,"root":self.root,"history":history,"queue":queue,"job":metrics,"discordConfigured":option_env!("MORN_DISCORD_ID").is_some(),"support":option_env!("MORN_REPOSITORY").is_some(),"updater":option_env!("MORN_UPDATER_URL").is_some()&&option_env!("MORN_UPDATER_PUBLIC_KEY").is_some()}),
+        )
+    }
+}
+#[derive(Deserialize, Debug, Copy, Clone)]
+#[serde(rename_all = "camelCase")]
+pub enum Action {
+    Dashboard,
+    Versions,
+    Loaders,
+    Create,
+    Edit,
+    Delete,
+    Clone,
+    Icon,
+    Folder,
+    Launch,
+    Prepare,
+    Settings,
+    MoveFolder,
+    Search,
+    Project,
+    Install,
+    Content,
+    Toggle,
+    Lock,
+    Remove,
+    Updates,
+    Update,
+    Rollback,
+    Performance,
+    Export,
+    Import,
+    Share,
+    Receive,
+    Worlds,
+    Backup,
+    Restore,
+    Logs,
+    Ping,
+    Skins,
+    SkinFile,
+    SkinFind,
+    SkinApply,
+    SkinDelete,
+    Cape,
+    SaveSkin,
+}
+#[derive(Deserialize)]
+pub struct Request {
+    action: Action,
+    #[serde(default)]
+    id: String,
+    #[serde(default)]
+    args: Value,
+}
+impl Context {
+    fn run(&self, r: &Request) -> Result<Value> {
+        use Action::*;
+        let a = &r.args;
+        match r.action {
+            Dashboard => return self.dashboard(),
+            Versions => return game::versions(self),
+            Loaders => return loaders::versions(self, string(a, "loader")?, string(a, "version")?),
+            Settings => self.configure(serde_json::from_value(a.clone())?)?,
+            MoveFolder => return extras::move_root(self),
+            Ping => return extras::ping(string(a, "server")?),
+            Search | Project => return content::discover(self, r),
+            Skins | SkinFile | SkinFind | SkinApply | SkinDelete | Cape | SaveSkin => {
+                return skins::run(self, r)
+            }
+            Import | Receive => return packs::import(self, r),
+            Create | Edit => {
+                let mut i: Instance = serde_json::from_value(a.clone())?;
+                if matches!(r.action, Create) {
+                    i.id = Uuid::new_v4().to_string();
+                    i.last_played = 0;
+                    i.icon.clear()
+                } else {
+                    let old = self.instance(&r.id)?;
+                    i.id = old.id;
+                    i.last_played = old.last_played;
+                    i.icon = old.icon;
+                }
+                self.save(&i)?;
+                return Ok(json!(i.id));
+            }
+            _ => {
+                let mut i = self.instance(&r.id)?;
+                let dir = self.dir(&i)?;
+                match r.action {
+                    Delete => {
+                        let trash =
+                            directory(self.root.join("trash"))?.join(format!("{}-{}", now(), i.id));
+                        if dir.exists() {
+                            fs::rename(&dir, &trash)?;
+                        }
+                        if let Err(e) = self
+                            .db
+                            .execute("DELETE FROM instances WHERE id=?1", [&i.id])
+                        {
+                            let _ = fs::rename(&trash, &dir);
+                            return Err(e.into());
+                        }
+                    }
+                    Clone => {
+                        i.id = Uuid::new_v4().to_string();
+                        i.name.push_str(" copy");
+                        i.last_played = 0;
+                        i.pinned = false;
+                        packs::copy_tree(&dir, &self.dir(&i)?)?;
+                        self.save(&i)?;
+                        return Ok(json!(i.id));
+                    }
+                    Icon => {
+                        i.icon = skins::icon(&pick(&self.app, &["png"])?)?;
+                        self.save(&i)?;
+                    }
+                    Folder => open::that(dir)?,
+                    Launch | Prepare => {
+                        return game::start(self, &mut i, matches!(r.action, Launch), a)
+                    }
+                    Export | Share => return packs::export(self, &i, r.action),
+                    Worlds | Backup | Restore | Logs => return extras::run(self, &i, r),
+                    Install | Content | Toggle | Lock | Remove | Updates | Update | Rollback
+                    | Performance => return content::run(self, &mut i, r),
+                    _ => unreachable!(),
+                }
+            }
+        }
+        Ok(Value::Null)
+    }
+}
+
+#[tauri::command]
+pub fn control_job(app: AppHandle, key: String, control: String) -> Result<(), String> {
+    let w = app.state::<Work>();
+    let lock = w.current.lock().unwrap();
+    let j = lock
+        .as_ref()
+        .filter(|job| job.key == key)
+        .ok_or("This operation has finished.")?;
+    match control.as_str() {
+        "pause" => j.paused.store(true, Ordering::Relaxed),
+        "resume" => j.paused.store(false, Ordering::Relaxed),
+        "cancel" => j.stop.store(true, Ordering::Relaxed),
+        _ => return Err("Unknown control".into()),
+    }
+    j.metrics.lock().unwrap().paused = j.paused.load(Ordering::Relaxed);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn operate(app: AppHandle, request: Request) -> Result<Value, String> {
+    use Action::*;
+    if matches!(request.action, Launch)
+        && app
+            .state::<Work>()
+            .current
+            .lock()
+            .unwrap()
+            .as_ref()
+            .is_some_and(|j| j.metrics.lock().unwrap().label == "Playing")
+    {
+        return Err("Close the running game before starting another instance.".into());
+    }
+    let fast = matches!(
+        request.action,
+        Dashboard
+            | Versions
+            | Loaders
+            | Search
+            | Project
+            | Content
+            | Worlds
+            | Logs
+            | Ping
+            | Skins
+            | Folder
+            | Share
+            | Updates
+    );
+    let work = app.state::<Work>();
+    let key = Uuid::new_v4().to_string();
+    let label = format!("{:?}", request.action);
+    let job = Arc::new(Job {
+        app: app.clone(),
+        key: key.clone(),
+        paused: AtomicBool::new(false),
+        stop: AtomicBool::new(false),
+        metrics: Mutex::new(Metrics::default()),
+    });
+    let _guard = if fast {
+        None
+    } else {
+        work.waiting
+            .lock()
+            .unwrap()
+            .push((key.clone(), label.clone()));
+        let _ = app.emit("morn-state", ());
+        let guard = work.gate.lock().await;
+        work.waiting.lock().unwrap().retain(|(k, _)| *k != key);
+        *work.current.lock().unwrap() = Some(job.clone());
+        job.phase(&label);
+        let _ = app.emit("morn-state", ());
+        Some(guard)
+    };
+    let handle = app.clone();
+    let is_game = matches!(request.action, Launch);
+    let result=tauri::async_runtime::spawn_blocking(move||->Result<Value>{
+        let ctx=Context::new(handle,job)?;
+        let result=ctx.run(&request);
+        if !fast{
+            let status=match &result{Ok(_)=>"Complete".to_string(),Err(e)=>format!("{e:#}")};
+            let _=ctx.db.execute("INSERT INTO history VALUES(?1,?2,?3)",params![now(),label,status]);
+            let _=ctx.db.execute("DELETE FROM history WHERE rowid NOT IN(SELECT rowid FROM history ORDER BY rowid DESC LIMIT 200)",[]);
+            if is_game&&ctx.config.notifications{shell::notify(&ctx.app,if result.is_ok(){"Game closed"}else{"Launch stopped. See Logs in Morn."});}
+        }
+        result
+    }).await.map_err(|_|"Background task stopped".to_owned()).and_then(|res|res.map_err(|e|format!("{e:#}")));
+    if !fast {
+        *work.current.lock().unwrap() = None;
+        let _ = app.emit("morn-state", ());
+        shell::refresh_menu(&app);
+    }
+    result
+}
+
+#[cfg(test)]
+mod contracts {
+    use super::*;
+    #[test]
+    fn serializes_the_instance_form() {
+        let form = json!({"id":"","name":"Small world","version":"1.21.11","loader":"Vanilla","loaderVersion":"","group":"","icon":"","ram":2048,"java":"","jvm":"","env":"","pre":"","post":"","quick":"","profile":"","automaticBackup":true,"lastPlayed":0,"modCount":0,"pinned":true});
+        let item: Instance = serde_json::from_value(form.clone()).unwrap();
+        item.validate().unwrap();
+        assert_eq!(serde_json::to_value(item).unwrap(), form);
+    }
+    #[test]
+    fn endpoint_names_are_accepted() {
+        for op in [
+            "dashboard",
+            "versions",
+            "loaders",
+            "create",
+            "edit",
+            "delete",
+            "clone",
+            "icon",
+            "folder",
+            "launch",
+            "prepare",
+            "settings",
+            "moveFolder",
+            "search",
+            "project",
+            "install",
+            "content",
+            "toggle",
+            "lock",
+            "remove",
+            "updates",
+            "update",
+            "rollback",
+            "performance",
+            "export",
+            "import",
+            "share",
+            "receive",
+            "worlds",
+            "backup",
+            "restore",
+            "logs",
+            "ping",
+            "skins",
+            "skinFile",
+            "skinFind",
+            "skinApply",
+            "skinDelete",
+            "cape",
+            "saveSkin",
+        ] {
+            serde_json::from_value::<Request>(json!({"action":op,"id":"","args":{}})).unwrap();
+        }
+    }
+    #[test]
+    fn commands_never_accept_path_identifiers_as_instances() {
+        let value: Instance =
+            serde_json::from_value(json!({"name":"Test","version":"../1.0","loader":"Fabric"}))
+                .unwrap();
+        assert!(value.validate().is_err())
+    }
+}

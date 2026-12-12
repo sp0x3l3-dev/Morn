@@ -1,0 +1,217 @@
+import { useEffect } from "react"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { invoke } from "@tauri-apps/api/core"
+import { listen } from "@tauri-apps/api/event"
+import { defaults, type Instance } from "./home"
+import { useAccounts } from "./auth"
+import { useUi } from "./store"
+
+export type Config = {
+  root: string
+  java: string
+  jvm: string
+  ram: number
+  language: string
+  proxy: string
+  discord: boolean
+  notifications: boolean
+  reduced: boolean
+  tray: boolean
+  backups: number
+  servers: string[]
+}
+export type Metrics = { label: string; speed: number; done: number; total: number; paused: boolean }
+export type Dashboard = {
+  instances: Instance[]
+  root: string
+  settings: Config
+  queue: [string, string][]
+  job: [string, Metrics] | null
+  updater: boolean
+  discordConfigured: boolean
+  support: boolean
+  history: { time: number; label: string; result: string }[]
+}
+export type Hit = {
+  project_id: string
+  title: string
+  description: string
+  author: string
+  icon_url: string | null
+  downloads: number
+  project_type: string
+}
+export type Project = {
+  id: string
+  title: string
+  body: string
+  description: string
+  project_type: string
+  gallery: { url: string; title: string | null }[]
+  releases: { id: string; name: string; version_number: string; changelog: string | null }[]
+}
+export type Skin = { id: string; name: string; image: string; variant: "slim" | "classic"; tags: string }
+type FileList = { files: { path: string; project: string | null; locked: boolean }[]; warnings: string[] }
+type Worlds = { worlds: string[]; backups: { key: string; world: string; time: number }[] }
+type Empty = Record<string, never>
+type OnePath = { path: string }
+type Queries = {
+  dashboard: [Empty, Dashboard]
+  versions: [Empty, { id: string; type: string }[]]
+  loaders: [{ loader: string; version: string }, string[]]
+  search: [
+    {
+      query: string
+      kind: string
+      version: string
+      loader: string
+      sort: string
+      category: string
+      offset: number
+    },
+    { hits: Hit[]; total_hits: number },
+  ]
+  project: [{ project: string }, Project]
+  content: [Empty, FileList]
+  worlds: [Empty, Worlds]
+  updates: [Empty, string[][]]
+  logs: [Empty, { log: string; crash: string; hints: string[] }]
+  skins: [Empty, Skin[]]
+  ping: [{ server: string }, { ms: number; online: number; max: number; motd: string }]
+}
+type Results = Queries & {
+  create: [Instance, string]
+  edit: [Instance, string]
+  delete: [Empty, null]
+  clone: [Empty, string]
+  icon: [Empty, null]
+  folder: [Empty, null]
+  launch: [{ quick?: string }, null]
+  prepare: [Empty, { java: number; version: string; main: string }]
+  settings: [Config, null]
+  moveFolder: [Empty, string]
+  install: [{ project: string; version: string; world: string }, number | string]
+  toggle: [OnePath, null]
+  lock: [OnePath, null]
+  remove: [OnePath, null]
+  update: [Empty, number]
+  rollback: [Empty, null]
+  performance: [{ mode: string }, number]
+  export: [Empty, boolean]
+  import: [{ mode: string; version: string }, string]
+  share: [Empty, string]
+  receive: [{ code: string }, string]
+  backup: [{ world: string }, null]
+  restore: [{ key: string }, null]
+  skinFile: [{ name: string; tags: string; variant: string }, string]
+  skinFind: [{ name: string; tags: string }, string]
+  skinApply: [{ skin: string; account: string }, null]
+  skinDelete: [{ skin: string }, null]
+  cape: [{ account: string; cape: string | null }, null]
+  saveSkin: [{ skin: string; name: string; tags: string }, null]
+}
+type Op = keyof Results
+type OptionalArgs = { [K in Op]: Results[K][0] extends Empty ? K : never }[Op]
+function call<K extends Op>(action: K, id: string, args: Results[K][0]) {
+  return invoke<Results[K][1]>("operate", { request: { action, id, args } })
+}
+export function run<K extends OptionalArgs>(action: K, id: string): Promise<Results[K][1] | undefined>
+export function run<K extends Op>(
+  action: K,
+  id: string,
+  args: Results[K][0],
+): Promise<Results[K][1] | undefined>
+export async function run<K extends Op>(action: K, id: string, args: Results[K][0] | Empty = {}) {
+  try {
+    const result = await call(action, id, args as Results[K][0])
+    if (
+      ["create", "edit", "clone", "receive", "import", "install"].includes(action) &&
+      typeof result === "string"
+    ) {
+      const dashboard = await call("dashboard", "", {})
+      const found = dashboard.instances.find((i) => i.id === result)
+      if (found) useUi.setState({ selected: found })
+    }
+    return result
+  } catch (e) {
+    useUi.getState().notify(String(e))
+    return undefined
+  }
+}
+export function useRead<K extends keyof Queries>(
+  action: K,
+  id: string,
+  args: Results[K][0],
+  enabled = true,
+) {
+  return useQuery<Results[K][1]>({
+    queryKey: ["morn", action, id, args],
+    queryFn: () => call(action, id, args),
+    enabled,
+    networkMode: "always",
+    retry: false,
+    staleTime: action === "dashboard" ? 2000 : 15000,
+    refetchInterval:
+      action === "dashboard" ? (q) => ((q.state.data as Dashboard | undefined)?.job ? 1800 : 30000) : false,
+  })
+}
+export function useDashboard() {
+  return useRead("dashboard", "", {})
+}
+export function usePlay() {
+  const { data } = useAccounts()
+  return (i: Instance, quick?: string) => {
+    const ui = useUi.getState()
+    ui.select(i)
+    if (!data?.accounts.some((p) => p.active && p.signedIn)) {
+      ui.open("account")
+      return
+    }
+    void run("launch", i.id, quick === undefined ? {} : { quick })
+  }
+}
+export function useEvents() {
+  const client = useQueryClient()
+  const play = usePlay()
+  const { data } = useDashboard()
+  const selected = useUi((s) => s.selected)
+  useEffect(() => {
+    if (!data) return
+    const found =
+      data.instances.find((i) => i.id === selected.id) ??
+      data.instances.reduce<Instance | undefined>(
+        (a, b) => (!a || a.lastPlayed < b.lastPlayed ? b : a),
+        undefined,
+      )
+    if (found && found !== selected) useUi.setState({ selected: found })
+    if (!found && selected.id) useUi.setState({ selected: defaults() })
+    document.documentElement.dataset.reduced = String(data.settings.reduced)
+    document.documentElement.lang = data.settings.language
+  }, [data, selected])
+  useEffect(() => {
+    const subscriptions = [
+      listen("morn-state", () => {
+        void client.invalidateQueries({ queryKey: ["morn"] })
+      }),
+      listen<Metrics>("morn-progress", ({ payload }) => {
+        client.setQueryData<Dashboard>(["morn", "dashboard", "", {}], (old) =>
+          old?.job ? Object.assign({}, old, { job: [old.job[0], payload] as [string, Metrics] }) : old,
+        )
+      }),
+    ]
+    return () => {
+      subscriptions.forEach(async (task) => {
+        ;(await task.catch(() => undefined))?.()
+      })
+    }
+  }, [client])
+  useEffect(() => {
+    const event = listen<string>("tray-play", ({ payload }) => {
+      const i = data?.instances.find((item) => item.id === payload)
+      if (i) play(i)
+    })
+    return () => {
+      void event.then((remove) => remove()).catch(() => undefined)
+    }
+  }, [data, play])
+}

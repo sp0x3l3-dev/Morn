@@ -1,0 +1,234 @@
+"use strict"
+const { repo, contact } = window.MORN
+const git = repo ? "https://github.com/" + repo : ""
+const main = document.querySelector("main")
+const page = document.body.dataset.page
+const disclaimer =
+  "Not an official Minecraft product, not approved by or associated with Mojang or Microsoft."
+const features = [
+  [
+    "M3 7L12 2L21 7L12 12ZM3 12L12 17L21 12M3 17L12 22L21 17",
+    "Separate instances",
+    "Give each game its own mods, settings and worlds. Switch between Vanilla, Fabric, Quilt, Forge and NeoForge.",
+  ],
+  [
+    "M10 18a8 8 0 1 1 0-16a8 8 0 1 1 0 16M16 16L22 22",
+    "Discover on Modrinth",
+    "Find compatible releases, check dependencies and roll back a mod update.",
+  ],
+  [
+    "M4 4H20V20H4ZM8 9H9V11H8ZM15 9H16V11H15ZM9 16H15",
+    "Skin library",
+    "Look up a username, organize skins with tags and rotate a 3D preview.",
+  ],
+  [
+    "M5 6A9 9 0 1 1 3 14M5 2V7H10M12 7V12L16 14",
+    "World backups",
+    "Keep local snapshots and restore an individual world or a whole instance.",
+  ],
+  [
+    "M4 3H20V21H4ZM8 8L11 11L8 14M13 15H17",
+    "Live console",
+    "Filter the log and check crash reports for missing dependencies or Java issues.",
+  ],
+  [
+    "M12 3V16M7 11L12 16L17 11M4 16V21H20V16",
+    "Verified downloads",
+    "Morn checks file hashes and selects Java for the game version you choose.",
+  ],
+]
+function node(tag, text, parent, cls) {
+  const el = document.createElement(tag)
+  if (cls) el.className = cls
+  if (text !== null) el.textContent = text
+  parent.appendChild(el)
+  return el
+}
+function link(parent, text, url, cls) {
+  const a = node("a", text, parent, cls)
+  a.href = url
+  return a
+}
+function section(title, html) {
+  main.innerHTML = `<section class="text"><h1>${title}</h1>${html}</section>`
+  return main.firstElementChild
+}
+function home() {
+  main.innerHTML = `<section class="hero">
+    <div><h1>Your worlds.<br><em>Your Morn.</em></h1>
+    <p>An independent, open-source launcher for Minecraft: Java Edition. Keep a survival world, a competitive setup and a modded experiment side by side.</p>
+    <div class="controls"><a class="button primary" href="download.html">Download Morn ↓</a><a class="button repo">View source</a></div></div>
+    <a class="screen" href="home.png"><img src="home.png" width="943" height="890" alt="Morn Home showing three isolated instances and the logo picker"></a>
+    </section>
+    <section id="features"><h2>From first install to last save.</h2><div class="grid">${features.map(([path, title, copy]) => `<article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg><h3>${title}</h3><p>${copy}</p></article>`).join("")}</div></section>
+    <section><h2>Inside the launcher</h2><div class="shots">
+      <a href="instances.png"><img loading="lazy" src="instances.png" alt="Morn instance library"></a>
+      <a href="settings.png"><img loading="lazy" src="settings.png" alt="Morn game defaults and appearance settings"></a>
+    </div></section>
+    <section><h2>Questions</h2>
+    <details><summary>Do I need to own Minecraft?</summary><p>Yes. Use a Microsoft account with verified Java Edition access. Morn does not include Minecraft, offer cracked accounts or bypass ownership checks.</p></details>
+    <details><summary>Where are my worlds?</summary><p>Open Instances, select a game and click the folder icon. Saves live in that instance’s saves folder. Keep a separate copy before changing Minecraft versions.</p></details>
+    <details><summary>Can I import a modpack?</summary><p>Use Instances → Import for supported Modrinth packs, CurseForge ZIPs and Prism folders. CurseForge downloads require a local API key. Install only files you trust.</p></details>
+    <details><summary>What does it cost?</summary><p>Morn is free. Minecraft ownership, paid servers and other third-party services are separate.</p></details>
+    <details><summary>Who makes Morn?</summary><p>Morn is an independent project. ${disclaimer}</p></details>
+    </section>`
+}
+async function releases() {
+  const log = page === "changelog"
+  const root = section(
+    log ? "Changelog" : "Download Morn",
+    log
+      ? "<p>Release notes from GitHub.</p>"
+      : "<p>Choose an installer for your computer. Compare the SHA-256 checksum after downloading.</p>",
+  )
+  if (!repo) {
+    node("p", "Local preview. Published builds will appear after GitHub Pages is connected.", root)
+    return
+  }
+  const status = node("p", "Checking GitHub releases…", root)
+  try {
+    const res = await fetch("https://api.github.com/repos/" + repo + "/releases?per_page=30", {
+      signal: AbortSignal.timeout(12000),
+    })
+    if (!res.ok) throw Error()
+    const data = (await res.json()).filter((r) => !r.draft)
+    status.remove()
+    if (log) {
+      for (const r of data) {
+        const card = node("article", null, root, "item")
+        link(card, r.name || r.tag_name, r.html_url)
+        node("small", " · " + new Date(r.published_at).toLocaleDateString(), card)
+        node("div", r.body || "See the release on GitHub.", card, "notes")
+      }
+      if (!data.length) node("p", "No releases have been published yet.", root)
+    } else {
+      const release = data.find((r) => !r.prerelease) ?? data[0]
+      if (!release) {
+        node("p", "Morn is in development. No stable installer has been published yet.", root)
+      } else {
+        let arm = /arm64|aarch64/i.test(navigator.userAgent)
+        try {
+          const info = await navigator.userAgentData?.getHighEntropyValues(["architecture"])
+          if (info) arm = info.architecture === "arm"
+        } catch {}
+        const os = /Windows/i.test(navigator.userAgent)
+          ? "windows"
+          : /Macintosh/.test(navigator.userAgent)
+            ? "macos"
+            : /Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent)
+              ? "linux"
+              : ""
+        const arch = arm ? "arm64" : "x64"
+        const assets = release.assets.filter((a) => /\.(exe|msi|dmg|AppImage|deb)$/i.test(a.name))
+        const score = (a) =>
+          Number(a.name.includes("-" + os + "-")) * 10 +
+          Number(a.name.includes("-" + arch + ".")) * 3 +
+          Number(/\.(exe|AppImage)$/.test(a.name))
+        assets.sort((a, b) => score(b) - score(a))
+        node("h2", release.tag_name, root)
+        if (release.prerelease)
+          node(
+            "p",
+            "Development preview. This build is unsigned. Sign-in requires your own approved application ID. Microsoft and Minecraft login have not been verified live.",
+            root,
+          )
+        for (const asset of assets) {
+          const match = asset.name.match(/-(windows|macos|linux)-(x64|arm64|universal)\.(\w+)$/i)
+          const recommended =
+            asset === assets[0] && match?.[1] === os && (match?.[2] === arch || match?.[2] === "universal")
+          const card = node("div", null, root, recommended ? "download" : "item")
+          const row = node("div", null, card, "bar")
+          const title = match
+            ? { windows: "Windows", linux: "Linux", macos: "macOS" }[match[1]] +
+              " · " +
+              (match[2] === "universal"
+                ? "Apple silicon and Intel"
+                : match[2] === "arm64"
+                  ? "Apple silicon"
+                  : match[1] === "macos"
+                    ? "Intel"
+                    : "x64") +
+              " · " +
+              match[3]
+            : asset.name
+          node("b", title, row)
+          link(
+            row,
+            (recommended ? "Download for this PC" : "Download") +
+              " · " +
+              (asset.size / 1048576).toFixed(1) +
+              " MB",
+            asset.browser_download_url,
+            recommended ? "button primary" : "button",
+          )
+          if (/^sha256:[0-9a-f]{64}$/i.test(asset.digest || ""))
+            node("code", "SHA-256  " + asset.digest.slice(7), card)
+          else {
+            const sums = release.assets.find((a) => a.name === "SHA256SUMS.txt")
+            if (sums) link(card, "View SHA-256 checksums", sums.browser_download_url)
+          }
+        }
+        if (!assets.length) node("p", "No installers are attached to this release.", root)
+        node(
+          "p",
+          "Mac users can check the chip under About This Mac. Windows may warn about an unsigned or unfamiliar installer. Check its source, publisher and checksum before deciding whether to run it. Never disable security protections.",
+          root,
+        )
+      }
+    }
+  } catch {
+    status.textContent = "GitHub release information is unavailable. Check the releases directly."
+  }
+  link(root, "All GitHub releases", git + "/releases", "button")
+}
+function privacy() {
+  const root = section(
+    "Privacy",
+    `<p>Morn is maintained by the owner of the GitHub project linked below. This policy covers the launcher and its download site.</p>
+    <h2>Files on your device</h2>
+    <p>The launcher stores preferences, public profile details, skin images, game files, backups and recent activity locally. Microsoft refresh credentials use the operating system credential store. Session tokens are held in memory while needed. Sign out in Accounts to remove local sign-in data. Your Microsoft browser session is separate.</p>
+    <p>Local files remain until you remove them. Instance deletion moves files to the launcher trash folder. Moving folders leaves a safety copy. Backup counts follow your settings. To remove all local data, sign out, close Morn, then remove its launcher folder, local application data and any copies you made.</p>
+    <h2>Network services</h2>
+    <p>Sign-in connects directly to Microsoft, Xbox and Minecraft services. Morn sends the game session to the local Minecraft process. The project website does not collect game tokens. Mods can run with your permissions. Use trusted files only.</p>
+    <p>Minecraft, Adoptium, loader repositories, Modrinth and optionally CurseForge receive the requests needed for your downloads. Searches include the query and filters. Skin lookup sends the requested username to Mojang. Servers you ping or join receive your connection address. Optional Discord activity shares the instance name with Discord.</p>
+    <p>GitHub hosts the website, downloads, update metadata and issue tracker. Hosts receive connection information, including IP addresses. GitHub retains information under its <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">privacy statement</a>. This site sets no analytics cookies. Morn sends no automatic crash reports.</p>
+    <h2>Support and your choices</h2>
+    <p>GitHub issues are public. Remove usernames, files, private server addresses and tokens before posting. Maintainers use reports to resolve bugs and maintain project security. Reports remain in the public project history until removed. Where applicable, the basis for project support and security is legitimate interests. Third-party services may process information in other countries under their own policies.</p>
+    <p>You can request access, correction, deletion or restriction of data held by the maintainer, object where applicable, or contact your local data protection authority. Use the private contact below for personal information.</p>`,
+  )
+  if (contact) link(root, contact, "mailto:" + contact)
+  else if (git)
+    link(
+      root,
+      "Contact the repository owner via their GitHub profile",
+      "https://github.com/" + repo.split("/")[0],
+    )
+}
+function terms() {
+  section(
+    "Terms",
+    `<p>The Morn source code is licensed under GNU GPL version 3 only. The Morn name and logo are excluded. Third-party components retain their own licenses. See LICENSE in the source repository for permissions and warranty terms.</p>
+    <h2>Your account and content</h2><p>You need a valid Microsoft account with Java Edition access. Use the launcher consistently with the <a href="https://www.minecraft.net/eula">Minecraft EULA</a>, <a href="https://www.minecraft.net/usage-guidelines">usage guidelines</a>, applicable Microsoft terms and the licenses of each mod, pack and runtime.</p>
+    <p>Morn does not grant rights to Minecraft, its brand, or third-party content. Share only content you are permitted to distribute. Do not use the launcher to bypass authentication.</p>
+    <h2>Backups and responsibility</h2><p>Mods, hooks, runtime flags and version changes can affect your computer and saves. Review sources and maintain separate backups. Third-party services may change or become unavailable. The software is provided as is to the extent permitted by law. Your statutory rights remain unaffected.</p>
+    <p>${disclaimer}</p>`,
+  )
+}
+function support() {
+  const root = section(
+    "Support",
+    `<h2>Sign-in</h2><p>Use the Microsoft account that owns Java Edition. If registration is rejected, the launcher’s application ID may still require Mojang approval. Never share sign-in codes.</p>
+    <h2>Game crashes</h2><p>Open Instances, select the instance and choose Logs. Check the first error and the most recent crash report. Back up the instance before making changes. Try Prepare to repair missing downloads.</p>
+    <h2>Report an issue</h2><p>Include the Morn version, OS, loader, game version and reproduction steps. Keep private information out of public reports.</p>`,
+  )
+  if (git) link(root, "Report on GitHub", git + "/issues/new", "button primary")
+}
+if (page === "index") home()
+else if (page === "privacy") privacy()
+else if (page === "terms") terms()
+else if (page === "support") support()
+else void releases()
+document.querySelectorAll(".repo").forEach((a) => {
+  if (git) a.href = git
+  else a.hidden = true
+})

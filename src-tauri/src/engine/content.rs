@@ -1,0 +1,578 @@
+use super::*;
+use std::collections::{BTreeMap, HashSet, VecDeque};
+const API: &str = "https://api.modrinth.com/v2";
+fn ids(v: &Value) -> impl Iterator<Item = &str> {
+    items(v).iter().filter_map(Value::as_str)
+}
+fn resolve_url(path: &str, pairs: &[(&str, &str)]) -> Result<String> {
+    Ok(reqwest::Url::parse_with_params(&format!("{API}/{path}"), pairs)?.into())
+}
+pub fn discover(c: &Context, r: &Request) -> Result<Value> {
+    let a = &r.args;
+    if matches!(r.action, Action::Search) {
+        let mut filters = vec![vec!["client_side!=unsupported".to_string()]];
+        for (key, field) in [
+            ("kind", "project_type"),
+            ("loader", "categories"),
+            ("version", "versions"),
+            ("category", "categories"),
+        ] {
+            if let Some(v) = a[key].as_str().filter(|v| !v.is_empty()) {
+                filters.push(vec![format!("{field}:{}", identifier(v)?)])
+            }
+        }
+        let query = resolve_url(
+            "search",
+            &[
+                ("query", a["query"].as_str().unwrap_or_default()),
+                ("index", a["sort"].as_str().unwrap_or("relevance")),
+                ("facets", &serde_json::to_string(&filters)?),
+                ("limit", "18"),
+                ("offset", &a["offset"].as_u64().unwrap_or(0).to_string()),
+            ],
+        )?;
+        return c.json(&query, 120);
+    }
+    let project = identifier(string(a, "project")?)?;
+    let mut p = c.json(&format!("{API}/project/{project}"), 600)?;
+    let versions = if !r.id.is_empty() {
+        matching(c, &c.instance(&r.id)?, project, string(&p, "project_type")?)?
+    } else {
+        c.json(&format!("{API}/project/{project}/version"), 300)?
+    };
+    p["releases"] = json!(items(&versions).iter().take(60).collect::<Vec<_>>());
+    Ok(p)
+}
+fn compatible(i: &Instance, kind: &str) -> Vec<String> {
+    match kind {
+        "mod" | "modpack" => {
+            let mut v = vec![i.loader.to_ascii_lowercase()];
+            if i.loader == "Quilt" {
+                v.push("fabric".into())
+            }
+            v
+        }
+        "datapack" => vec!["datapack".into()],
+        "resourcepack" => vec!["minecraft".into()],
+        _ => vec![],
+    }
+}
+fn matching(c: &Context, i: &Instance, p: &str, kind: &str) -> Result<Value> {
+    let project = identifier(p)?;
+    let mut u = reqwest::Url::parse(&format!("{API}/project/{project}/version"))?;
+    u.query_pairs_mut()
+        .append_pair("game_versions", &json!([i.version]).to_string());
+    let loaders = compatible(i, kind);
+    if !loaders.is_empty() {
+        u.query_pairs_mut()
+            .append_pair("loaders", &json!(loaders).to_string());
+    }
+    c.json(u.as_str(), 180)
+}
+fn best(v: &Value) -> Result<&Value> {
+    items(v)
+        .iter()
+        .find(|item| item["version_type"] == "release")
+        .or_else(|| items(v).first())
+        .context("No compatible release for this loader and game version")
+}
+fn primary(v: &Value) -> Result<&Value> {
+    let files = items(&v["files"]);
+    files
+        .iter()
+        .find(|f| f["primary"] == true)
+        .or_else(|| files.first())
+        .context("Version has no downloadable file")
+}
+#[derive(Default, Serialize, Deserialize, Clone)]
+pub struct Entry {
+    pub project: String,
+    pub version: String,
+    pub path: String,
+    pub kind: String,
+    pub url: String,
+    pub hash: String,
+    pub locked: bool,
+    pub requires: Vec<String>,
+    pub excludes: Vec<String>,
+}
+type Index = BTreeMap<String, Entry>;
+pub fn index(dir: &Path) -> Result<Index> {
+    let path = dir.join(".morn-content.json");
+    if !path.exists() {
+        return Ok(Index::new());
+    }
+    let entries: Index = serde_json::from_reader(fs::File::open(path)?)?;
+    for e in entries.values() {
+        validate_path(&e.path)?;
+        identifier(&e.project)?;
+        identifier(&e.version)?;
+    }
+    Ok(entries)
+}
+pub fn write(dir: &Path, map: &Index) -> Result<()> {
+    let f = tempfile::NamedTempFile::new_in(dir)?;
+    serde_json::to_writer(f.as_file(), map)?;
+    f.persist(dir.join(".morn-content.json"))?;
+    Ok(())
+}
+fn validate_path(path: &str) -> Result<()> {
+    let list: Vec<_> = path.split('/').collect();
+    ensure!(
+        matches!(
+            list.as_slice(),
+            ["mods" | "resourcepacks" | "shaderpacks", _] | ["saves", _, "datapacks", _]
+        ),
+        "Choose a managed mod or pack file"
+    );
+    for part in list {
+        leaf(part)?;
+    }
+    let name = path.trim_end_matches(".disabled");
+    ensure!(
+        name.ends_with(".jar") || name.ends_with(".zip"),
+        "Unsupported mod file"
+    );
+    Ok(())
+}
+fn inspect(map: &Index) -> Result<()> {
+    for e in map.values().filter(|e| !e.path.ends_with(".disabled")) {
+        for id in &e.excludes {
+            if let Some(other) = map.get(id).filter(|m| !m.path.ends_with(".disabled")) {
+                bail!("{} conflicts with {}", e.path, other.path)
+            }
+        }
+        for id in &e.requires {
+            ensure!(
+                map.get(id).is_some_and(|m| !m.path.ends_with(".disabled")),
+                "{} needs project {id}. Enable the dependency first.",
+                e.path
+            )
+        }
+    }
+    Ok(())
+}
+pub fn scan(dir: &Path) -> Result<Vec<String>> {
+    let mut folders = vec!["mods".into(), "resourcepacks".into(), "shaderpacks".into()];
+    for world in fs::read_dir(dir.join("saves"))
+        .into_iter()
+        .flatten()
+        .flatten()
+    {
+        if world.file_type()?.is_dir() {
+            folders.push(format!(
+                "saves/{}/datapacks",
+                world.file_name().to_string_lossy()
+            ))
+        }
+    }
+    let mut all = vec![];
+    for folder in folders {
+        for file in fs::read_dir(safe(dir, &folder)?)
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            let path = format!("{folder}/{}", file.file_name().to_string_lossy());
+            if file.file_type()?.is_file() && validate_path(&path).is_ok() {
+                all.push(path)
+            }
+        }
+    }
+    all.sort();
+    Ok(all)
+}
+fn inventory(dir: &Path, map: &Index) -> Result<Value> {
+    let paths = scan(dir)?;
+    let mut list = vec![];
+    let mut hashes = HashSet::new();
+    let mut warnings = vec![];
+    if let Err(e) = inspect(map) {
+        warnings.push(e.to_string())
+    }
+    for p in paths {
+        let entry = map.values().find(|e| e.path == p);
+        let h = net::digest(&safe(dir, &p)?, 40)?;
+        if !hashes.insert(h) {
+            warnings.push(format!("Duplicate file · {p}"))
+        }
+        list.push(json!({"path":p,"project":entry.map(|e|&e.project),"locked":entry.is_some_and(|e|e.locked)}));
+    }
+    for e in map.values() {
+        if !safe(dir, &e.path)?.exists() {
+            warnings.push(format!("Missing file · {}", e.path))
+        }
+    }
+    Ok(json!({"files":list,"warnings":warnings}))
+}
+fn release(c: &Context, i: &Instance, project: &str, pin: &str, kind: &str) -> Result<Value> {
+    let v = if pin.is_empty() {
+        best(&matching(c, i, project, kind)?)?.clone()
+    } else {
+        c.json(&format!("{API}/version/{}", identifier(pin)?), 600)?
+    };
+    let targets = compatible(i, kind);
+    ensure!(
+        ids(&v["game_versions"]).any(|s| s == i.version)
+            && (targets.is_empty() || ids(&v["loaders"]).any(|l| targets.iter().any(|t| t == l))),
+        "Incompatible game or loader for {project}"
+    );
+    Ok(v)
+}
+type Plan = (String, String, String);
+fn resolve(
+    c: &Context,
+    i: &Instance,
+    mut queue: VecDeque<Plan>,
+    map: &mut Index,
+    stage: &Path,
+    world: &str,
+) -> Result<Vec<FileSpec>> {
+    let mut visited = HashSet::new();
+    let mut downloads = vec![];
+    while let Some((p, pin, kind)) = queue.pop_front() {
+        c.job.check()?;
+        ensure!(visited.len() < 500, "Dependency graph is too large");
+        if visited.contains(&p) {
+            ensure!(
+                pin.is_empty() || map[&p].version == pin,
+                "Two releases require different versions of {p}"
+            );
+            continue;
+        }
+        let v = release(c, i, &p, &pin, &kind)?;
+        let project = identifier(string(&v, "project_id")?)?.to_owned();
+        let version = identifier(string(&v, "id")?)?.to_owned();
+        if !visited.insert(project.clone()) {
+            ensure!(
+                map[&project].version == version,
+                "Conflicting versions of {p}"
+            );
+            continue;
+        }
+        let file = primary(&v)?;
+        let name = leaf(string(file, "filename")?)?;
+        let folder = match kind.as_str() {
+            "resourcepack" => "resourcepacks".to_string(),
+            "shader" => "shaderpacks".into(),
+            "datapack" => format!("saves/{}/datapacks", leaf(world)?),
+            "mod" => "mods".into(),
+            _ => bail!("Unsupported content category"),
+        };
+        let path = format!("{folder}/{name}");
+        validate_path(&path)?;
+        let previous = map.get(&project);
+        if previous.is_some_and(|e| e.locked && e.version != version) {
+            bail!("Unlock {name} before updating this dependency")
+        }
+        ensure!(
+            !map.values()
+                .any(|e| e.path.eq_ignore_ascii_case(&path) && e.project != project),
+            "Two projects use {path}"
+        );
+        let mut next = Entry {
+            project: project.clone(),
+            version,
+            path: path.clone(),
+            kind,
+            url: string(file, "url")?.into(),
+            hash: string(&file["hashes"], "sha512")?.into(),
+            locked: previous.is_some_and(|e| e.locked),
+            ..Default::default()
+        };
+        for dep in items(&v["dependencies"]) {
+            let required = dep["dependency_type"] == "required";
+            if !required && dep["dependency_type"] != "incompatible" {
+                continue;
+            }
+            let pin = dep["version_id"].as_str().unwrap_or_default();
+            let id = if let Some(p) = dep["project_id"].as_str() {
+                p.into()
+            } else if !pin.is_empty() {
+                string(
+                    &c.json(&format!("{API}/version/{}", identifier(pin)?), 600)?,
+                    "project_id",
+                )?
+                .to_owned()
+            } else {
+                bail!("An external dependency is required by {name}. See its project page.")
+            };
+            if required {
+                next.requires.push(id.clone());
+                if !map.get(&id).is_some_and(|e| {
+                    !e.path.ends_with(".disabled") && (pin.is_empty() || e.version == pin)
+                }) || !pin.is_empty()
+                {
+                    queue.push_back((id, pin.to_owned(), "mod".into()))
+                }
+            } else {
+                next.excludes.push(id)
+            }
+        }
+        ensure!(
+            next.url.starts_with("https://cdn.modrinth.com/"),
+            "Unrecognized Modrinth download host"
+        );
+        downloads.push(FileSpec::new(
+            &next.url,
+            safe(stage, &path)?,
+            &next.hash,
+            file["size"].as_u64().unwrap_or(0),
+        )?);
+        map.insert(project, next);
+    }
+    inspect(map)?;
+    Ok(downloads)
+}
+fn mirror(from: &Path, to: &Path) -> Result<()> {
+    for rel in scan(to)? {
+        fs::remove_file(safe(to, &rel)?)?;
+    }
+    for rel in scan(from)? {
+        let target = safe(to, &rel)?;
+        fs::create_dir_all(target.parent().unwrap())?;
+        fs::copy(safe(from, &rel)?, target)?;
+    }
+    write(to, &index(from)?)
+}
+fn checkpoint(c: &Context, dir: &Path, id: &str) -> Result<PathBuf> {
+    let parent = directory(c.root.join("rollback"))?;
+    let tmp = tempfile::tempdir_in(&parent)?;
+    mirror(dir, tmp.path())?;
+    let rollback = parent.join(id);
+    if rollback.exists() {
+        fs::remove_dir_all(&rollback)?;
+    }
+    fs::rename(tmp.path(), &rollback)?;
+    Ok(rollback)
+}
+fn changes(c: &Context, i: &Instance, map: &Index) -> Result<Vec<Plan>> {
+    let mut updates = vec![];
+    for entry in map
+        .values()
+        .filter(|e| !e.locked && !e.path.ends_with(".disabled"))
+    {
+        let result = matching(c, i, &entry.project, &entry.kind)?;
+        if let Ok(latest) = best(&result) {
+            if latest["id"] != entry.version {
+                let previous = items(&result).iter().find(|v| v["id"] == entry.version);
+                if previous.is_some_and(|old| {
+                    old["date_published"].as_str() > latest["date_published"].as_str()
+                }) {
+                    continue;
+                }
+                updates.push((
+                    entry.project.clone(),
+                    string(latest, "id")?.into(),
+                    entry.kind.clone(),
+                ))
+            }
+        }
+    }
+    Ok(updates)
+}
+pub fn run(c: &Context, i: &mut Instance, r: &Request) -> Result<Value> {
+    let dir = c.dir(i)?;
+    let mut map = index(&dir)?;
+    let a = &r.args;
+    match r.action {
+        Action::Content => return inventory(&dir, &map),
+        Action::Updates => return Ok(json!(changes(c, i, &map)?)),
+        Action::Rollback => {
+            let rollback = c.root.join("rollback").join(&i.id);
+            ensure!(
+                rollback.join(".morn-content.json").exists(),
+                "No saved changes to undo"
+            );
+            let tmp = tempfile::tempdir_in(&c.root)?;
+            mirror(&dir, tmp.path())?;
+            if let Err(e) = mirror(&rollback, &dir) {
+                mirror(tmp.path(), &dir)?;
+                return Err(e);
+            }
+            fs::remove_dir_all(rollback)?;
+            return Ok(Value::Null);
+        }
+        Action::Lock | Action::Remove | Action::Toggle => {
+            let p = string(a, "path")?;
+            validate_path(p)?;
+            let file = safe(&dir, p)?;
+            ensure!(file.is_file(), "File missing");
+            let next = if let Some(s) = p.strip_suffix(".disabled") {
+                s.to_owned()
+            } else {
+                format!("{p}.disabled")
+            };
+            if matches!(r.action, Action::Lock) {
+                let item = map
+                    .values_mut()
+                    .find(|e| e.path == p)
+                    .context("Only managed projects can be locked")?;
+                item.locked = !item.locked;
+                write(&dir, &map)?;
+                return Ok(Value::Null);
+            }
+            if matches!(r.action, Action::Remove) {
+                map.retain(|_, e| e.path != p)
+            } else if let Some(e) = map.values_mut().find(|e| e.path == p) {
+                e.path = next.clone()
+            }
+            inspect(&map)?;
+            let rollback = checkpoint(c, &dir, &i.id)?;
+            let result = (|| -> Result<()> {
+                if matches!(r.action, Action::Remove) {
+                    fs::remove_file(file)?
+                } else {
+                    let target = safe(&dir, &next)?;
+                    ensure!(!target.exists(), "Destination exists");
+                    fs::rename(file, target)?
+                }
+                write(&dir, &map)
+            })();
+            if let Err(e) = result {
+                mirror(&rollback, &dir)?;
+                return Err(e);
+            }
+            return Ok(Value::Null);
+        }
+        _ => {}
+    }
+    let mut world = a["world"].as_str().unwrap_or_default().to_owned();
+    let plan = match r.action {
+        Action::Update => changes(c, i, &map)?,
+        Action::Performance => {
+            let mode = string(a, "mode")?;
+            ensure!(
+                matches!(mode, "Balanced" | "Max FPS" | "Low-end PC"),
+                "Choose a performance profile"
+            );
+            ensure!(
+                matches!(i.loader.as_str(), "Fabric" | "Quilt" | "NeoForge"),
+                "Performance profiles require Fabric, Quilt or NeoForge"
+            );
+            let mut ids = vec!["sodium", "lithium"];
+            if mode != "Balanced" {
+                ids.push("ferrite-core")
+            }
+            if mode == "Max FPS" {
+                ids.push("entityculling")
+            }
+            ids.into_iter()
+                .map(|p| (p.to_owned(), String::new(), "mod".to_owned()))
+                .collect()
+        }
+        _ => {
+            let project = identifier(string(a, "project")?)?;
+            let p = c.json(&format!("{API}/project/{project}"), 600)?;
+            let kind = string(&p, "project_type")?;
+            let version = a["version"].as_str().unwrap_or_default();
+            if kind == "modpack" {
+                let v = release(c, i, project, version, kind)?;
+                let file = primary(&v)?;
+                let tmp = tempfile::tempdir_in(&c.root)?;
+                let path = c.one(FileSpec::new(
+                    string(file, "url")?,
+                    tmp.path().join("pack.mrpack"),
+                    string(&file["hashes"], "sha512")?,
+                    0,
+                )?)?;
+                return packs::from_archive(c, &path);
+            }
+            if kind == "datapack" {
+                ensure!(
+                    !world.is_empty()
+                        && safe(&dir.join("saves"), &world)?
+                            .join("level.dat")
+                            .is_file(),
+                    "Choose an existing world"
+                )
+            }
+            vec![(project.into(), version.into(), kind.into())]
+        }
+    };
+    if plan.is_empty() {
+        return Ok(json!(0));
+    }
+    let stage = tempfile::tempdir_in(&c.root)?;
+    let old = map.clone();
+    if world.is_empty() {
+        if let Some(e) = old.values().find(|e| e.kind == "datapack") {
+            world = e.path.split('/').nth(1).unwrap_or_default().into()
+        }
+    }
+    let files = resolve(c, i, plan.into(), &mut map, stage.path(), &world)?;
+    let count = files.len();
+    c.download("Installing content", files)?;
+    let rollback = checkpoint(c, &dir, &i.id)?;
+    let commit = (|| -> Result<()> {
+        for (id, e) in &old {
+            if map.get(id).is_some_and(|n| n.path != e.path) {
+                let p = safe(&dir, &e.path)?;
+                if p.exists() {
+                    fs::remove_file(p)?
+                }
+            }
+        }
+        for e in map.values() {
+            let src = safe(stage.path(), &e.path)?;
+            if !src.exists() {
+                continue;
+            }
+            let dst = safe(&dir, &e.path)?;
+            ensure!(
+                !dst.exists() || old.values().any(|o| o.path == e.path),
+                "Unmanaged file already exists at {}",
+                e.path
+            );
+            fs::create_dir_all(dst.parent().unwrap())?;
+            if dst.exists() {
+                fs::remove_file(&dst)?;
+            }
+            fs::rename(src, dst)?;
+        }
+        write(&dir, &map)?;
+        if matches!(r.action, Action::Performance) {
+            i.profile = string(a, "mode")?.into();
+            c.save(i)?
+        }
+        Ok(())
+    })();
+    if let Err(e) = commit {
+        mirror(&rollback, &dir)?;
+        return Err(e);
+    }
+    Ok(json!(count))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn dependencies_and_conflicts() {
+        let mut m = Index::new();
+        m.insert(
+            "a".into(),
+            Entry {
+                requires: vec!["b".into()],
+                ..Default::default()
+            },
+        );
+        assert!(inspect(&m).is_err());
+        m.insert("b".into(), Entry::default());
+        assert!(inspect(&m).is_ok());
+        m.get_mut("b").unwrap().excludes.push("a".into());
+        assert!(inspect(&m).is_err());
+    }
+    #[test]
+    fn no_path_escape() {
+        for bad in [
+            "mods/../x.jar",
+            "mods/CON.jar/other",
+            "mods/a:b.jar",
+            "config/a.jar",
+            "saves/../datapacks/x.zip",
+        ] {
+            assert!(validate_path(bad).is_err())
+        }
+    }
+}

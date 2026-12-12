@@ -1,0 +1,437 @@
+import { useState, useEffect, useRef } from "react"
+import { invoke } from "@tauri-apps/api/core"
+import { listen } from "@tauri-apps/api/event"
+import { Pause, Play, Star, X } from "lucide-react"
+import { useUi } from "../lib/store"
+import { useDashboard, useRead, usePlay, run, type Dashboard, type Config } from "../lib/engine"
+import type { Instance } from "../lib/home"
+import { Dialog, Target, Status, stamp } from "./Shared"
+import { LookPicker } from "./LookPicker"
+
+export function Logs({ i }: { i: Instance }) {
+  const q = useRead("logs", i.id, {})
+  const [lines, write] = useState<string[]>([])
+  const waiting = useRef<string[]>([])
+  const box = useRef<HTMLDivElement>(null)
+  const [text, search] = useState("")
+  const [level, filter] = useState("")
+  const [follow, auto] = useState(true)
+  useEffect(() => {
+    const subscription = listen<{ id: string; line: string }>("morn-log", ({ payload }) => {
+      if (payload.id === i.id) waiting.current.push(payload.line)
+    })
+    const timer = setInterval(() => {
+      const batch = waiting.current.splice(0)
+      if (batch.length) write((old) => old.concat(batch).slice(-1000))
+    }, 200)
+    return () => {
+      clearInterval(timer)
+      void subscription.then((stop) => stop()).catch(() => undefined)
+    }
+  }, [i.id])
+  useEffect(() => {
+    if (q.data) write(q.data.log.split("\n").slice(-1000))
+  }, [q.data])
+  useEffect(() => {
+    if (follow && box.current) box.current.scrollTop = box.current.scrollHeight
+  }, [lines, follow])
+  return (
+    <>
+      <Status query={q} />
+      {q.data?.hints.map((h) => (
+        <p key={h} className="warning">
+          {h}
+        </p>
+      ))}
+      <div className="row">
+        <input
+          type="search"
+          placeholder="Search logs"
+          value={text}
+          onChange={(e) => search(e.target.value)}
+        />
+        <select aria-label="Log level" value={level} onChange={(e) => filter(e.target.value)}>
+          {["", "info", "warn", "error", "debug"].map((l) => (
+            <option key={l} value={l}>
+              {l || "All levels"}
+            </option>
+          ))}
+        </select>
+        <label className="check">
+          <input type="checkbox" checked={follow} onChange={(e) => auto(e.target.checked)} />
+          Follow
+        </label>
+        <button className="soft" onClick={() => void q.refetch()}>
+          Reload
+        </button>
+      </div>
+      <div ref={box} className="console">
+        {lines.map((line, n) => {
+          const severity = line.match(/warn|error|fatal|info|debug/i)?.[0].toLowerCase() ?? "info"
+          if ((level && level !== severity) || !line.toLowerCase().includes(text.toLowerCase())) return null
+          return (
+            <div key={n} data-level={severity}>
+              {line}
+            </div>
+          )
+        })}
+        {!q.data?.log && lines.length < 2 && "Waiting for Minecraft."}
+      </div>
+      {q.data?.crash && (
+        <details>
+          <summary>Most recent crash report</summary>
+          <div className="console">{q.data.crash}</div>
+        </details>
+      )}
+    </>
+  )
+}
+export function Progress({ mini = false }: { mini?: boolean }) {
+  const { data } = useDashboard()
+  const { go, notify } = useUi()
+  if (!data?.job) return mini ? null : <p>No active downloads.</p>
+  const [key, m] = data.job
+  const control = (control: string) =>
+    void invoke("control_job", { key, control }).catch((e) => notify(String(e)))
+  const game = m.label === "Playing"
+  const percent = m.total ? Math.floor((m.done * 100) / m.total) : 0
+  return (
+    <div className={mini ? "surface progress-mini" : "box"}>
+      <div className="row">
+        <button className="grow text-left" onClick={() => go("Downloads")}>
+          <b>{m.label}</b>
+          {m.total > 0 && (
+            <small>
+              {m.done} / {m.total} · {percent}% · {(m.speed / 1048576).toFixed(1)} MB/s
+            </small>
+          )}
+        </button>
+        {!game && m.total > 0 && (
+          <button
+            className="tool"
+            title={m.paused ? "Resume" : "Pause"}
+            onClick={() => control(m.paused ? "resume" : "pause")}
+          >
+            {m.paused ? <Play /> : <Pause />}
+          </button>
+        )}
+        <button
+          className="tool"
+          title={game ? "Stop Minecraft" : "Cancel"}
+          onClick={async () => {
+            if (!game || (await confirm("Force close Minecraft? Unsaved world changes can be lost.")))
+              control("cancel")
+          }}
+        >
+          <X />
+        </button>
+      </div>
+      {!game && <progress value={m.total ? m.done : undefined} max={m.total || 1} />}
+    </div>
+  )
+}
+export function Downloads({ data }: { data: Dashboard }) {
+  return (
+    <>
+      <h1>Downloads & activity</h1>
+      <Progress />
+      {data.queue.map(([key, label]) => (
+        <div className="box row" key={key}>
+          {label} · Queued
+        </div>
+      ))}
+      <p>
+        Pause and resume keeps your current downloads in memory. After a restart, Prepare reuses completed
+        files. Changes to game files wait until Minecraft exits.
+      </p>
+      <h3>Recent activity</h3>
+      {data.history.map((entry, index) => (
+        <div key={index} className="box compact row">
+          <div className="grow">
+            <b>{entry.label}</b>
+            <small>{stamp(entry.time)}</small>
+          </div>
+          <span className={entry.result === "Complete" ? "success" : "danger"}>{entry.result}</span>
+        </div>
+      ))}
+    </>
+  )
+}
+function Server({ name, s }: { name: string; s: Config }) {
+  const i = useUi((t) => t.selected)
+  const play = usePlay()
+  const [checked, check] = useState(false)
+  const q = useRead("ping", "", { server: name }, checked)
+  const favorite = s.servers.includes(name)
+  return (
+    <div className="box stack">
+      <div className="row wrap">
+        <button
+          className="tool"
+          title={favorite ? "Remove favorite" : "Favorite"}
+          onClick={() =>
+            void run(
+              "settings",
+              "",
+              Object.assign({}, s, {
+                servers: favorite ? s.servers.filter((n) => n !== name) : s.servers.concat(name),
+              }),
+            )
+          }
+        >
+          <Star fill={favorite ? "currentColor" : "none"} />
+        </button>
+        <b className="grow">{name}</b>
+        <button
+          className="soft"
+          onClick={() => {
+            check(true)
+            void q.refetch()
+          }}
+        >
+          Ping
+        </button>
+        <button className="primary" disabled={!i.id} onClick={() => play(i, "server:" + name)}>
+          Join
+        </button>
+      </div>
+      <Status query={q} />
+      {q.data && (
+        <p>
+          {q.data.motd} · {q.data.online}/{q.data.max} online · {q.data.ms} ms
+        </p>
+      )}
+    </div>
+  )
+}
+export function Servers({ s }: { s: Config }) {
+  const [name, set] = useState("")
+  return (
+    <>
+      <h1>Servers</h1>
+      <label>
+        Join with
+        <Target />
+      </label>
+      <label>
+        Server address
+        <input
+          placeholder="Hostname or hostname:port"
+          value={name}
+          onChange={(e) => set(e.target.value.trim())}
+        />
+      </label>
+      {name && !s.servers.includes(name) && <Server name={name} s={s} />}
+      <h3>Favorites</h3>
+      {!s.servers.length && <p>Enter an address and click the star to save it.</p>}
+      {s.servers.map((n) => (
+        <Server key={n} name={n} s={s} />
+      ))}
+    </>
+  )
+}
+
+export function Settings({ data }: { data: Dashboard }) {
+  const { go, notify } = useUi()
+  const [s, set] = useState(data.settings)
+  const [version, update] = useState("")
+  function patch(v: Partial<Config>) {
+    set(Object.assign({}, s, v))
+  }
+  async function check(install: boolean) {
+    try {
+      const result = await invoke<string>("check_update", { install })
+      update(result)
+      if (!result) notify("Morn is up to date.")
+    } catch (e) {
+      notify(String(e))
+    }
+  }
+  return (
+    <>
+      <h1>Settings</h1>
+      <div className="row wrap">
+        <button className="soft" onClick={() => go("Downloads")}>
+          Downloads & activity
+        </button>
+        <button className="soft" onClick={() => go("Servers")}>
+          Servers
+        </button>
+        <button className="soft" onClick={() => useUi.getState().open("palette")}>
+          Commands · Ctrl K
+        </button>
+      </div>
+      <section className="box row wrap">
+        <div className="grow">
+          <h3>Appearance</h3>
+          <p>Changes save immediately.</p>
+        </div>
+        <LookPicker />
+      </section>
+      <div className="box stack">
+        <h3>Game defaults</h3>
+        <label>
+          Memory · {s.ram} MB
+          <input
+            type="range"
+            min="512"
+            max="32768"
+            step="512"
+            value={s.ram}
+            onChange={(e) => patch({ ram: Number(e.target.value) })}
+          />
+        </label>
+        <label>
+          Java executable
+          <input
+            placeholder="Automatic · Temurin"
+            value={s.java}
+            onChange={(e) => patch({ java: e.target.value })}
+          />
+        </label>
+        <label>
+          Extra JVM arguments
+          <input value={s.jvm} onChange={(e) => patch({ jvm: e.target.value })} />
+        </label>
+        <label>
+          Keep backups per world or instance
+          <input
+            type="number"
+            min="1"
+            max="30"
+            value={s.backups}
+            onChange={(e) => patch({ backups: Number(e.target.value) })}
+          />
+        </label>
+        <h3>Launcher folder</h3>
+        <p className="select-text">{data.root}</p>
+        <button
+          className="soft"
+          onClick={async () => {
+            if (
+              await confirm(
+                "Copy launcher files to a new MornData folder? The original will stay in place as a safety copy.",
+              )
+            )
+              await run("moveFolder", "")
+          }}
+        >
+          Choose a new location
+        </button>
+      </div>
+      <div className="box stack">
+        <label>
+          Download proxy
+          <input
+            placeholder="HTTP, HTTPS or SOCKS5 URL without credentials"
+            value={s.proxy}
+            onChange={(e) => patch({ proxy: e.target.value })}
+          />
+        </label>
+        <label>
+          Language and date formatting
+          <select value={s.language} onChange={(e) => patch({ language: e.target.value })}>
+            <option value="en">English</option>
+            <option value="en-GB">English (UK)</option>
+            <option value="en-US">English (US)</option>
+          </select>
+        </label>
+        {(
+          [
+            ["reduced", "Reduce motion"],
+            ["notifications", "Desktop notifications"],
+            ["tray", "Keep Morn in the system tray when closed"],
+            ["discord", "Share the current instance name on Discord"],
+          ] as const
+        ).map(([k, label]) => (
+          <label key={k} className="check">
+            <input
+              type="checkbox"
+              checked={s[k]}
+              disabled={k === "discord" && !data.discordConfigured}
+              onChange={(e) => patch({ [k]: e.target.checked })}
+            />
+            {label}
+          </label>
+        ))}
+        {!data.discordConfigured && <p>Discord requires a build with a Discord application ID.</p>}
+      </div>
+      <button
+        className="primary"
+        onClick={async () => {
+          if (
+            (s.java || s.jvm) &&
+            !(await confirm("Use these trusted Java launch options for all instances?"))
+          )
+            return
+          if ((await run("settings", "", s)) !== undefined) notify("Settings saved.")
+        }}
+      >
+        Save settings
+      </button>
+      <div className="box stack">
+        <h3>Morn · 0.9.0</h3>
+        {data.updater ? (
+          <button className="soft" onClick={() => void check(Boolean(version))}>
+            {version ? "Install " + version + " and restart" : "Check for updates"}
+          </button>
+        ) : (
+          <p>This build has no signed update channel.</p>
+        )}
+        {data.support && (
+          <button
+            className="soft"
+            onClick={() => void invoke("open_support").catch((e) => notify(String(e)))}
+          >
+            Report a bug on GitHub
+          </button>
+        )}
+        <p>Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.</p>
+      </div>
+    </>
+  )
+}
+
+export function Palette() {
+  const { open, go, select } = useUi()
+  const [query, search] = useState("")
+  const list = useDashboard().data?.instances ?? []
+  const cmds = (
+    ["Home", "Instances", "Discover", "Skins", "Settings", "Servers", "Downloads"] as const
+  ).map((page) => ({ label: String(page), action: () => go(page) }))
+  cmds.push(
+    { label: "Accounts", action: () => open("account") },
+    { label: "Create instance", action: () => open("create") },
+    { label: "Import", action: () => open("import") },
+  )
+  list.forEach((i) =>
+    cmds.push({
+      label: i.name + " · " + i.loader,
+      action: () => {
+        select(i)
+        go("Detail")
+      },
+    }),
+  )
+  const results = cmds.filter((cmd) => cmd.label.toLowerCase().includes(query.toLowerCase()))
+  return (
+    <Dialog title="Quick commands" close={() => open(null)}>
+      <input
+        autoFocus
+        type="search"
+        placeholder="Find a page or instance"
+        value={query}
+        onChange={(e) => search(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") results[0]?.action()
+        }}
+      />
+      {results.map((item, n) => (
+        <button className="soft" key={n} onClick={item.action}>
+          {item.label}
+        </button>
+      ))}
+      <small>Ctrl N · New instance · Ctrl J · Downloads · Ctrl , · Settings</small>
+    </Dialog>
+  )
+}

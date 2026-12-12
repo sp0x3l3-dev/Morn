@@ -1,0 +1,316 @@
+import { useEffect, useState } from "react"
+import { ArrowLeft, ChevronRight, Download, Search } from "lucide-react"
+import { useUi } from "../lib/store"
+import { run, useRead, type Hit } from "../lib/engine"
+import { Status, Target, goInstance } from "./Shared"
+import { loaders } from "../lib/home"
+
+const kinds = {
+  mod: "Mods",
+  modpack: "Modpacks",
+  resourcepack: "Resource packs",
+  shader: "Shaders",
+  datapack: "Data packs",
+}
+function imageURL(url?: string | null) {
+  return url?.startsWith("https://cdn.modrinth.com/") || url?.startsWith("https://cdn-raw.modrinth.com/")
+    ? url
+    : undefined
+}
+
+function ProjectPage({ hit, back }: { hit: Hit; back: () => void }) {
+  const i = useUi((s) => s.selected)
+  const notify = useUi((s) => s.notify)
+  const [release, choose] = useState("")
+  const [world, setWorld] = useState("")
+  const [busy, set] = useState(false)
+  const q = useRead("project", i.id, { project: hit.project_id })
+  const p = q.data
+  const v = p?.releases.find((v) => v.id === release) ?? p?.releases[0]
+  const worlds = useRead("worlds", i.id, {}, p?.project_type === "datapack")
+  async function install() {
+    if (!p || !v) return
+    set(true)
+    try {
+      if (
+        !(await confirm(
+          "Install " +
+            p.title +
+            " and required dependencies? Only install trusted files. Mods can run code with your permissions.",
+        ))
+      )
+        return
+      const result = await run("install", i.id, { project: p.id, version: v.id, world })
+      if (typeof result === "string") goInstance(result)
+      if (typeof result === "number") notify("Installed " + result + " files into " + i.name + ".")
+    } finally {
+      set(false)
+    }
+  }
+  return (
+    <>
+      <button className="back row" onClick={back}>
+        <ArrowLeft size={14} />
+        Discover
+      </button>
+      <Status query={q} />
+      {p && (
+        <>
+          <div className="row">
+            {imageURL(hit.icon_url) && <img alt="" className="project-icon" src={imageURL(hit.icon_url)} />}
+            <div>
+              <h1>{p.title}</h1>
+              <p>
+                by {hit.author} · {hit.downloads.toLocaleString()} downloads
+              </p>
+            </div>
+          </div>
+          <p>{p.description}</p>
+          <div className="box stack">
+            <label>
+              Target instance
+              <Target />
+            </label>
+            {v ? (
+              <label>
+                Compatible release
+                <select value={v.id} onChange={(e) => choose(e.target.value)}>
+                  {p.releases.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <p>
+                No compatible release for {i.loader} {i.version}.
+              </p>
+            )}
+            {p.project_type === "datapack" && (
+              <label>
+                World
+                <select value={world} onChange={(e) => setWorld(e.target.value)}>
+                  <option value="">Choose a world</option>
+                  {worlds.data?.worlds.map((w) => (
+                    <option key={w}>{w}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <button
+              className="primary"
+              disabled={busy || !v || !i.id || (p.project_type === "datapack" && !world)}
+              onClick={install}
+            >
+              <Download />
+              {busy
+                ? "Installing"
+                : p.project_type === "modpack"
+                  ? "Install as a new instance"
+                  : "Install into " + i.name}
+            </button>
+          </div>
+          {!!p.gallery?.length && (
+            <div className="gallery">
+              {p.gallery.map(
+                (g) =>
+                  imageURL(g.url) && (
+                    <img src={imageURL(g.url)} alt={g.title ?? ""} key={g.url} loading="lazy" />
+                  ),
+              )}
+            </div>
+          )}
+          <details>
+            <summary>Changelog · {v?.version_number}</summary>
+            <div className="markdown">{v?.changelog || "No notes provided."}</div>
+          </details>
+          <details>
+            <summary>Project description</summary>
+            <div className="markdown">{p.body}</div>
+          </details>
+        </>
+      )}
+    </>
+  )
+}
+export function Discover() {
+  const i = useUi((s) => s.selected)
+  const [hit, show] = useState<Hit | null>(null)
+  const [text, type] = useState("")
+  const [query, debounce] = useState("")
+  const [kind, change] = useState("mod")
+  const [sort, sortBy] = useState("relevance")
+  const [version, target] = useState(i.version)
+  const [loader, select] = useState(i.loader === "Vanilla" ? "" : i.loader.toLowerCase())
+  const [category, filter] = useState("")
+  const [offset, skip] = useState(0)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      debounce(text)
+      skip(0)
+    }, 340)
+    return () => clearTimeout(timer)
+  }, [text])
+  const versions = useRead("versions", "", {})
+  const results = useRead(
+    "search",
+    "",
+    {
+      query,
+      kind,
+      sort,
+      version,
+      loader: kind === "mod" || kind === "modpack" ? loader : "",
+      category,
+      offset,
+    },
+    !hit,
+  )
+  if (hit) return <ProjectPage hit={hit} back={() => show(null)} />
+  return (
+    <>
+      <div className="row">
+        <h1 className="grow">Discover</h1>
+        <small>Modrinth</small>
+      </div>
+      <div className="tabs">
+        {Object.entries(kinds).map(([k, label]) => (
+          <button
+            aria-pressed={kind === k}
+            key={k}
+            onClick={() => {
+              change(k)
+              filter("")
+              skip(0)
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <label className="search">
+        <Search size={16} />
+        <input
+          type="search"
+          placeholder="Search Modrinth"
+          value={text}
+          onChange={(e) => type(e.target.value)}
+        />
+      </label>
+      <div className="filters">
+        <select
+          aria-label="Game version"
+          value={version}
+          onChange={(e) => {
+            target(e.target.value)
+            skip(0)
+          }}
+        >
+          <option value="">All versions</option>
+          {Array.from(
+            new Set(
+              [i.version].concat(
+                (versions.data ?? []).filter((v) => v.type === "release").map((v) => v.id),
+              ),
+            ),
+          )
+            .filter(Boolean)
+            .map((v) => (
+              <option key={v}>{v}</option>
+            ))}
+        </select>
+        {(kind === "mod" || kind === "modpack") && (
+          <select
+            aria-label="Loader"
+            value={loader}
+            onChange={(e) => {
+              select(e.target.value)
+              skip(0)
+            }}
+          >
+            <option value="">Any loader</option>
+            {loaders.slice(1).map((l) => (
+              <option key={l} value={l.toLowerCase()}>
+                {l}
+              </option>
+            ))}
+          </select>
+        )}
+        <select
+          aria-label="Category"
+          value={category}
+          onChange={(e) => {
+            filter(e.target.value)
+            skip(0)
+          }}
+        >
+          <option value="">All categories</option>
+          {(kind === "shader"
+            ? ["realistic", "fantasy", "potato", "colored-lighting"]
+            : kind === "resourcepack"
+              ? ["16x", "32x", "64x", "vanilla-like", "gui"]
+              : [
+                  "adventure",
+                  "optimization",
+                  "technology",
+                  "worldgen",
+                  "magic",
+                  "decoration",
+                  "utility",
+                  "library",
+                  "multiplayer",
+                ]
+          ).map((s) => (
+            <option key={s}>{s}</option>
+          ))}
+        </select>
+        <select
+          aria-label="Sort by"
+          value={sort}
+          onChange={(e) => {
+            sortBy(e.target.value)
+            skip(0)
+          }}
+        >
+          <option value="relevance">Relevance</option>
+          <option value="downloads">Downloads</option>
+          <option value="newest">Newest</option>
+          <option value="updated">Updated</option>
+          <option value="follows">Followers</option>
+        </select>
+      </div>
+      <Status query={results} />
+      {results.data?.hits.length === 0 && <p>No results. Try clearing a filter.</p>}
+      {results.data?.hits.map((row) => (
+        <button className="box row project" key={row.project_id} onClick={() => show(row)}>
+          {imageURL(row.icon_url) ? (
+            <img className="project-icon" alt="" src={imageURL(row.icon_url)} loading="lazy" />
+          ) : (
+            <span className="instance-letter grid place-items-center">{row.title[0]}</span>
+          )}
+          <span className="grow min-w-0">
+            <b>{row.title}</b> <small className="inline">by {row.author}</small>
+            <span className="desc">{row.description}</span>
+          </span>
+          <ChevronRight size={17} />
+        </button>
+      ))}
+      {results.data && (
+        <div className="row">
+          <button className="soft" disabled={!offset} onClick={() => skip(offset - 18)}>
+            Previous
+          </button>
+          <span className="grow">{results.data.total_hits.toLocaleString()} projects</span>
+          <button
+            className="soft"
+            disabled={offset + 18 >= results.data.total_hits}
+            onClick={() => skip(offset + 18)}
+          >
+            Next
+          </button>
+        </div>
+      )}
+    </>
+  )
+}

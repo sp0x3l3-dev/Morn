@@ -1,0 +1,313 @@
+.launcher {
+  display: grid;
+  position: relative;
+  grid-template-columns: var(--sidebar) minmax(0, 1fr);
+  grid-template-rows: var(--title-height) minmax(0, 1fr);
+  height: 100%;
+  background: var(--base);
+  font-size: 13px;
+}
+
+.titlebar {
+  grid-column: 1 / -1;
+  background: #19191a;
+  border-bottom: 1px solid #262528;
+  color: var(--ink);
+  font-size: 11.5px;
+}
+.export-button {
+  background: #3b3b3c;
+  height: 23px;
+  padding-inline: 8px;
+  gap: 5px;
+  margin-right: 8px;
+  border-radius: 7px;
+  font-weight: 500;
+}
+.export-button:hover {
+  background: #4b4b4c;
+}
+.window-actions button {
+  width: 34px;
+  display: grid;
+  place-items: center;
+}
+.window-actions button:hover {
+  background: #343436;
+}
+.window-actions .close:hover {
+  background: #c42b37;
+}
+
+.sidebar {
+  padding: calc(40px - var(--title-height)) 13px 20px 36px;
+  min-height: 0;
+  background: var(--panel);
+  border-right: 1px solid #303033;
+}
+.brand {
+  height: 32px;
+  padding-left: 9px;
+  gap: 12px;
+  font-size: 20px;
+  font-weight: 780;
+  line-height: 26px;
+  letter-spacing: -0.16px;
+}
+.brand span {
+  padding-top: 5px;
+  padding-left: 0.5px;
+}
+.morn-logo {
+  color: var(--accent);
+  overflow: visible;
+}
+.sidebar nav {
+  margin-top: 33px;
+  gap: 3.5px;
+}
+.nav-item {
+  width: 100%;
+  height: 37px;
+  padding-inline: 10px;
+  gap: 11px;
+  padding-bottom: 2px;
+  border-radius: 10px;
+  font-size: 12.45px;
+  line-height: 18px;
+  font-weight: 400;
+  text-align: left;
+  color: var(--muted);
+  transition:
+    color 120ms,
+    background-color 120ms;
+}
+.nav-item:not([aria-current]):hover {
+  color: var(--ink);
+  background-color: rgb(255 255 255 / 4%);
+}
+.nav-item[aria-current] {
+  color: var(--ink);
+  font-weight: 550;
+  box-shadow: inset 2.5px 0 var(--accent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 23%, transparent), transparent);
+}
+.account-card {
+  width: 100%;
+  min-height: 73px;
+  border-radius: 11px;
+  background: var(--tile);
+  padding: 9px;
+  gap: 9px;
+  transition: background-color 0.12s;
+}
+.account-card:hover {
+  background: #26252a;
+}
+.account-avatar {
+  height: 29px;
+  width: 27px;
+  color: var(--accent);
+  border-radius: 7px;
+  overflow: hidden;
+  background: linear-gradient(130deg, var(--accent), #552d4c);
+}
+.account-label {
+  font-size: 10.8px;
+  line-height: 18.5px;
+  letter-spacing: -0.15px;
+  color: var(--muted);
+}
+.account-label strong {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+  position: relative;
+  bottom: 1px;
+}
+
+main {
+  min-height: 0;
+  overflow-y: auto;
+  background: radial-gradient(
+    ellipse 510px 166px at 80% -20px,
+    color-mix(in srgb, var(--accent) 9%, transparent),
+    transparent
+  );
+  scrollbar-width: thin;
+  scrollbar-color: #38373c transparent;
+}
+.home-content {
+  padding: calc(42px - var(--title-height)) 24px 32px 30px;
+}
+.home-content h1 {
+  font-size: 24px;
+  font-weight: 725;
+  line-height: 32px;
+  letter-spacing: -0.41px;
+  position: relative;
+  top: 0.6px;
+}
+.subtitle {
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 12.6px;
+  font-weight: 400;
+  line-height: 20px;
+}
+.hero {
+  margin-top: 21px;
+  height: 153px;
+  padding: 25px;
+  gap: 14px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background:
+    radial-gradient(
+      circle 130px at calc(100% - 100px) calc(100% - 37px),
+      color-mix(in srgb, var(--accent) 90%, transparent),
+      color-mix(in srgb, var(--accent) 57%, transparent) 32%,
+      color-mix(in srgb, var(--accent) 20%, transparent) 75%,
+      transparent 100%
+    ),
+    linear-gradient(115deg, #1d1c22, #16151a 53%, #111115);
+}
+.hero-info {
+  padding-left: 0.5px;
+}
+.hero h2 {
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 25px;
+  position: relative;
+  top: 1px;
+  letter-spacing: -0.1px;
+}
+.hero p {
+  font-size: 12.65px;
+  line-height: 19px;
+  margin-top: 4px;
+  color: #96969f;
+}
+.play {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 12.5px;
+  font-weight: 700;
+  width: 73px;
+  height: 40px;
+  border-radius: 12px;
+  transition:
+    filter 0.15s,
+    transform 0.15s,
+    color 0.15s;
+}
+.play:is(:hover, :focus-visible) {
+  color: #3d0920;
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+}
+.play:active {
+  transform: translateY(0);
+}
+
+.instances {
+  margin-top: 25px;
+}
+.instances h2 {
+  font-size: 13.65px;
+  position: relative;
+  top: 1.4px;
+  font-weight: 700;
+  line-height: 20px;
+  letter-spacing: -0.08px;
+}
+.instance-grid {
+  gap: var(--gap);
+  margin-top: 12px;
+}
+.instance-card {
+  height: 66px;
+  padding-inline: 13px;
+  border-radius: 15px;
+  border: 1px solid var(--line);
+  background-color: var(--panel);
+  gap: 10px;
+  transition:
+    transform 0.15s ease,
+    border-color 0.15s,
+    background-color 0.15s;
+}
+.instance-card:hover {
+  border-color: rgb(255 255 255 / 16%);
+  background-color: #18171a;
+  transform: translateY(-2px);
+}
+.instance-card:active {
+  transform: translateY(0);
+}
+.instance-letter {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  color: var(--accent);
+  background: var(--tile);
+  font-size: 13px;
+  font-weight: 800;
+}
+.instance-copy {
+  gap: 3px;
+  padding-bottom: 1px;
+}
+.instance-copy strong {
+  font-size: 12.7px;
+  font-weight: 720;
+  line-height: 17px;
+  letter-spacing: -0.05px;
+}
+.instance-copy > span {
+  color: var(--muted);
+  font-size: 10.7px;
+  line-height: 16px;
+  position: relative;
+  bottom: 0.6px;
+}
+
+@media (max-width: 880px) {
+  :root {
+    --sidebar: 202px;
+    --gap: 10px;
+  }
+  .sidebar {
+    padding-left: 16px;
+  }
+  .home-content {
+    padding-inline: 20px;
+  }
+  .instance-card {
+    padding-inline: 9px;
+    gap: 8px;
+  }
+  .instance-letter {
+    width: 34px;
+    height: 34px;
+  }
+}
+@media (max-width: 800px) {
+  .hero {
+    padding-inline: 18px;
+  }
+  .instance-copy strong {
+    font-size: 12px;
+  }
+  .instance-copy > span {
+    font-size: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .play:hover,
+  .play:focus-visible,
+  .instance-card:hover {
+    transform: none;
+  }
+}
