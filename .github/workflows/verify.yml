@@ -62,7 +62,7 @@ jobs:
           ditto "$RUNNER_TEMP/volume/Morn.app" "$RUNNER_TEMP/Morn.app"
           hdiutil detach "$RUNNER_TEMP/volume"
           exe=$(find "$RUNNER_TEMP/Morn.app/Contents/MacOS" -type f -iname morn -print -quit)
-          lipo -verify_arch x86_64 arm64 "$exe"
+          lipo "$exe" -verify_arch x86_64 arm64
           echo "MORN_EXE=$exe" >> "$GITHUB_ENV"
       - name: Verify first-run WebView, SQLite, isolated folders and restart
         shell: bash
