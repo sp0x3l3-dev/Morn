@@ -1,0 +1,131 @@
+name: Verify Morn installers
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Published Morn release tag to test
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  verify:
+    name: First start on ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            asset: windows-x64.exe
+          - runner: ubuntu-24.04
+            asset: linux-x64.deb
+          - runner: macos-15
+            asset: macos-universal.dmg
+    steps:
+      - name: Download release and validate checksum
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+          ASSET: ${{ matrix.asset }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^(v|preview-)[0-9][0-9A-Za-z.-]*$ ]]
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "Morn-*-$ASSET" --pattern SHA256SUMS.txt
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            grep -F -- "-$ASSET" SHA256SUMS.txt | grep -Fv '.sig' | shasum -a 256 --check
+          else
+            grep -F -- "-$ASSET" SHA256SUMS.txt | grep -Fv '.sig' | sha256sum --check
+          fi
+      - name: Windows per-user NSIS install
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $installer = Get-Item Morn-*-windows-x64.exe
+          $directory = Join-Path $env:RUNNER_TEMP 'MornInstall'
+          $process = Start-Process $installer.FullName -ArgumentList "/S /D=$directory" -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "Installer exited with $($process.ExitCode)" }
+          $exe = Get-Item "$directory\morn.exe"
+          "MORN_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
+      - name: Linux desktop requirements and Debian install
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth dbus-x11 libayatana-appindicator3-1 ./Morn-*-linux-x64.deb
+          echo "MORN_EXE=$(command -v morn)" >> "$GITHUB_ENV"
+      - name: Install universal app from disk image
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil attach Morn-*-macos-universal.dmg -nobrowse -mountpoint "$RUNNER_TEMP/volume"
+          ditto "$RUNNER_TEMP/volume/Morn.app" "$RUNNER_TEMP/Morn.app"
+          hdiutil detach "$RUNNER_TEMP/volume"
+          exe=$(find "$RUNNER_TEMP/Morn.app/Contents/MacOS" -type f -iname morn -print -quit)
+          lipo -verify_arch x86_64 arm64 "$exe"
+          echo "MORN_EXE=$exe" >> "$GITHUB_ENV"
+      - name: Verify first-run WebView, SQLite, isolated folders and restart
+        shell: bash
+        run: |
+          cat > first_start.py <<'PY'
+          from pathlib import Path
+          import json, os, sqlite3, subprocess, sys, time
+
+          if sys.platform == 'win32':
+              data = Path(os.environ['LOCALAPPDATA'])
+          elif sys.platform == 'darwin':
+              data = Path.home() / 'Library/Application Support'
+          else:
+              data = Path(os.getenv('XDG_DATA_HOME', Path.home() / '.local/share'))
+          root = data / 'app.morn.launcher'
+          db = root / 'morn.sqlite3'
+          assert not db.exists(), 'Expected a fresh runner'
+          expected = {'Survival': 'Fabric', 'PvP Practice': 'Vanilla', 'Modded Test': 'NeoForge'}
+          previous = set()
+          for attempt in range(2):
+              process = subprocess.Popen([os.environ['MORN_EXE']])
+              try:
+                  for _ in range(60):
+                      if process.poll() is not None:
+                          raise SystemExit(f'Unexpected exit {process.returncode} on start {attempt+1}')
+                      time.sleep(1)
+                      if db.is_file():
+                          try:
+                              connection = sqlite3.connect(db, timeout=1)
+                              try:
+                                  rows = list(connection.execute('SELECT id,body FROM instances'))
+                              finally:
+                                  connection.close()
+                              if len(rows) == 3:
+                                  break
+                          except sqlite3.OperationalError:
+                              pass
+                  else:
+                      raise RuntimeError(f'Expected Home to initialize three instances in {db}')
+                  loaded = [json.loads(row[1]) for row in rows]
+                  assert {i['name']: i['loader'] for i in loaded} == expected
+                  ids = {row[0] for row in rows}
+                  assert len(ids) == 3
+                  assert not previous or ids == previous
+                  for id_ in ids:
+                      for folder in ['mods','saves','resourcepacks','shaderpacks','config']:
+                          assert (root / 'launcher/instances' / id_ / folder).is_dir()
+                  previous = ids
+                  time.sleep(5)
+                  assert process.poll() is None, 'App exited after initialization'
+                  print(f'Start {attempt+1} passed. Three separate instance folders and stable IDs.')
+              finally:
+                  if process.poll() is None:
+                      process.terminate()
+                      try:
+                          process.wait(timeout=8)
+                      except subprocess.TimeoutExpired:
+                          process.kill()
+                          process.wait()
+              time.sleep(2)
+          PY
+          case "$RUNNER_OS" in
+            Windows) python first_start.py ;;
+            Linux) xvfb-run -a dbus-run-session -- python3 first_start.py ;;
+            macOS) python3 first_start.py ;;
+          esac
