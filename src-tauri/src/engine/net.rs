@@ -62,7 +62,7 @@ impl FileSpec {
             obj["size"].as_u64().unwrap_or_default(),
         )
     }
-    fn valid(&self, p: &Path) -> Result<bool> {
+    pub(super) fn valid(&self, p: &Path) -> Result<bool> {
         if !p.is_file() || self.size != 0 && p.metadata()?.len() != self.size {
             return Ok(false);
         }
@@ -157,7 +157,7 @@ impl Context {
     }
     pub fn one(&self, file: FileSpec) -> Result<PathBuf> {
         let p = file.path.clone();
-        self.download("Downloading", vec![file])?;
+        self.download("Checking file", vec![file])?;
         Ok(p)
     }
     pub fn download(&self, label: &str, files: Vec<FileSpec>) -> Result<()> {
@@ -175,109 +175,174 @@ impl Context {
             return Ok(());
         }
         let files: Vec<_> = paths.into_values().collect();
-        let index = AtomicU64::new(0);
-        let done = AtomicU64::new(0);
-        let bytes = AtomicU64::new(0);
-        let total = files.len() as u64;
+        let missing = Mutex::new(Vec::new());
         let job = &self.job;
-        let http = &self.http;
-        let started = Instant::now();
-        let tick = Mutex::new(Instant::now());
-        let failure = Mutex::new(None);
-        job.progress(label, 0, total, 0);
-        let report = || {
-            let mut time = tick.lock().unwrap();
-            let complete = done.load(Ordering::Relaxed);
-            if time.elapsed().as_millis() >= 125 || complete == total {
-                *time = Instant::now();
-                job.progress(
-                    label,
-                    complete,
-                    total,
-                    bytes.load(Ordering::Relaxed) * 1000
-                        / (1 + started.elapsed().as_millis() as u64),
-                );
+        parallel(job, label, &files, false, |file, _| {
+            if !file.valid(&file.path)? {
+                missing.lock().unwrap().push(file.clone());
             }
-        };
-        thread::scope(|pool| {
-            for _ in 0..8.min(total) {
-                pool.spawn(|| {
-                    while failure.lock().unwrap().is_none() {
-                        let Some(f) = files.get(index.fetch_add(1, Ordering::Relaxed) as usize)
-                        else {
-                            break;
-                        };
-                        let result = (|| -> Result<()> {
-                            job.check()?;
-                            if f.valid(&f.path)? {
-                                return Ok(());
-                            }
-                            let parent = f.path.parent().context("Invalid download folder")?;
-                            fs::create_dir_all(parent)?;
-                            for attempt in 0..3 {
-                                job.check()?;
-                                let result = (|| -> Result<()> {
-                                    let mut tmp = NamedTempFile::new_in(parent)?;
-                                    let mut response = checked(http.get(&f.url).send())?;
-                                    let mut block = [0u8; 65536];
-                                    let mut count = 0;
-                                    loop {
-                                        job.check()?;
-                                        let n = response.read(&mut block)?;
-                                        if n == 0 {
-                                            break;
-                                        }
-                                        count += n as u64;
-                                        ensure!(
-                                            count <= if f.size > 0 { f.size } else { 2u64 << 30 },
-                                            "File too large"
-                                        );
-                                        tmp.write_all(&block[..n])?;
-                                        bytes.fetch_add(n as u64, Ordering::Relaxed);
-                                        report();
-                                    }
-                                    tmp.flush()?;
-                                    ensure!(
-                                        f.valid(tmp.path())?,
-                                        "File verification failed for {}",
-                                        f.path.file_name().unwrap_or_default().to_string_lossy()
-                                    );
-                                    tmp.persist(&f.path)?;
-                                    Ok(())
-                                })();
-                                match result {
-                                    Ok(()) => return Ok(()),
-                                    Err(e)
-                                        if attempt == 2
-                                            || e.to_string().starts_with("Rate limited") =>
-                                    {
-                                        return Err(e)
-                                    }
-                                    Err(_) => thread::sleep(Duration::from_millis(350 << attempt)),
-                                }
-                            }
-                            bail!("Could not verify the file")
-                        })();
-                        if let Err(e) = result {
-                            *failure.lock().unwrap() = Some(e);
+            Ok(())
+        })?;
+        let missing = missing.into_inner().unwrap();
+        let http = &self.http;
+        parallel(job, "Downloading", &missing, true, |file, batch| {
+            let parent = file.path.parent().context("Invalid download folder")?;
+            fs::create_dir_all(parent)?;
+            for attempt in 0..3 {
+                job.check()?;
+                let mut count = 0;
+                let result = (|| -> Result<()> {
+                    let mut tmp = NamedTempFile::new_in(parent)?;
+                    let mut response = checked(http.get(&file.url).send())?;
+                    let mut block = [0u8; 65536];
+                    loop {
+                        job.check()?;
+                        let n = response.read(&mut block)?;
+                        if n == 0 {
                             break;
                         }
-                        done.fetch_add(1, Ordering::Relaxed);
-                        report();
+                        let limit = if file.size > 0 { file.size } else { 2u64 << 30 };
+                        ensure!(count + n as u64 <= limit, "File too large");
+                        tmp.write_all(&block[..n])?;
+                        count += n as u64;
+                        batch.bytes.fetch_add(n as u64, Ordering::Relaxed);
+                        batch.report(false);
                     }
-                });
+                    tmp.flush()?;
+                    ensure!(
+                        file.valid(tmp.path())?,
+                        "File verification failed for {}",
+                        file.path.file_name().unwrap_or_default().to_string_lossy()
+                    );
+                    tmp.persist(&file.path)?;
+                    Ok(())
+                })();
+                match result {
+                    Ok(()) => return Ok(()),
+                    Err(e) => {
+                        // Discard the failed attempt from the batch's byte count.
+                        batch.bytes.fetch_sub(count, Ordering::Relaxed);
+                        job.check()?;
+                        if attempt == 2 || e.to_string().starts_with("Rate limited") {
+                            return Err(e);
+                        }
+                        thread::sleep(Duration::from_millis(350 << attempt));
+                    }
+                }
             }
-        });
-        if let Some(e) = failure.into_inner().unwrap() {
-            return Err(e);
-        }
-        Ok(())
+            bail!("Could not verify the file")
+        })
     }
+}
+
+fn expected_bytes(files: &[FileSpec]) -> Option<u64> {
+    files.iter().try_fold(0u64, |sum, file| {
+        if file.size == 0 {
+            None
+        } else {
+            sum.checked_add(file.size)
+        }
+    })
+}
+
+struct Batch<'a> {
+    job: &'a Job,
+    label: &'a str,
+    total: u64,
+    downloading: bool,
+    expected: Option<u64>,
+    started: Instant,
+    tick: Mutex<Instant>,
+    done: AtomicU64,
+    bytes: AtomicU64,
+}
+
+impl Batch<'_> {
+    fn report(&self, force: bool) {
+        let mut last = self.tick.lock().unwrap();
+        if !force && last.elapsed().as_millis() < 125 {
+            return;
+        }
+        *last = Instant::now();
+        let received = self.bytes.load(Ordering::Relaxed);
+        let transfer = self.downloading.then(|| Transfer {
+            received,
+            expected: self.expected,
+            speed: received.saturating_mul(1000) / (1 + self.started.elapsed().as_millis() as u64),
+        });
+        self.job.progress(
+            self.label,
+            self.done.load(Ordering::Relaxed),
+            self.total,
+            transfer,
+        );
+    }
+}
+
+fn parallel(
+    job: &Job,
+    label: &str,
+    files: &[FileSpec],
+    downloading: bool,
+    operation: impl Fn(&FileSpec, &Batch<'_>) -> Result<()> + Sync,
+) -> Result<()> {
+    if files.is_empty() {
+        return Ok(());
+    }
+    let batch = Batch {
+        job,
+        label,
+        total: files.len() as u64,
+        downloading,
+        expected: expected_bytes(files),
+        started: Instant::now(),
+        tick: Mutex::new(Instant::now()),
+        done: AtomicU64::new(0),
+        bytes: AtomicU64::new(0),
+    };
+    let index = AtomicU64::new(0);
+    let failure = Mutex::new(None);
+    batch.report(true);
+    thread::scope(|pool| {
+        for _ in 0..8.min(files.len()) {
+            pool.spawn(|| {
+                while failure.lock().unwrap().is_none() {
+                    let Some(file) = files.get(index.fetch_add(1, Ordering::Relaxed) as usize)
+                    else {
+                        break;
+                    };
+                    if let Err(error) = job.check().and_then(|()| operation(file, &batch)) {
+                        failure.lock().unwrap().get_or_insert(error);
+                        break;
+                    }
+                    batch.done.fetch_add(1, Ordering::Relaxed);
+                    batch.report(false);
+                }
+            });
+        }
+    });
+    if let Some(e) = failure.into_inner().unwrap() {
+        return Err(e);
+    }
+    batch.report(true);
+    job.check()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn byte_totals_require_known_sizes_without_overflow() {
+        let file = |size| FileSpec {
+            url: String::new(),
+            path: PathBuf::new(),
+            hash: String::new(),
+            size,
+        };
+        assert_eq!(expected_bytes(&[file(10), file(20)]), Some(30));
+        assert_eq!(expected_bytes(&[file(10), file(0)]), None);
+        assert_eq!(expected_bytes(&[file(u64::MAX), file(1)]), None);
+    }
     #[test]
     fn verify_known_bytes_and_corruption() {
         let mut tmp = NamedTempFile::new().unwrap();

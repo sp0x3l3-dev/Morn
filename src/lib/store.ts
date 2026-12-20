@@ -29,13 +29,13 @@ type Ui = {
 let pending = Promise.resolve()
 let lastSaved = defaultLook
 let latest = 0
-let timeout: number | undefined
+let timeout: ReturnType<typeof setTimeout> | undefined
 
 export const useUi = create<Ui>((set, get) => ({
   appearance: defaultLook,
   selected: defaults(),
   page: "Home",
-  go: (page) => set({ page, modal: null }),
+  go: (page) => set({ page, modal: null, notice: "" }),
   modal: null,
   notice: "",
   setLook: (appearance) => {
@@ -54,12 +54,14 @@ export const useUi = create<Ui>((set, get) => ({
       }
     })
   },
-  select: (selected) => set({ selected, modal: null }),
+  select: (selected) => set({ selected, modal: null, notice: "" }),
   open: (modal) => set({ modal, notice: "" }),
   notify: (notice) => {
-    window.clearTimeout(timeout)
+    notice = notice.trim()
+    if (notice === get().notice) return
+    clearTimeout(timeout)
     set({ notice })
-    timeout = window.setTimeout(() => set({ notice: "" }), 6200)
+    if (notice) timeout = setTimeout(() => set({ notice: "" }), 6200)
   },
 }))
 

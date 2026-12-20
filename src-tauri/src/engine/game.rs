@@ -7,6 +7,15 @@ use std::{
     thread,
 };
 
+#[cfg(debug_assertions)]
+pub(super) mod demo;
+pub(super) enum Mode {
+    Prepare,
+    Play,
+    #[cfg(debug_assertions)]
+    Demo(PathBuf),
+}
+
 const MANIFEST: &str = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
 const SEP: &str = if cfg!(windows) { ";" } else { ":" };
 fn os() -> &'static str {
@@ -168,20 +177,7 @@ fn java_path(root: &Path) -> Option<PathBuf> {
     }
     None
 }
-fn runtime(c: &Context, i: &Instance, major: u64) -> Result<PathBuf> {
-    let configured = if i.java.is_empty() {
-        &c.config.java
-    } else {
-        &i.java
-    };
-    if !configured.is_empty() {
-        let path = PathBuf::from(configured);
-        ensure!(
-            path.is_absolute() && path.is_file(),
-            "Select an absolute path to the Java executable"
-        );
-        return Ok(path);
-    }
+fn runtime_platform() -> (&'static str, &'static str) {
     let os = match os() {
         "osx" => "mac",
         o => o,
@@ -191,8 +187,30 @@ fn runtime(c: &Context, i: &Instance, major: u64) -> Result<PathBuf> {
         "x86" => "x32",
         a => a,
     };
+    (os, arch)
+}
+fn runtime_folder(root: &Path, major: u64) -> PathBuf {
+    let (os, arch) = runtime_platform();
+    root.join("runtime")
+        .join(format!("temurin-{major}-{os}-{arch}"))
+}
+fn runtime(c: &Context, i: &Instance, major: u64, managed_only: bool) -> Result<PathBuf> {
+    let configured = if i.java.is_empty() {
+        &c.config.java
+    } else {
+        &i.java
+    };
+    if !managed_only && !configured.is_empty() {
+        let path = PathBuf::from(configured);
+        ensure!(
+            path.is_absolute() && path.is_file(),
+            "Select an absolute path to the Java executable"
+        );
+        return Ok(path);
+    }
+    let (os, arch) = runtime_platform();
     let runtimes = directory(c.root.join("runtime"))?;
-    let folder = runtimes.join(format!("temurin-{major}-{os}-{arch}"));
+    let folder = runtime_folder(&c.root, major);
     if let Some(path) = java_path(&folder) {
         return Ok(path);
     }
@@ -220,6 +238,7 @@ fn runtime(c: &Context, i: &Instance, major: u64) -> Result<PathBuf> {
         string(&info, "checksum")?,
         info["size"].as_u64().unwrap_or_default(),
     )?)?;
+    c.job.phase("Extracting Java");
     let tmp = tempfile::tempdir_in(&runtimes)?;
     let file = fs::File::open(&path)?;
     if os == "windows" {
@@ -353,20 +372,32 @@ fn pathstr(p: &Path) -> String {
 fn account(c: &Context) -> Result<auth::LaunchIdentity> {
     tauri::async_runtime::block_on(auth::identity(&c.app)).map_err(anyhow::Error::msg)
 }
-pub fn start(c: &Context, i: &mut Instance, play: bool, a: &Value) -> Result<Value> {
-    let game = c.dir(i)?;
+pub(super) fn start(c: &Context, i: &mut Instance, mode: Mode, a: &Value) -> Result<Value> {
+    let play = !matches!(mode, Mode::Prepare);
+    let (game, isolated) = match &mode {
+        Mode::Prepare | Mode::Play => (c.dir(i)?, false),
+        #[cfg(debug_assertions)]
+        Mode::Demo(path) => (path.clone(), true),
+    };
     let expected = if play { account(c)?.id } else { String::new() };
+    c.job.prepare(i, 0)?;
     let base = metadata(c, &i.version)?;
     let major = base["javaVersion"]["majorVersion"].as_u64().unwrap_or(8);
-    let java = runtime(c, i, major)?;
+    c.job.prepare(i, 1)?;
+    let java = runtime(c, i, major, isolated)?;
+    c.job.prepare(i, 2)?;
     let client = c.one(FileSpec::moj(
         &base["downloads"]["client"],
         c.root.join(format!("versions/{0}/{0}.jar", i.version)),
     )?)?;
+    c.job.prepare(i, 3)?;
     assets(c, &base, &game)?;
+    c.job.prepare(i, 4)?;
     let extra = loaders::profile(c, i, &java)?;
+    c.job.prepare(i, 5)?;
     let native_dir = tempfile::tempdir_in(directory(c.root.join("natives"))?)?;
     let cp = libraries(c, &base, &extra, native_dir.path(), &client)?;
+    c.job.prepare(i, 6)?;
     let mut memory = if i.ram == 0 { c.config.ram } else { i.ram };
     if i.profile == "Low-end PC" {
         memory = memory.min(2048)
@@ -378,8 +409,10 @@ pub fn start(c: &Context, i: &mut Instance, play: bool, a: &Value) -> Result<Val
     if i.profile == "Balanced" {
         vm.push("-XX:+UseG1GC".into())
     }
-    for line in [&c.config.jvm, &i.jvm] {
-        vm.extend(shell_words::split(line).context("Check quotes in JVM arguments")?)
+    if !isolated {
+        for line in [&c.config.jvm, &i.jvm] {
+            vm.extend(shell_words::split(line).context("Check quotes in JVM arguments")?)
+        }
     }
     let quick = a["quick"].as_str().unwrap_or(&i.quick);
     let target = quick.split_once(':').map_or("", |(_, s)| s);
@@ -440,9 +473,15 @@ pub fn start(c: &Context, i: &mut Instance, play: bool, a: &Value) -> Result<Val
     let main = extra["mainClass"]
         .as_str()
         .unwrap_or(string(&base, "mainClass")?);
+    #[cfg(debug_assertions)]
+    if isolated {
+        game_args = demo::arguments(&base)?;
+    }
+    c.job.prepared()?;
     if !play {
         return Ok(json!({"java":major,"version":version,"main":main}));
     }
+    c.job.finish_preparation();
     if i.automatic_backup {
         extras::automatic(c, i)?;
     }
@@ -484,7 +523,11 @@ pub fn start(c: &Context, i: &mut Instance, play: bool, a: &Value) -> Result<Val
         command.env(key, val);
     }
     c.job.check()?;
-    let log = directory(c.root.join("logs"))?.join(format!("{}.txt", i.id));
+    let log = if isolated {
+        game.join("console.txt")
+    } else {
+        directory(c.root.join("logs"))?.join(format!("{}.txt", i.id))
+    };
     let mut writer = std::io::BufWriter::new(fs::File::create(log)?);
     let mut child = command
         .current_dir(&game)
@@ -497,11 +540,17 @@ pub fn start(c: &Context, i: &mut Instance, play: bool, a: &Value) -> Result<Val
     drop(command);
     drop(game_args);
     drop(vars);
-    i.last_played = now();
-    let _ = c.save(i);
+    if !isolated {
+        i.last_played = now();
+        let _ = c.save(i);
+    }
     let _ = c.app.emit("morn-state", ());
     c.job.phase("Playing");
-    let _presence = shell::presence(&c.config, &i.name);
+    let _presence = if isolated {
+        None
+    } else {
+        shell::presence(&c.config, &i.name)
+    };
     let (tx, rx) = std::sync::mpsc::sync_channel::<String>(1024);
     for pipe in [
         Box::new(child.stdout.take().unwrap()) as Box<dyn std::io::Read + Send>,

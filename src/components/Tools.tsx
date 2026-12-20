@@ -7,6 +7,7 @@ import { useDashboard, useRead, usePlay, run, type Dashboard, type Config } from
 import type { Instance } from "../lib/home"
 import { Dialog, Target, Status, stamp } from "./Shared"
 import { LookPicker } from "./LookPicker"
+import { progressView } from "../lib/progress"
 
 export function Logs({ i }: { i: Instance }) {
   const q = useRead("logs", i.id, {})
@@ -94,19 +95,16 @@ export function Progress({ mini = false }: { mini?: boolean }) {
   const control = (control: string) =>
     void invoke("control_job", { key, control }).catch((e) => notify(String(e)))
   const game = m.label === "Playing"
-  const percent = m.total ? Math.floor((m.done * 100) / m.total) : 0
+  const p = m.preparation
+  const view = progressView(m)
   return (
     <div className={mini ? "surface progress-mini" : "box"}>
       <div className="row">
         <button className="grow text-left" onClick={() => go("Downloads")}>
-          <b>{m.label}</b>
-          {m.total > 0 && (
-            <small>
-              {m.done} / {m.total} · {percent}% · {(m.speed / 1048576).toFixed(1)} MB/s
-            </small>
-          )}
+          <b>{view.title}</b>
+          {view.detail && <small>{view.detail}</small>}
         </button>
-        {!game && m.total > 0 && (
+        {!game && (m.total > 0 || m.paused) && (
           <button
             className="tool"
             title={m.paused ? "Resume" : "Pause"}
@@ -126,7 +124,15 @@ export function Progress({ mini = false }: { mini?: boolean }) {
           <X />
         </button>
       </div>
-      {!game && <progress value={m.total ? m.done : undefined} max={m.total || 1} />}
+      {p && <progress aria-label="Game preparation" value={p.completed} max={p.total} />}
+      {view.task && <small className="task-detail">{view.task}</small>}
+      {!game && (!p || m.total > 0) && (
+        <progress
+          aria-label={m.transfer ? "Download bytes" : m.label}
+          value={view.value}
+          max={view.max}
+        />
+      )}
     </div>
   )
 }

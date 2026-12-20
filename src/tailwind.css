@@ -6,13 +6,14 @@
 
 @theme {
   --font-sans: "Sora Variable", "Segoe UI", sans-serif;
-  --color-canvas: #09090b;
-  --color-panel: #141316;
-  --color-tile: #1e1d22;
+  --color-canvas: #070708;
+  --color-panel: #101012;
+  --color-card: #121214;
+  --color-tile: #1c1c20;
   --color-ink: #eeeef1;
-  --color-muted: #93939e;
+  --color-muted: #8a8a96;
   --color-rose: #ff5d9a;
-  --color-hot: #ff2d7e;
+  --color-hot: #ff2d78;
   --color-blush: #f590b4;
 }
 
@@ -26,8 +27,9 @@
   --base: var(--color-canvas);
   --panel: var(--color-panel);
   --tile: var(--color-tile);
-  --line: rgb(255 255 255 / 9%);
+  --line: rgb(255 255 255 / 8%);
   --accent: var(--color-hot);
+  --play: #ff3d85;
   --accent-ink: color-mix(in srgb, var(--accent) 65%, #10070e);
   --title-height: 30px;
   --sidebar: 232px;
@@ -42,9 +44,18 @@
 }
 :root[data-accent="rose"] {
   --accent: var(--color-rose);
+  --play: var(--accent);
 }
 :root[data-accent="blush"] {
   --accent: var(--color-blush);
+  --play: var(--accent);
+}
+
+@media (max-width: 880px) {
+  :root {
+    --sidebar: 202px;
+    --gap: 10px;
+  }
 }
 
 html,

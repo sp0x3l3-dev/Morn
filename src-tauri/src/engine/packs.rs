@@ -308,8 +308,56 @@ fn curse(c: &Context, m: &Value, target: &Path) -> Result<Instance> {
     c.download("Installing CurseForge pack", files)?;
     Ok(i)
 }
-fn commit(c: &Context, i: Instance, stage: tempfile::TempDir) -> Result<Value> {
+fn suggest_name(requested: &str, existing: &[Instance]) -> String {
+    let names: std::collections::HashSet<_> = existing
+        .iter()
+        .map(|i| i.name.trim().to_lowercase())
+        .collect();
+    let requested = requested.trim();
+    if !names.contains(&requested.to_lowercase()) {
+        return requested.to_owned();
+    }
+    let base = requested
+        .strip_suffix(')')
+        .and_then(|s| s.rsplit_once(" ("))
+        .filter(|(base, n)| !base.is_empty() && n.parse::<usize>().is_ok_and(|v| v >= 2))
+        .map_or(requested, |(base, _)| base);
+    for number in 2usize.. {
+        let suffix = format!(" ({number})");
+        let mut end = base.len().min(120 - suffix.len());
+        while !base.is_char_boundary(end) {
+            end -= 1;
+        }
+        let name = format!("{}{suffix}", base[..end].trim_end());
+        if !names.contains(&name.to_lowercase()) {
+            return name;
+        }
+    }
+    unreachable!()
+}
+
+fn commit(c: &Context, mut i: Instance, stage: tempfile::TempDir) -> Result<Value> {
     i.validate()?;
+    c.job.check()?;
+    let suggested = suggest_name(&i.name, &all(&c.db)?);
+    if suggested != i.name.trim() {
+        let accepted = c
+            .app
+            .dialog()
+            .message(format!(
+                "An instance named “{}” already exists. Import a separate copy as “{suggested}”?",
+                i.name
+            ))
+            .title("Choose an instance name")
+            .buttons(tauri_plugin_dialog::MessageDialogButtons::OkCancelCustom(
+                "Import copy".into(),
+                "Cancel".into(),
+            ))
+            .blocking_show();
+        ensure!(accepted, "Import cancelled");
+    }
+    c.job.check()?;
+    i.name = suggested;
     let path = c.dir(&i)?;
     fs::create_dir_all(path.parent().unwrap())?;
     fs::rename(stage.path(), &path)?;
@@ -441,6 +489,17 @@ pub fn import(c: &Context, r: &Request) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn import_suggestions_handle_case_numbering_and_utf8() {
+        let mut list = vec![blank("Survival", "1.21"), blank("Survival (3)", "1.21")];
+        assert_eq!(suggest_name(" survival ", &list), "survival (2)");
+        assert_eq!(suggest_name("Survival (3)", &list), "Survival (2)");
+        assert_eq!(suggest_name("Fresh", &list), "Fresh");
+        let long = "界".repeat(40);
+        list.push(blank(&long, "1.21"));
+        let suggested = suggest_name(&long, &list);
+        assert!(suggested.len() <= 120 && suggested.ends_with(" (2)"));
+    }
     #[test]
     fn pack_paths_exclude_credentials_and_traversal() {
         for name in [

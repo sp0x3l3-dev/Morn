@@ -21,6 +21,10 @@ export type Instance = {
   automaticBackup: boolean
 }
 
+export function supportsPerformance(loader: Instance["loader"]): boolean {
+  return loader === "Fabric" || loader === "Quilt" || loader === "NeoForge"
+}
+
 export function defaults(): Instance {
   return {
     id: "",

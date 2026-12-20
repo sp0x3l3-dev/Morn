@@ -13,11 +13,12 @@ import {
   Trash2,
   Undo2,
 } from "lucide-react"
-import { defaults, loaders, type Instance } from "../lib/home"
+import { defaults, loaders, supportsPerformance, type Instance } from "../lib/home"
 import { run, useDashboard, useRead, usePlay } from "../lib/engine"
 import { useUi } from "../lib/store"
 import { Dialog, Status, stamp, goInstance, CopyText } from "./Shared"
 import { Logs } from "./Tools"
+import { DemoLaunch } from "./DemoLaunch"
 
 export function Instances() {
   const list = useDashboard().data?.instances ?? []
@@ -424,13 +425,20 @@ function Content({ i }: { i: Instance }) {
       ))}
       <details>
         <summary>Performance profile · {i.profile || "Default"}</summary>
-        <p>
-          Install compatible optimization mods and apply a memory or garbage collection preset. Use Fabric,
-          Quilt or NeoForge.
+        <p id="profile-description">
+          {supportsPerformance(i.loader)
+            ? "Install compatible optimization mods and apply a memory or garbage collection preset."
+            : `${i.loader} does not support these presets. Choose Fabric, Quilt or NeoForge.`}
         </p>
         <div className="row wrap">
           {["Max FPS", "Balanced", "Low-end PC"].map((mode) => (
-            <button className="soft" key={mode} onClick={() => void run("performance", i.id, { mode })}>
+            <button
+              className="soft"
+              key={mode}
+              disabled={!supportsPerformance(i.loader)}
+              aria-describedby="profile-description"
+              onClick={() => void run("performance", i.id, { mode })}
+            >
               {mode}
             </button>
           ))}
@@ -527,6 +535,9 @@ export function Detail({ i }: { i: Instance }) {
         ))}
       </div>
       {tab === "Content" && <Content i={i} />}
+      {import.meta.env.DEV && tab === "Content" && i.loader === "Vanilla" && (
+        <DemoLaunch key={i.id + i.version + i.ram} instance={i} />
+      )}
       {tab === "Worlds" && <Worlds i={i} />}
       {tab === "Logs" && <Logs i={i} />}
       {tab === "Options" && (

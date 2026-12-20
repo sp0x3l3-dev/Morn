@@ -1,9 +1,7 @@
 .picker {
-  position: absolute;
+  flex: none;
   width: 263px;
   height: 189px;
-  bottom: var(--panel-bottom);
-  right: var(--panel-right);
   background-color: var(--panel);
   border: 1px solid var(--line);
   border-radius: 16px;
@@ -129,17 +127,7 @@
   box-shadow: 0 6px 20px #0004;
 }
 
-@media (max-height: 625px) {
-  .picker {
-    position: static;
-    grid-column: 2;
-    justify-self: end;
-    margin: 12px var(--panel-right) 12px 0;
-  }
-  .launcher {
-    grid-template-rows: var(--title-height) minmax(0, 1fr) auto;
-  }
-  .sidebar {
-    grid-row: 2 / 4;
-  }
+.home-page > .picker {
+  align-self: flex-end;
+  margin: auto var(--panel-right) var(--panel-bottom) 0;
 }

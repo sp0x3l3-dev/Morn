@@ -18,6 +18,19 @@ function imageURL(url?: string | null) {
     : undefined
 }
 
+function ProjectIcon({ hit }: { hit: Hit }) {
+  const src = imageURL(hit.icon_url)
+  const [failed, setFailed] = useState<string>()
+  return (
+    <span className="project-icon icon-fallback" aria-hidden="true">
+      {hit.title.match(/[\p{L}\p{N}]/u)?.[0]?.toUpperCase() || "M"}
+      {src && src !== failed && (
+        <img alt="" src={src} loading="lazy" onError={() => setFailed(src)} />
+      )}
+    </span>
+  )
+}
+
 function ProjectPage({ hit, back }: { hit: Hit; back: () => void }) {
   const i = useUi((s) => s.selected)
   const notify = useUi((s) => s.notify)
@@ -57,7 +70,7 @@ function ProjectPage({ hit, back }: { hit: Hit; back: () => void }) {
       {p && (
         <>
           <div className="row">
-            {imageURL(hit.icon_url) && <img alt="" className="project-icon" src={imageURL(hit.icon_url)} />}
+            <ProjectIcon hit={hit} />
             <div>
               <h1>{p.title}</h1>
               <p>
@@ -116,7 +129,13 @@ function ProjectPage({ hit, back }: { hit: Hit; back: () => void }) {
               {p.gallery.map(
                 (g) =>
                   imageURL(g.url) && (
-                    <img src={imageURL(g.url)} alt={g.title ?? ""} key={g.url} loading="lazy" />
+                    <img
+                      src={imageURL(g.url)}
+                      alt={g.title ?? ""}
+                      key={g.url}
+                      loading="lazy"
+                      onError={(event) => { event.currentTarget.hidden = true }}
+                    />
                   ),
               )}
             </div>
@@ -284,11 +303,7 @@ export function Discover() {
       {results.data?.hits.length === 0 && <p>No results. Try clearing a filter.</p>}
       {results.data?.hits.map((row) => (
         <button className="box row project" key={row.project_id} onClick={() => show(row)}>
-          {imageURL(row.icon_url) ? (
-            <img className="project-icon" alt="" src={imageURL(row.icon_url)} loading="lazy" />
-          ) : (
-            <span className="instance-letter grid place-items-center">{row.title[0]}</span>
-          )}
+          <ProjectIcon hit={row} />
           <span className="grow min-w-0">
             <b>{row.title}</b> <small className="inline">by {row.author}</small>
             <span className="desc">{row.description}</span>

@@ -176,6 +176,7 @@ export function Accounts() {
   const dialog = useRef<HTMLDialogElement>(null)
   const [pending, setPending] = useState(false)
   const [issue, setIssue] = useState("")
+  const notice = useUi((state) => state.notice)
   const [editing, setEditing] = useState(false)
   const [clientId, setClientId] = useState("")
   const [confirm, setConfirm] = useState<Confirmation | null>(null)
@@ -369,7 +370,6 @@ export function Accounts() {
                 ))}
               </ul>
             )}
-            {data.issue && <Warning text={problems[data.issue]} />}
             <button
               className="account-primary"
               disabled={pending}
@@ -399,7 +399,9 @@ export function Accounts() {
             )}
           </>
         )}
-        {issue && <Warning text={issue} />}
+        {!query.isError && (issue || data?.issue || notice) && (
+          <Warning text={issue || (data?.issue ? problems[data.issue] : notice)} />
+        )}
       </div>
     </dialog>
   )
