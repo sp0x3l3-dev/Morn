@@ -23,7 +23,7 @@
         "resizable": true,
         "decorations": false,
         "transparent": false,
-        "backgroundColor": "#09090b",
+        "backgroundColor": "#070708",
         "dragDropEnabled": false,
         "maximizable": true
       }

@@ -8,7 +8,7 @@ vi.mock("@tauri-apps/api/core",()=>({invoke:vi.fn(),isTauri:()=>false}))
 
 it("keeps every Rust operation in the typed React contract",()=>{
   const actions=readFileSync(new URL("../../src-tauri/src/engine/mod.rs",import.meta.url),"utf8")
-    .split("pub enum Action {")[1]?.split("}")[0]?.split(",").map(s=>s.trim()).filter(Boolean)
+    .split("pub enum Action {")[1]?.split("}")[0]?.replaceAll("#[cfg(debug_assertions)]","").split(",").map(s=>s.trim()).filter(Boolean)
     .map(s=>s[0]?.toLowerCase()+s.slice(1)).sort()
   const source=readFileSync(new URL("./engine.ts",import.meta.url),"utf8")
   const types=source.slice(source.indexOf("type Queries ="),source.indexOf("type Op ="))

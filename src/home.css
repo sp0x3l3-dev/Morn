@@ -2,7 +2,7 @@
   display: grid;
   position: relative;
   grid-template-columns: var(--sidebar) minmax(0, 1fr);
-  grid-template-rows: var(--title-height) minmax(0, 1fr);
+  grid-template-rows: var(--title-height) minmax(0, 1fr) auto;
   height: 100%;
   background: var(--base);
   font-size: 13px;
@@ -10,6 +10,8 @@
 
 .titlebar {
   grid-column: 1 / -1;
+  position: relative;
+  isolation: isolate;
   background: #19191a;
   border-bottom: 1px solid #262528;
   color: var(--ink);
@@ -17,29 +19,40 @@
 }
 .export-button {
   background: #3b3b3c;
-  height: 23px;
-  padding-inline: 8px;
+  height: 24px;
+  min-width: 74px;
+  line-height: 16px;
+  padding-inline: 7px;
   gap: 5px;
-  margin-right: 8px;
+  margin-inline: 4px;
   border-radius: 7px;
   font-weight: 500;
 }
-.export-button:hover {
+.export-button:enabled:hover {
   background: #4b4b4c;
 }
-.window-actions button {
-  width: 34px;
+.export-button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.window-actions .window-button {
+  width: 30px;
+  height: 100%;
   display: grid;
   place-items: center;
 }
-.window-actions button:hover {
+.window-actions .close {
+  width: 25px;
+}
+.window-actions .window-button:hover {
   background: #343436;
 }
-.window-actions .close:hover {
+.window-actions .window-button.close:hover {
   background: #c42b37;
 }
 
 .sidebar {
+  grid-row: 2 / -1;
   padding: calc(40px - var(--title-height)) 13px 20px 36px;
   min-height: 0;
   background: var(--panel);
@@ -88,7 +101,7 @@
 }
 .nav-item[aria-current] {
   color: var(--ink);
-  font-weight: 550;
+  font-weight: 600;
   box-shadow: inset 2.5px 0 var(--accent);
   background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 23%, transparent), transparent);
 }
@@ -137,16 +150,21 @@ main {
   scrollbar-width: thin;
   scrollbar-color: #38373c transparent;
 }
+.home-page {
+  display: flex;
+  flex-direction: column;
+}
 .home-content {
-  padding: calc(42px - var(--title-height)) 24px 32px 30px;
+  flex: none;
+  padding: calc(42px - var(--title-height)) 24px 18px 30px;
 }
 .home-content h1 {
   font-size: 24px;
-  font-weight: 725;
+  font-weight: 750;
   line-height: 32px;
   letter-spacing: -0.41px;
   position: relative;
-  top: 0.6px;
+  top: 0;
 }
 .subtitle {
   margin-top: 5px;
@@ -184,13 +202,13 @@ main {
   letter-spacing: -0.1px;
 }
 .hero p {
-  font-size: 12.65px;
+  font-size: 13px;
   line-height: 19px;
   margin-top: 4px;
   color: #96969f;
 }
 .play {
-  background: var(--accent);
+  background: var(--play);
   color: var(--accent-ink);
   font-size: 12.5px;
   font-weight: 700;
@@ -215,9 +233,9 @@ main {
   margin-top: 25px;
 }
 .instances h2 {
-  font-size: 13.65px;
+  font-size: 14px;
   position: relative;
-  top: 1.4px;
+  top: 1px;
   font-weight: 700;
   line-height: 20px;
   letter-spacing: -0.08px;
@@ -231,7 +249,7 @@ main {
   padding-inline: 13px;
   border-radius: 15px;
   border: 1px solid var(--line);
-  background-color: var(--panel);
+  background-color: var(--color-card);
   gap: 10px;
   transition:
     transform 0.15s ease,
@@ -260,24 +278,20 @@ main {
   padding-bottom: 1px;
 }
 .instance-copy strong {
-  font-size: 12.7px;
+  font-size: 13px;
   font-weight: 720;
   line-height: 17px;
   letter-spacing: -0.05px;
 }
 .instance-copy > span {
   color: var(--muted);
-  font-size: 10.7px;
+  font-size: 11px;
   line-height: 16px;
   position: relative;
   bottom: 0.6px;
 }
 
 @media (max-width: 880px) {
-  :root {
-    --sidebar: 202px;
-    --gap: 10px;
-  }
   .sidebar {
     padding-left: 16px;
   }

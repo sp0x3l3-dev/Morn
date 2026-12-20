@@ -3,7 +3,6 @@ import { AnimatePresence, MotionConfig, motion } from "framer-motion"
 import { Accounts } from "./components/Accounts"
 import { useAccountEvents } from "./lib/auth"
 import { Home } from "./components/Home"
-import { LookPicker } from "./components/LookPicker"
 import { Sidebar } from "./components/Sidebar"
 import { TitleBar } from "./components/TitleBar"
 import { Instances, Detail, Editor, Importer } from "./components/Instances"
@@ -56,10 +55,7 @@ export default function App() {
         <TitleBar />
         <Sidebar />
         {page === "Home" && data ? (
-          <>
-            <Home />
-            <LookPicker />
-          </>
+          <Home />
         ) : (
           <main key={page}>
             <motion.div
@@ -88,22 +84,24 @@ export default function App() {
         {modal === "palette" && <Palette />}
         {modal === "create" && <Editor />}
         {modal === "import" && <Importer />}
-        <div role="status" className="notice-area">
-          <AnimatePresence initial={false}>
-            {notice && (
-              <motion.div
-                key={notice}
-                className="notice"
-                initial={{ opacity: 0, y: 5 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.14 }}
-              >
-                {notice}
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
+        {!modal && (
+          <div role="status" className="notice-area">
+            <AnimatePresence initial={false}>
+              {notice && (
+                <motion.div
+                  key={notice}
+                  className="notice"
+                  initial={{ opacity: 0, y: 5 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.14 }}
+                >
+                  {notice}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        )}
       </div>
     </MotionConfig>
   )

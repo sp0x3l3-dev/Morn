@@ -39,7 +39,7 @@ export function Dialog({
         </button>
         <h2>{title}</h2>
         {children}
-        {notice && <p className="warning">{notice}</p>}
+        {notice && <p className="warning" role="alert">{notice}</p>}
       </div>
     </dialog>
   )

@@ -57,27 +57,46 @@ export function TitleBar() {
   return (
     <header className="titlebar flex items-center">
       <div data-tauri-drag-region className="h-full grow" />
-      <button
-        className="export-button inline-flex items-center justify-center"
-        title={`Export ${instance.name} as a Modrinth pack`}
-        disabled={exporting || !instance.id}
-        onClick={handleExport}
-      >
-        <Download size={14} strokeWidth={1.8} /> Export
-      </button>
-      {nativeWindow && (
-        <div className="window-actions flex h-full">
-          <button aria-label="Minimize" onClick={() => control("minimize")}>
-            <Minus size={13} />
-          </button>
-          <button aria-label={maximized ? "Restore" : "Maximize"} onClick={() => control("toggleMaximize")}>
-            {maximized ? <Copy size={12} /> : <Square size={11} />}
-          </button>
-          <button aria-label="Close" className="close" onClick={() => control("close")}>
+      <div className="window-actions flex h-full items-center" role="group" aria-label="Window actions">
+        {nativeWindow && (
+          <>
+            <button
+              className="window-button"
+              title="Minimize"
+              aria-label="Minimize"
+              onClick={() => control("minimize")}
+            >
+              <Minus size={14} />
+            </button>
+            <button
+              className="window-button"
+              title={maximized ? "Restore" : "Maximize"}
+              aria-label={maximized ? "Restore" : "Maximize"}
+              onClick={() => control("toggleMaximize")}
+            >
+              {maximized ? <Copy size={13} /> : <Square size={12} />}
+            </button>
+          </>
+        )}
+        <button
+          className="export-button inline-flex items-center justify-center"
+          title={instance.id ? `Export ${instance.name} as a Modrinth pack` : "Select an instance to export"}
+          disabled={exporting || !instance.id}
+          onClick={handleExport}
+        >
+          <Download size={14} strokeWidth={1.8} /> Export
+        </button>
+        {nativeWindow && (
+          <button
+            className="window-button close"
+            title="Close"
+            aria-label="Close"
+            onClick={() => control("close")}
+          >
             <X size={15} />
           </button>
-        </div>
-      )}
+        )}
+      </div>
     </header>
   )
 }

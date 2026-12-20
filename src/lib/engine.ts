@@ -5,6 +5,7 @@ import { listen } from "@tauri-apps/api/event"
 import { defaults, type Instance } from "./home"
 import { useAccounts } from "./auth"
 import { useUi } from "./store"
+import type { Metrics } from "./progress"
 
 export type Config = {
   root: string
@@ -20,7 +21,15 @@ export type Config = {
   backups: number
   servers: string[]
 }
-export type Metrics = { label: string; speed: number; done: number; total: number; paused: boolean }
+export type DemoPreview = {
+  version: string
+  main: string
+  java: number
+  javaPresent: boolean
+  clientVerified: boolean
+  memory: number
+  flag: "--demo"
+}
 export type Dashboard = {
   instances: Instance[]
   root: string
@@ -87,6 +96,7 @@ type Results = Queries & {
   icon: [Empty, null]
   folder: [Empty, null]
   launch: [{ quick?: string }, null]
+  demoLaunch: [{ dryRun: boolean }, DemoPreview | null]
   prepare: [Empty, { java: number; version: string; main: string }]
   settings: [Config, null]
   moveFolder: [Empty, string]
@@ -122,6 +132,7 @@ export function run<K extends Op>(
   args: Results[K][0],
 ): Promise<Results[K][1] | undefined>
 export async function run<K extends Op>(action: K, id: string, args: Results[K][0] | Empty = {}) {
+  useUi.getState().notify("")
   try {
     const result = await call(action, id, args as Results[K][0])
     if (
@@ -195,7 +206,9 @@ export function useEvents() {
       }),
       listen<Metrics>("morn-progress", ({ payload }) => {
         client.setQueryData<Dashboard>(["morn", "dashboard", "", {}], (old) =>
-          old?.job ? Object.assign({}, old, { job: [old.job[0], payload] as [string, Metrics] }) : old,
+          old?.job?.[0] === payload.key
+            ? Object.assign({}, old, { job: [payload.key, payload] as [string, Metrics] })
+            : old,
         )
       }),
     ]

@@ -4,6 +4,8 @@ import { useDashboard, usePlay } from "../lib/engine"
 import { describe, greeting, type Instance } from "../lib/home"
 import { useUi } from "../lib/store"
 
+import { LookPicker } from "./LookPicker"
+
 function useGreeting() {
   const [text, setText] = useState(() => greeting(new Date().getHours()))
   useEffect(() => {
@@ -52,7 +54,7 @@ export function Home() {
   const data = useDashboard().data?.instances ?? []
   const active = data.find((i) => i.id === selected.id) ?? data[0]
   return (
-    <main>
+    <main className="home-page">
       <div className="home-content">
         <h1>{title}</h1>
         <p className="subtitle">Pick up where you left off.</p>
@@ -81,6 +83,7 @@ export function Home() {
           </div>
         </section>
       </div>
+      <LookPicker />
     </main>
   )
 }

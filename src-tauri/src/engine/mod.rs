@@ -191,11 +191,26 @@ impl Default for Settings {
 }
 #[derive(Serialize, Default, Clone)]
 struct Metrics {
+    key: String,
     label: String,
     done: u64,
     total: u64,
-    speed: u64,
     paused: bool,
+    preparation: Option<Preparation>,
+    transfer: Option<Transfer>,
+}
+#[derive(Serialize, Clone)]
+struct Preparation {
+    instance: String,
+    step: &'static str,
+    completed: usize,
+    total: usize,
+}
+#[derive(Serialize, Clone)]
+struct Transfer {
+    received: u64,
+    expected: Option<u64>,
+    speed: u64,
 }
 #[derive(Default)]
 pub struct Work {
@@ -221,19 +236,68 @@ impl Job {
             std::thread::sleep(Duration::from_millis(160));
         }
     }
-    fn progress(&self, label: &str, done: u64, total: u64, speed: u64) {
-        let m = Metrics {
-            label: label.into(),
-            done,
-            total,
-            speed,
-            paused: self.paused.load(Ordering::Relaxed),
-        };
-        *self.metrics.lock().unwrap() = m.clone();
-        let _ = self.app.emit("morn-progress", m);
+    fn update(&self, change: impl FnOnce(&mut Metrics)) {
+        let mut m = self.metrics.lock().unwrap();
+        change(&mut m);
+        m.key.clone_from(&self.key);
+        m.paused = self.paused.load(Ordering::Relaxed);
+        let _ = self.app.emit("morn-progress", &*m);
+    }
+    fn progress(&self, label: &str, done: u64, total: u64, transfer: Option<Transfer>) {
+        self.update(|m| {
+            m.label = label.into();
+            m.done = done;
+            m.total = total;
+            m.transfer = transfer;
+        });
     }
     fn phase(&self, s: &str) {
-        self.progress(s, 0, 0, 0)
+        self.progress(s, 0, 0, None)
+    }
+    fn prepare(&self, i: &Instance, completed: usize) -> Result<()> {
+        const STEPS: [&str; 7] = [
+            "Version metadata",
+            "Java runtime",
+            "Game client",
+            "Assets",
+            "Mod loader",
+            "Libraries and natives",
+            "Launch options",
+        ];
+        self.check()?;
+        let step = STEPS[completed];
+        self.update(|m| {
+            *m = Metrics {
+                label: step.into(),
+                preparation: Some(Preparation {
+                    instance: i.name.clone(),
+                    step,
+                    completed,
+                    total: STEPS.len(),
+                }),
+                ..Default::default()
+            };
+        });
+        Ok(())
+    }
+    fn prepared(&self) -> Result<()> {
+        self.check()?;
+        self.update(|m| {
+            if let Some(p) = &mut m.preparation {
+                p.completed = p.total;
+                p.step = "Ready";
+            }
+            m.label = "Ready".into();
+        });
+        Ok(())
+    }
+    fn finish_preparation(&self) {
+        self.update(|m| {
+            *m = Metrics {
+                label: "Starting Minecraft".into(),
+                ..Default::default()
+            };
+        });
     }
 }
 struct Context {
@@ -418,6 +482,8 @@ pub enum Action {
     Icon,
     Folder,
     Launch,
+    #[cfg(debug_assertions)]
+    DemoLaunch,
     Prepare,
     Settings,
     MoveFolder,
@@ -520,9 +586,10 @@ impl Context {
                         self.save(&i)?;
                     }
                     Folder => open::that(dir)?,
-                    Launch | Prepare => {
-                        return game::start(self, &mut i, matches!(r.action, Launch), a)
-                    }
+                    Launch => return game::start(self, &mut i, game::Mode::Play, a),
+                    Prepare => return game::start(self, &mut i, game::Mode::Prepare, a),
+                    #[cfg(debug_assertions)]
+                    DemoLaunch => return game::demo::run(self, &i, a),
                     Export | Share => return packs::export(self, &i, r.action),
                     Worlds | Backup | Restore | Logs => return extras::run(self, &i, r),
                     Install | Content | Toggle | Lock | Remove | Updates | Update | Rollback
@@ -549,14 +616,19 @@ pub fn control_job(app: AppHandle, key: String, control: String) -> Result<(), S
         "cancel" => j.stop.store(true, Ordering::Relaxed),
         _ => return Err("Unknown control".into()),
     }
-    j.metrics.lock().unwrap().paused = j.paused.load(Ordering::Relaxed);
+    j.update(|_| {});
     Ok(())
 }
 
 #[tauri::command]
 pub async fn operate(app: AppHandle, request: Request) -> Result<Value, String> {
     use Action::*;
-    if matches!(request.action, Launch)
+    let is_game = matches!(request.action, Launch);
+    #[cfg(debug_assertions)]
+    let preview = matches!(request.action, DemoLaunch) && request.args["dryRun"] == true;
+    #[cfg(debug_assertions)]
+    let is_game = is_game || (matches!(request.action, DemoLaunch) && !preview);
+    if is_game
         && app
             .state::<Work>()
             .current
@@ -583,9 +655,16 @@ pub async fn operate(app: AppHandle, request: Request) -> Result<Value, String> 
             | Share
             | Updates
     );
+    #[cfg(debug_assertions)]
+    let fast = fast || preview;
     let work = app.state::<Work>();
     let key = Uuid::new_v4().to_string();
-    let label = format!("{:?}", request.action);
+    let label = match request.action {
+        Receive => "Import code".to_owned(),
+        #[cfg(debug_assertions)]
+        DemoLaunch => "DEV ONLY · Demo".to_owned(),
+        action => format!("{action:?}"),
+    };
     let job = Arc::new(Job {
         app: app.clone(),
         key: key.clone(),
@@ -609,9 +688,11 @@ pub async fn operate(app: AppHandle, request: Request) -> Result<Value, String> 
         Some(guard)
     };
     let handle = app.clone();
-    let is_game = matches!(request.action, Launch);
     let result=tauri::async_runtime::spawn_blocking(move||->Result<Value>{
         let ctx=Context::new(handle,job)?;
+        let label = if is_game || matches!(request.action, Prepare) {
+            format!("{label} · {}", ctx.instance(&request.id)?.name)
+        } else { label };
         let result=ctx.run(&request);
         if !fast{
             let status=match &result{Ok(_)=>"Complete".to_string(),Err(e)=>format!("{e:#}")};
@@ -632,6 +713,14 @@ pub async fn operate(app: AppHandle, request: Request) -> Result<Value, String> 
 #[cfg(test)]
 mod contracts {
     use super::*;
+    #[test]
+    fn dev_action_is_gated_at_deserialization() {
+        let request = json!({"action":"demoLaunch","args":{"dryRun":true}});
+        assert_eq!(
+            serde_json::from_value::<Request>(request).is_ok(),
+            cfg!(debug_assertions)
+        );
+    }
     #[test]
     fn serializes_the_instance_form() {
         let form = json!({"id":"","name":"Small world","version":"1.21.11","loader":"Vanilla","loaderVersion":"","group":"","icon":"","ram":2048,"java":"","jvm":"","env":"","pre":"","post":"","quick":"","profile":"","automaticBackup":true,"lastPlayed":0,"modCount":0,"pinned":true});
