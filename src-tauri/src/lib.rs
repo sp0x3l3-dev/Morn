@@ -26,9 +26,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .manage(auth::Accounts::default())
         .setup(|app| {
-            if option_env!("MORN_UPDATER_PUBLIC_KEY").is_some()
-                && option_env!("MORN_UPDATER_URL").is_some()
-            {
+            if engine::updates::enabled() {
                 app.handle()
                     .plugin(tauri_plugin_updater::Builder::new().build())?;
             }
@@ -41,7 +39,7 @@ pub fn run() {
             appearance::save_appearance,
             engine::operate,
             engine::control_job,
-            engine::shell::check_update,
+            engine::updates::check_update,
             engine::shell::open_support,
             auth::auth_state,
             auth::configure_client,

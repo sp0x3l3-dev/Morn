@@ -4,6 +4,7 @@ import { Accounts } from "./components/Accounts"
 import { useAccountEvents } from "./lib/auth"
 import { Home } from "./components/Home"
 import { Sidebar } from "./components/Sidebar"
+import { UpdateIndicator } from "./components/LauncherUpdate"
 import { TitleBar } from "./components/TitleBar"
 import { Instances, Detail, Editor, Importer } from "./components/Instances"
 import { Settings, Servers, Downloads, Progress, Palette } from "./components/Tools"
@@ -52,7 +53,7 @@ export default function App() {
   return (
     <MotionConfig reducedMotion={data?.settings.reduced ? "always" : "user"}>
       <div className="launcher">
-        <TitleBar />
+        <TitleBar>{data?.updater && <UpdateIndicator />}</TitleBar>
         <Sidebar />
         {page === "Home" && data ? (
           <Home />

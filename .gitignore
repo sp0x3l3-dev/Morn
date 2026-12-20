@@ -17,3 +17,6 @@ release-config.json
 *.pfx
 *.p12
 *.pem
+
+.qa/
+qa-screenshots/
