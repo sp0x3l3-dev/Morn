@@ -2,7 +2,7 @@
 
 A desktop launcher for Minecraft Java Edition built with Tauri 2, Rust, React and TypeScript.
 
-**Development preview.** This build has no registered Microsoft app ID. Live sign-in, game launches and the full installer matrix still need verification. Use a separate instance and keep independent world backups. Only install trusted mods or launch hooks.
+**Development preview.** This build has no registered Microsoft app ID. Live sign-in and gameplay still need verification. Use a separate instance and keep independent world backups. Only install trusted mods or launch hooks.
 
 ![Morn Home](site/home.png)
 
@@ -43,7 +43,16 @@ npm run build:site
 
 The website is generated into `_site`. The Pages workflow takes the owner and repository from GitHub. For local preview, serve the folder over HTTP. Set `MORN_CONTACT` to a public project email for the privacy contact.
 
-The Build Morn workflow can produce unsigned preview installers from a manual run. A stable `v` tag must match the version in package.json, Cargo.toml and tauri.conf.json. Set the Actions variables `MORN_MICROSOFT_CLIENT_ID` and `MORN_UPDATER_PUBLIC_KEY` and the Actions secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` before tagging. Keep a protected backup of the signing key. Stable releases are drafts until reviewed. Tauri update signatures and OS publisher signatures are separate.
+## Updating the existing installation
+
+Morn 0.9.0 needs one manual upgrade. Close Morn, including the tray, and run the matching installer in the existing location. Keep EXE installations on EXE and MSI installations on MSI. Keep a separate backup of worlds. Starting with 0.9.1, select **Update available** in the title bar or **Settings → Check for updates**. Choose **Update and restart** to install the verified package, or **Later** to keep working. The application ID remains app.morn.launcher.
+
+## Publishing an update
+
+1. Increase the version in package.json, package-lock.json, both Rust manifests and tauri.conf.json. Update RELEASE-NOTES.md. Use a new numeric version for each build intended for in-app distribution.
+2. Run **Build Morn** on main with preview publishing selected. The workflow checks both Windows upgrades, then signs the update packages with the MORN_UPDATE_SIGNING_KEY Actions secret. The corresponding public verification key is in src-tauri/update-public-key.txt. Keep the private key secret. Replacing it can require existing installations to upgrade manually.
+3. Run **Verify Morn installers** against the published tag. The website reads GitHub Releases directly. Published previews can receive newer signed previews or stable releases. Stable builds only see stable releases.
+4. Stable tags must match the application version with a leading v. Set MORN_MICROSOFT_CLIENT_ID to an approved public ID first. The workflow creates a draft for review. Windows publisher signing and Apple notarization are separate from the update signature.
 
 Optional integrations use `MORN_DISCORD_ID` at build time and `CURSEFORGE_API_KEY` in the local app environment. Never distribute a CurseForge key in the repository. Morn codes and .mrpack exports share supported downloadable files, loader and version. Local settings, credentials and worlds are excluded.
 

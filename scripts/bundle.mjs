@@ -1,4 +1,4 @@
-import { readFile, writeFile, readdir, mkdir, copyFile, access } from "node:fs/promises"
+import { readFile, writeFile, readdir, mkdir, copyFile } from "node:fs/promises"
 import { join } from "node:path"
 import { execFileSync } from "node:child_process"
 const { version } = JSON.parse(await readFile("package.json", "utf8"))
@@ -17,33 +17,31 @@ if (
   throw Error("Check version numbers and target OS")
 const env = process.env
 const stable = env.GITHUB_REF_TYPE === "tag"
-const updaterKey = env.MORN_UPDATER_PUBLIC_KEY?.trim()
+const updaterKey = (await readFile("src-tauri/update-public-key.txt", "utf8")).trim()
+if (!updaterKey || !env.MORN_REPOSITORY) throw Error("Missing update key or GitHub repository")
+env.MORN_UPDATE_CHANNEL = stable ? "stable" : "preview"
 const appId =
   env.MORN_MICROSOFT_CLIENT_ID?.trim() ||
   (await readFile("src-tauri/microsoft-client-id.txt", "utf8")).trim()
 if (stable) {
   if (env.GITHUB_REF_NAME !== "v" + version) throw Error("Tag must match all app versions")
-  if (!updaterKey || !env.TAURI_SIGNING_PRIVATE_KEY || !env.MORN_UPDATER_URL)
-    throw Error("Set both Tauri signing keys and the update URL")
   if (!/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(appId))
     throw Error("Set the registered Microsoft public client ID")
-}
-if (!stable) {
-  for (const name of [
-    "MORN_UPDATER_PUBLIC_KEY",
-    "MORN_UPDATER_URL",
-    "TAURI_SIGNING_PRIVATE_KEY",
-    "TAURI_SIGNING_PRIVATE_KEY_PASSWORD",
-  ])
-    delete env[name]
 }
 if (!env.MORN_DISCORD_ID) delete env.MORN_DISCORD_ID
 if (!env.MORN_MICROSOFT_CLIENT_ID) delete env.MORN_MICROSOFT_CLIENT_ID
 const bundle = {
   targets: { windows: ["nsis", "msi"], macos: ["app", "dmg"], linux: ["deb", "appimage"] }[os],
-  createUpdaterArtifacts: stable,
+  // Signing runs in the publish job, after the platform builds finish.
+  createUpdaterArtifacts: false,
 }
-const plugins = stable ? { updater: { pubkey: updaterKey, endpoints: [env.MORN_UPDATER_URL] } } : {}
+const plugins = {
+  updater: {
+    pubkey: updaterKey,
+    requireSignedVersion: true,
+    windows: { installMode: "passive" },
+  },
+}
 await writeFile("release-config.json", JSON.stringify({ bundle, plugins }))
 execFileSync(
   process.execPath,
@@ -73,15 +71,18 @@ const expected = {
     ["appimage", ".AppImage"],
   ],
 }[os]
-if (stable && os === "macos") expected.push(["macos", ".app.tar.gz"])
+if (os === "macos") {
+  const folder = join(base, "macos")
+  const apps = (await readdir(folder)).filter((f) => f.endsWith(".app"))
+  if (apps.length !== 1) throw Error("Expected a single universal app")
+  execFileSync("tar", ["-czf", join(dest, "Morn-" + version + "-macos-universal.app.tar.gz"), "-C", folder, apps[0]], {
+    env: { ...env, COPYFILE_DISABLE: "1" },
+  })
+}
 for (const [dir, ext] of expected) {
   const files = (await readdir(join(base, dir))).filter((f) => f.endsWith(ext))
   if (files.length !== 1) throw Error(`Expected one ${ext} in ${dir}${JSON.stringify(files)}`)
   const from = join(base, dir, files[0])
   const to = join(dest, `Morn-${version}-${os}-${arch}${ext}`)
   await copyFile(from, to)
-  if (stable && [".exe", ".AppImage", ".app.tar.gz"].includes(ext)) {
-    await access(from + ".sig")
-    await copyFile(from + ".sig", to + ".sig")
-  }
 }

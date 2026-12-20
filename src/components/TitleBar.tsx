@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { Copy, Download, Minus, Square, X } from "lucide-react"
 import { run } from "../lib/engine"
 import { nativeWindow } from "../lib/desktop"
 import { finishSaving, useUi } from "../lib/store"
 
-export function TitleBar() {
+export function TitleBar({ children }: { children?: ReactNode }) {
   const instance = useUi((state) => state.selected)
   const notify = useUi((state) => state.notify)
   const [maximized, setMaximized] = useState(false)
@@ -57,6 +57,7 @@ export function TitleBar() {
   return (
     <header className="titlebar flex items-center">
       <div data-tauri-drag-region className="h-full grow" />
+      {children}
       <div className="window-actions flex h-full items-center" role="group" aria-label="Window actions">
         {nativeWindow && (
           <>

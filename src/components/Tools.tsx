@@ -8,6 +8,7 @@ import type { Instance } from "../lib/home"
 import { Dialog, Target, Status, stamp } from "./Shared"
 import { LookPicker } from "./LookPicker"
 import { progressView } from "../lib/progress"
+import { LauncherUpdate } from "./LauncherUpdate"
 
 export function Logs({ i }: { i: Instance }) {
   const q = useRead("logs", i.id, {})
@@ -240,18 +241,8 @@ export function Servers({ s }: { s: Config }) {
 export function Settings({ data }: { data: Dashboard }) {
   const { go, notify } = useUi()
   const [s, set] = useState(data.settings)
-  const [version, update] = useState("")
   function patch(v: Partial<Config>) {
     set(Object.assign({}, s, v))
-  }
-  async function check(install: boolean) {
-    try {
-      const result = await invoke<string>("check_update", { install })
-      update(result)
-      if (!result) notify("Morn is up to date.")
-    } catch (e) {
-      notify(String(e))
-    }
   }
   return (
     <>
@@ -376,14 +367,7 @@ export function Settings({ data }: { data: Dashboard }) {
         Save settings
       </button>
       <div className="box stack">
-        <h3>Morn · 0.9.0</h3>
-        {data.updater ? (
-          <button className="soft" onClick={() => void check(Boolean(version))}>
-            {version ? "Install " + version + " and restart" : "Check for updates"}
-          </button>
-        ) : (
-          <p>This build has no signed update channel.</p>
-        )}
+        <LauncherUpdate data={data} />
         {data.support && (
           <button
             className="soft"

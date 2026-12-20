@@ -129,9 +129,13 @@ async function releases() {
         if (release.prerelease)
           node(
             "p",
-            "Development preview. This build is unsigned. Sign-in requires your own approved application ID. Microsoft and Minecraft login have not been verified live.",
+            "Development preview. Windows may warn about an unrecognized publisher. Sign-in requires an approved Microsoft application ID. Live login and gameplay still need verification.",
             root,
           )
+        if (release.assets.some((a) => a.name === "latest.json")) {
+          node("h3", "Already using Morn?", root)
+          node("p", "In Morn 0.9.1 or later, open Settings → Check for updates and choose Update and restart. For 0.9.0, close Morn and run the matching installer once in the same folder. Keep EXE installations on EXE and MSI installations on MSI. You can leave your worlds and settings in place.", root)
+        }
         for (const asset of assets) {
           const match = asset.name.match(/-(windows|macos|linux)-(x64|arm64|universal)\.(\w+)$/i)
           const recommended =
@@ -191,7 +195,7 @@ function privacy() {
     <h2>Network services</h2>
     <p>Sign-in connects directly to Microsoft, Xbox and Minecraft services. Morn sends the game session to the local Minecraft process. The project website does not collect game tokens. Mods can run with your permissions. Use trusted files only.</p>
     <p>Minecraft, Adoptium, loader repositories, Modrinth and optionally CurseForge receive the requests needed for your downloads. Searches include the query and filters. Skin lookup sends the requested username to Mojang. Servers you ping or join receive your connection address. Optional Discord activity shares the instance name with Discord.</p>
-    <p>GitHub hosts the website, downloads, update metadata and issue tracker. Hosts receive connection information, including IP addresses. GitHub retains information under its <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">privacy statement</a>. This site sets no analytics cookies. Morn sends no automatic crash reports.</p>
+    <p>Morn checks GitHub for updates at startup and periodically while open. It downloads a new package only after you choose to update. GitHub hosts the website, downloads, update metadata and issue tracker. Hosts receive connection information, including IP addresses. GitHub retains information under its <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">privacy statement</a>. This site sets no analytics cookies. Morn sends no automatic crash reports.</p>
     <h2>Support and your choices</h2>
     <p>GitHub issues are public. Remove usernames, files, private server addresses and tokens before posting. Maintainers use reports to resolve bugs and maintain project security. Reports remain in the public project history until removed. Where applicable, the basis for project support and security is legitimate interests. Third-party services may process information in other countries under their own policies.</p>
     <p>You can request access, correction, deletion or restriction of data held by the maintainer, object where applicable, or contact your local data protection authority. Use the private contact below for personal information.</p>`,

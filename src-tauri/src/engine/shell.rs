@@ -5,7 +5,6 @@ use tauri::{
     tray::TrayIconBuilder,
 };
 use tauri_plugin_notification::NotificationExt;
-use tauri_plugin_updater::UpdaterExt;
 pub fn show(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.show();
@@ -98,35 +97,6 @@ pub(super) fn presence(config: &Settings, name: &str) -> Option<DiscordIpcClient
     )
     .ok()?;
     Some(ipc)
-}
-#[tauri::command]
-pub async fn check_update(app: AppHandle, install: bool) -> Result<String, String> {
-    let result = async {
-        let key = option_env!("MORN_UPDATER_PUBLIC_KEY")
-            .context("This build has no updater signing key")?;
-        let url = option_env!("MORN_UPDATER_URL").context("This build has no release channel")?;
-        ensure!(url.starts_with("https://github.com/"), "Invalid update URL");
-        let updater = app
-            .updater_builder()
-            .pubkey(key.trim())
-            .endpoints(vec![url.parse()?])?
-            .build()?;
-        let Some(update) = updater.check().await? else {
-            return Ok(String::new());
-        };
-        if install {
-            let work = app.state::<Work>();
-            let _lock = work
-                .gate
-                .try_lock()
-                .context("Wait for the current operation to finish first")?;
-            update.download_and_install(|_, _| {}, || {}).await?;
-            app.restart()
-        }
-        Ok::<String, anyhow::Error>(update.version)
-    }
-    .await;
-    result.map_err(|e| e.to_string())
 }
 #[tauri::command]
 pub fn open_support() -> Result<(), String> {

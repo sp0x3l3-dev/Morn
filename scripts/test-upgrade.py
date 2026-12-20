@@ -1,0 +1,125 @@
+"""In-place Morn upgrade test. Runs only on a fresh, hosted Windows CI machine."""
+
+from contextlib import closing
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import sqlite3
+import subprocess
+import sys
+import time
+
+if sys.platform != "win32" or os.getenv("GITHUB_ACTIONS") != "true" or os.getenv("RUNNER_ENVIRONMENT") != "github-hosted":
+    raise SystemExit("This test requires an isolated GitHub-hosted Windows runner.")
+
+import winreg
+
+kind = sys.argv[1]
+old_hashes = {
+    "exe": "2b29054c523c3743c4d786e2f5186aaa7f94ecf92471201d1a618ad03b7e92ee",
+    "msi": "d5d0b4094fa9932dd3e01c32c80e57ea2a3d0d260e181a9e246e6ec781c8c4ad",
+}
+version = json.loads(Path("package.json").read_text())["version"]
+root = Path(os.environ["LOCALAPPDATA"]) / "app.morn.launcher"
+db = root / "morn.sqlite3"
+tmp = Path(os.environ["RUNNER_TEMP"])
+old = tmp / f"Morn-0.9.0-windows-x64.{kind}"
+new = Path(f"release-assets/Morn-{version}-windows-x64.{kind}").resolve()
+assert kind in old_hashes and new.is_file()
+assert not db.exists(), "A previous Morn profile already exists on this runner"
+
+
+def installations():
+    results = []
+    path = r"Software\Microsoft\Windows\CurrentVersion\Uninstall"
+    for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+        for view in (winreg.KEY_WOW64_32KEY, winreg.KEY_WOW64_64KEY):
+            try:
+                with winreg.OpenKey(hive, path, 0, winreg.KEY_READ | view) as parent:
+                    for idx in range(winreg.QueryInfoKey(parent)[0]):
+                        key = winreg.EnumKey(parent, idx)
+                        try:
+                            with winreg.OpenKey(parent, key) as item:
+                                name = winreg.QueryValueEx(item, "DisplayName")[0]
+                                if name.lower() == "morn" or name.lower().startswith("morn "):
+                                    record = (str(hive), key, winreg.QueryValueEx(item, "DisplayVersion")[0])
+                                    if record not in results:
+                                        results.append(record)
+                        except OSError:
+                            continue
+            except FileNotFoundError:
+                continue
+    return results
+
+
+def install(package, upgrade=False):
+    if kind == "exe":
+        args = [str(package), "/P", "/UPDATE"] if upgrade else [str(package), "/S"]
+    else:
+        args = ["msiexec.exe", "/i", str(package), "/quiet", "/norestart"]
+    result = subprocess.run(args, timeout=150)
+    assert result.returncode in (0, 3010), f"Installer returned {result.returncode}"
+    folders = [Path(os.environ[k]) / "Morn" for k in ("LOCALAPPDATA", "ProgramFiles", "ProgramFiles(x86)")]
+    found = {f / "morn.exe" for f in folders if (f / "morn.exe").is_file()}
+    assert len(found) == 1, f"Expected one installed executable, got {found}"
+    return found.pop()
+
+
+def launch(exe):
+    process = subprocess.Popen([str(exe)])
+    try:
+        for _ in range(60):
+            time.sleep(1)
+            assert process.poll() is None, "Morn exited during startup"
+            if not db.exists():
+                continue
+            try:
+                with closing(sqlite3.connect(db, timeout=1)) as conn:
+                    rows = conn.execute("select id, body from instances order by id").fetchall()
+            except sqlite3.OperationalError:
+                continue
+            if len(rows) == 3:
+                time.sleep(5)
+                assert process.poll() is None, "Morn exited after opening the database"
+                return rows
+        raise RuntimeError("Starter instances did not initialize")
+    finally:
+        if process.poll() is None:
+            process.terminate()
+            process.wait(timeout=15)
+        time.sleep(2)
+
+
+assert not installations(), "A different Morn installation exists"
+url = "https://github.com/sp0x3l3-dev/Morn/releases/download/preview-0.9.0-2/" + old.name
+subprocess.run(["curl.exe", "--fail", "--location", "--retry", "3", "--output", str(old), url],
+               check=True, timeout=100)
+assert sha256(old.read_bytes()).hexdigest() == old_hashes[kind]
+exe = install(old)
+before = installations()
+assert len(before) == 1 and before[0][2].startswith("0.9.0"), before
+original = sha256(exe.read_bytes()).digest()
+rows = launch(exe)
+theme = json.dumps({"logo": "blush", "accent": "rose"})
+with closing(sqlite3.connect(db)) as conn:
+    conn.execute("insert or replace into settings(key,value) values('appearance',?)", (theme,))
+    conn.commit()
+files = []
+for instance_id, _ in rows:
+    folder = root / "launcher" / "instances" / instance_id
+    for test_file in (folder / "saves" / "Upgrade test" / "level.dat", folder / "mods" / "test.disabled"):
+        test_file.parent.mkdir(exist_ok=True)
+        test_file.write_bytes(instance_id.encode())
+        files.append((test_file, instance_id.encode()))
+print("Prepared Morn 0.9.0 with three instances, theme, world and mod test files.", flush=True)
+assert install(new, upgrade=True) == exe
+assert sha256(exe.read_bytes()).digest() != original
+after = installations()
+assert len(after) == 1 and after[0][2].startswith(version), after
+assert launch(exe) == rows, "The instance list changed during upgrade"
+with closing(sqlite3.connect(db)) as conn:
+    saved = conn.execute("select value from settings where key='appearance'").fetchone()[0]
+assert json.loads(saved) == json.loads(theme)
+assert all(path.read_bytes() == data for path, data in files)
+print(f"Verified {kind} upgrade to {version}. Same executable path, one installation and all test data retained.")

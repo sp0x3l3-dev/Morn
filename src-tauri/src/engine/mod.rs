@@ -6,6 +6,7 @@ mod net;
 mod packs;
 pub mod shell;
 mod skins;
+pub mod updates;
 use super::{appearance, auth};
 use anyhow::{anyhow, bail, ensure, Context as _, Result};
 use net::FileSpec;
@@ -465,7 +466,7 @@ impl Context {
             .as_ref()
             .map(|j| (j.key.clone(), j.metrics.lock().unwrap().clone()));
         Ok(
-            json!({"instances":entries,"settings":self.config,"root":self.root,"history":history,"queue":queue,"job":metrics,"discordConfigured":option_env!("MORN_DISCORD_ID").is_some(),"support":option_env!("MORN_REPOSITORY").is_some(),"updater":option_env!("MORN_UPDATER_URL").is_some()&&option_env!("MORN_UPDATER_PUBLIC_KEY").is_some()}),
+            json!({"instances":entries,"settings":self.config,"root":self.root,"history":history,"queue":queue,"job":metrics,"discordConfigured":option_env!("MORN_DISCORD_ID").is_some(),"support":option_env!("MORN_REPOSITORY").is_some(),"launcherVersion":env!("CARGO_PKG_VERSION"),"updater":updates::enabled()}),
         )
     }
 }

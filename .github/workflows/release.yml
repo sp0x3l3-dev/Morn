@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       publish_preview:
-        description: Publish the unsigned preview to GitHub Releases
+        description: Publish the preview with signed in-app updates from main
         required: true
         default: false
         type: boolean
@@ -58,19 +58,34 @@ jobs:
           MORN_REPOSITORY: ${{ github.repository }}
           MORN_MICROSOFT_CLIENT_ID: ${{ vars.MORN_MICROSOFT_CLIENT_ID }}
           MORN_DISCORD_ID: ${{ vars.MORN_DISCORD_ID }}
-          MORN_UPDATER_URL: https://github.com/${{ github.repository }}/releases/latest/download/latest.json
-          MORN_UPDATER_PUBLIC_KEY: ${{ vars.MORN_UPDATER_PUBLIC_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ github.ref_type == 'tag' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ github.ref_type == 'tag' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
         run: node scripts/bundle.mjs ${{ matrix.os }}
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: installer-${{ matrix.os }}
           path: release-assets/
           if-no-files-found: error
+  upgrade:
+    name: Upgrade existing Windows installation (${{ matrix.installer }})
+    runs-on: windows-latest
+    timeout-minutes: 10
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        installer: [exe, msi]
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: installer-windows
+          path: release-assets
+      - name: Check installed app, theme, instances and world files across upgrade
+        run: python scripts/test-upgrade.py ${{ matrix.installer }}
   publish:
     runs-on: ubuntu-24.04
-    needs: build
+    needs: [build, upgrade]
     permissions:
       contents: write
     steps:
@@ -85,7 +100,12 @@ jobs:
           pattern: installer-*
           merge-multiple: true
           path: release-assets
-      - run: node scripts/checksums.mjs
+      - run: npm ci --ignore-scripts
+      - name: Sign versioned update packages and generate checksums
+        env:
+          MORN_PUBLISH: ${{ github.ref_type == 'tag' || (inputs.publish_preview && github.ref == 'refs/heads/main') }}
+          MORN_UPDATE_SIGNING_KEY: ${{ (github.ref_type == 'tag' || (inputs.publish_preview && github.ref == 'refs/heads/main')) && secrets.MORN_UPDATE_SIGNING_KEY || '' }}
+        run: node scripts/checksums.mjs
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: all-platforms
@@ -96,10 +116,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" release-assets/* --draft --verify-tag --title "Morn $GITHUB_REF_NAME" --generate-notes
       - name: Publish preview
-        if: github.ref_type == 'branch' && inputs.publish_preview
+        if: github.ref == 'refs/heads/main' && inputs.publish_preview
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(node -p 'require("./package.json").version')
-          gh release create "preview-$version-$GITHUB_RUN_NUMBER" release-assets/* --prerelease --target "$GITHUB_SHA" --title "Morn $version development preview" --notes "Unsigned development build. Microsoft sign-in needs a registered and approved client ID. Live game launching is not yet verified. Back up worlds and test with a separate instance."
-
+          test -s release-assets/latest.json
+          gh release create "preview-$version-$GITHUB_RUN_NUMBER" release-assets/* --prerelease --target "$GITHUB_SHA" --title "Morn $version development preview" --notes-file RELEASE-NOTES.md

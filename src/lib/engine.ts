@@ -36,6 +36,7 @@ export type Dashboard = {
   settings: Config
   queue: [string, string][]
   job: [string, Metrics] | null
+  launcherVersion: string
   updater: boolean
   discordConfigured: boolean
   support: boolean
