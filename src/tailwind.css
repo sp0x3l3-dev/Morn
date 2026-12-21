@@ -3,6 +3,7 @@
 @import "./overlays.css";
 @import "./accounts.css";
 @import "./workspace.css";
+@import "./skins.css";
 @import "./display.css";
 
 @theme {
