@@ -1,4 +1,5 @@
 use super::*;
+use media::{MediaChecks, Stamp};
 use reqwest::blocking::{Client, Response};
 use sha1::Digest;
 use std::{
@@ -21,7 +22,14 @@ pub fn digest(path: &Path, len: usize) -> Result<String> {
             }
             h.update(&buf[..n])
         }
-        Ok(h.finalize().iter().map(|b| format!("{b:02x}")).collect())
+        const HEX: &[u8; 16] = b"0123456789abcdef";
+        let bytes = h.finalize();
+        let mut hex = String::with_capacity(2 * bytes.len());
+        for byte in bytes {
+            hex.push(HEX[usize::from(byte >> 4)] as char);
+            hex.push(HEX[usize::from(byte & 15)] as char);
+        }
+        Ok(hex)
     }
     match len {
         40 => read::<sha1::Sha1>(path),
@@ -37,6 +45,7 @@ pub struct FileSpec {
     pub path: PathBuf,
     pub hash: String,
     pub size: u64,
+    pub(super) media: bool,
 }
 impl FileSpec {
     pub fn new(url: &str, path: PathBuf, hash: &str, size: u64) -> Result<Self> {
@@ -52,6 +61,7 @@ impl FileSpec {
             path,
             hash: hash.to_ascii_lowercase(),
             size,
+            media: false,
         })
     }
     pub fn moj(obj: &Value, path: PathBuf) -> Result<Self> {
@@ -63,10 +73,30 @@ impl FileSpec {
         )
     }
     pub(super) fn valid(&self, p: &Path) -> Result<bool> {
-        if !p.is_file() || self.size != 0 && p.metadata()?.len() != self.size {
+        self.check_local(p, None)
+    }
+    fn check_local(&self, p: &Path, checks: Option<&MediaChecks>) -> Result<bool> {
+        let meta = match p.symlink_metadata() {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+            result => result?,
+        };
+        ensure!(meta.is_file(), "Expected a regular file at {}", p.display());
+        if self.size != 0 && meta.len() != self.size {
             return Ok(false);
         }
-        Ok(digest(p, self.hash.len())? == self.hash)
+        let entry = checks
+            .filter(|_| self.media && self.size > 0)
+            .and_then(|cache| Some((cache, Stamp::read(&meta)?)));
+        if let Some((cache, stamp)) = &entry {
+            if cache.matches(self, stamp) {
+                return Ok(true);
+            }
+        }
+        let valid = digest(p, self.hash.len())? == self.hash;
+        if let Some((cache, stamp)) = entry.filter(|_| valid) {
+            cache.remember(self, stamp);
+        }
+        Ok(valid)
     }
 }
 
@@ -121,6 +151,24 @@ pub fn data(mut r: impl Read, max: u64) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 impl Context {
+    // Local operations and cache hits never construct a network client.
+    // A cloned reqwest handle shares the connection pool for the same proxy.
+    pub(super) fn http(&self) -> Result<Client> {
+        let work = self.app.state::<Work>();
+        let mut current = work
+            .network
+            .lock()
+            .map_err(|_| anyhow!("Network client unavailable"))?;
+        if let Some((proxy, client)) = current.as_ref() {
+            if proxy == &self.config.proxy {
+                return Ok(client.clone());
+            }
+        }
+        let next = client(&self.config.proxy)?;
+        *current = Some((self.config.proxy.clone(), next.clone()));
+        Ok(next)
+    }
+
     pub fn get(&self, url: &str, ttl: i64) -> Result<Vec<u8>> {
         let cache: Option<(i64, Vec<u8>)> = self
             .db
@@ -130,14 +178,17 @@ impl Context {
                 |r| Ok((r.get(0)?, r.get(1)?)),
             )
             .optional()?;
-        if let Some((stamp, bytes)) = &cache {
-            if now() - stamp < ttl {
-                return Ok(bytes.clone());
-            }
-        }
-        let res = self.http.get(url).timeout(Duration::from_secs(22)).send();
+        let fallback = match cache {
+            Some((stamp, bytes)) if now() - stamp < ttl => return Ok(bytes),
+            other => other,
+        };
+        let res = self
+            .http()?
+            .get(url)
+            .timeout(Duration::from_secs(22))
+            .send();
         if res.is_err() || res.as_ref().is_ok_and(|r| r.status().is_server_error()) {
-            if let Some((_, v)) = cache {
+            if let Some((_, v)) = fallback {
                 return Ok(v);
             }
         }
@@ -161,30 +212,22 @@ impl Context {
         Ok(p)
     }
     pub fn download(&self, label: &str, files: Vec<FileSpec>) -> Result<()> {
-        let mut paths = std::collections::HashMap::new();
-        for f in files {
-            if let Some(old) = paths.insert(f.path.clone(), f.clone()) {
-                ensure!(
-                    old.hash == f.hash,
-                    "Conflicting downloads for {}",
-                    f.path.display()
-                )
-            }
-        }
-        if paths.is_empty() {
-            return Ok(());
-        }
-        let files: Vec<_> = paths.into_values().collect();
+        let files = unique_files(files)?;
+        let work = self.app.state::<Work>();
+        let checks = &work.media;
         let missing = Mutex::new(Vec::new());
         let job = &self.job;
         parallel(job, label, &files, false, |file, _| {
-            if !file.valid(&file.path)? {
+            if !file.check_local(&file.path, Some(checks))? {
                 missing.lock().unwrap().push(file.clone());
             }
             Ok(())
         })?;
         let missing = missing.into_inner().unwrap();
-        let http = &self.http;
+        if missing.is_empty() {
+            return job.check();
+        }
+        let http = self.http()?;
         parallel(job, "Downloading", &missing, true, |file, batch| {
             let parent = file.path.parent().context("Invalid download folder")?;
             fs::create_dir_all(parent)?;
@@ -214,7 +257,13 @@ impl Context {
                         "File verification failed for {}",
                         file.path.file_name().unwrap_or_default().to_string_lossy()
                     );
-                    tmp.persist(&file.path)?;
+                    let installed = tmp.persist(&file.path)?;
+                    if file.media && file.size != 0 {
+                        if let Some(stamp) = installed.metadata().ok().and_then(|m| Stamp::read(&m))
+                        {
+                            checks.remember(file, stamp);
+                        }
+                    }
                     Ok(())
                 })();
                 match result {
@@ -233,6 +282,30 @@ impl Context {
             bail!("Could not verify the file")
         })
     }
+}
+
+fn unique_files(files: Vec<FileSpec>) -> Result<Vec<FileSpec>> {
+    use std::collections::{hash_map::Entry, HashMap};
+    // Keep only the path in the lookup table, not a second copy of every URL and digest.
+    let mut seen = HashMap::with_capacity(files.len());
+    let mut unique: Vec<FileSpec> = Vec::with_capacity(files.len());
+    for file in files {
+        match seen.entry(file.path.clone()) {
+            Entry::Occupied(entry) => {
+                let prior: &FileSpec = &unique[*entry.get()];
+                ensure!(
+                    prior.hash == file.hash,
+                    "Conflicting downloads for {}",
+                    file.path.display()
+                );
+            }
+            Entry::Vacant(entry) => {
+                entry.insert(unique.len());
+                unique.push(file);
+            }
+        }
+    }
+    Ok(unique)
 }
 
 fn expected_bytes(files: &[FileSpec]) -> Option<u64> {
@@ -303,6 +376,13 @@ fn parallel(
     let index = AtomicU64::new(0);
     let failure = Mutex::new(None);
     batch.report(true);
+    if let [file] = files {
+        job.check()?;
+        operation(file, &batch)?;
+        batch.done.store(1, Ordering::Relaxed);
+        batch.report(true);
+        return job.check();
+    }
     thread::scope(|pool| {
         for _ in 0..8.min(files.len()) {
             pool.spawn(|| {
@@ -338,6 +418,7 @@ mod tests {
             path: PathBuf::new(),
             hash: String::new(),
             size,
+            media: false,
         };
         assert_eq!(expected_bytes(&[file(10), file(20)]), Some(30));
         assert_eq!(expected_bytes(&[file(10), file(0)]), None);
@@ -358,5 +439,108 @@ mod tests {
         tmp.write_all(b"d").unwrap();
         assert!(!spec.valid(tmp.path()).unwrap());
         assert!(FileSpec::new("http://example.org", tmp.path().into(), &spec.hash, 3).is_err())
+    }
+
+    #[test]
+    fn file_queue_deduplicates_but_rejects_different_hashes() {
+        let a = FileSpec::new("https://example.org/a", "a".into(), &"a".repeat(40), 3).unwrap();
+        let mut b = a.clone();
+        assert_eq!(unique_files(vec![a.clone(), b.clone()]).unwrap().len(), 1);
+        b.hash = "b".repeat(40);
+        assert!(unique_files(vec![a, b]).is_err());
+    }
+
+    #[test]
+    fn repeat_checks_require_the_same_media_and_full_verification_on_change() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let p = dir.path().join("object");
+        let cache = MediaChecks::default();
+        let mut file = FileSpec::new(
+            "https://resources.download.minecraft.net/a",
+            p.clone(),
+            "a9993e364706816aba3e25717850c26c9cd0d89d",
+            3,
+        )?;
+        assert!(!file.check_local(&p, Some(&cache))?);
+        fs::write(&p, b"abc")?;
+        let modified = UNIX_EPOCH + Duration::new(1_700_000_000, 500_000_000);
+        fs::File::options()
+            .write(true)
+            .open(&p)?
+            .set_modified(modified)?;
+        assert!(file.check_local(&p, Some(&cache))?);
+        if let Some(stamp) = Stamp::read(&p.metadata()?) {
+            assert!(!cache.matches(&file, &stamp));
+            file.media = true;
+            assert!(file.check_local(&p, Some(&cache))?);
+            assert!(cache.matches(&file, &stamp));
+            let mut other = file.clone();
+            other.hash = "0".repeat(40);
+            assert!(!other.check_local(&p, Some(&cache))?);
+            cache.clear();
+            assert!(!cache.matches(&file, &stamp));
+            assert!(file.check_local(&p, Some(&cache))?);
+        }
+        fs::write(&p, b"abd")?;
+        fs::File::options()
+            .write(true)
+            .open(&p)?
+            .set_modified(modified + Duration::from_secs(3))?;
+        assert!(!file.check_local(&p, Some(&cache))?);
+        fs::write(&p, b"longer")?;
+        assert!(!file.check_local(&p, Some(&cache))?);
+        fs::remove_file(&p)?;
+        assert!(!file.check_local(&p, Some(&cache))?);
+        Ok(())
+    }
+    #[test]
+    fn verified_media_recheck() -> Result<()> {
+        // Optional timing run on warm filesystem pages. No network or game data needed.
+        let timed = std::env::var_os("MORN_BENCH_INDEX").is_some();
+        let cache = MediaChecks::default();
+        let dir = tempfile::tempdir()?;
+        let bytes = vec![17u8; 128 * 1024];
+        let hash = format!("{:x}", sha1::Sha1::digest(&bytes));
+        let mut files = Vec::new();
+        for n in 0..if timed { 512 } else { 2 } {
+            let path = dir.path().join(n.to_string());
+            fs::write(&path, &bytes)?;
+            let mut spec = FileSpec::new(
+                "https://resources.download.minecraft.net/example",
+                path,
+                &hash,
+                bytes.len() as u64,
+            )?;
+            spec.media = true;
+            files.push(spec);
+        }
+        let mut full = vec![];
+        let mut warm = vec![];
+        for _ in 0..if timed { 9 } else { 1 } {
+            cache.clear();
+            for samples in [&mut full, &mut warm] {
+                let start = Instant::now();
+                thread::scope(|pool| {
+                    for entries in files.chunks(files.len().div_ceil(8)) {
+                        let checks = &cache;
+                        pool.spawn(move || {
+                            for file in entries {
+                                assert!(file.check_local(&file.path, Some(checks)).unwrap());
+                            }
+                        });
+                    }
+                });
+                samples.push(start.elapsed().as_micros());
+            }
+        }
+        if timed {
+            full.sort_unstable();
+            warm.sort_unstable();
+            println!(
+                "64 MiB, 512 media checks with 8 workers, 9 runs, median full {} us, cached {} us",
+                full[4], warm[4]
+            );
+        }
+        Ok(())
     }
 }
