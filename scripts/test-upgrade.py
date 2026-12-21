@@ -134,6 +134,28 @@ for instance_id, _ in rows:
         test_file.write_bytes(instance_id.encode())
         files.append((test_file, instance_id.encode()))
 print(f"Prepared Morn 0.9.0 with {len(rows)} instances, theme, world and mod test files.", flush=True)
+# Exercise the latest public preview as the direct source of this update.
+previous = tmp / f"Morn-0.9.4-windows-x64.{kind}"
+previous_hash = {
+    "exe": "4baa6dbba9a962ec73bac92ee40e2a1432d60aefa82a1ca6a425ee4403ccc89a",
+    "msi": "e62d620331233673692e7ec2d70f378c718bd95d7bb31c4e837df2c5ff8ada89",
+}
+url = "https://github.com/sp0x3l3-dev/Morn/releases/download/preview-0.9.4-8/" + previous.name
+subprocess.run(["curl.exe", "--fail", "--location", "--retry", "3", "--output", str(previous), url],
+               check=True, timeout=100)
+assert sha256(previous.read_bytes()).hexdigest() == previous_hash[kind]
+assert install(previous, upgrade=True) == exe
+middle = installations()
+assert len(middle) == 1 and middle[0][2].startswith("0.9.4"), middle
+assert sha256(exe.read_bytes()).digest() != original
+assert launch(exe, len(rows)) == rows, "Instance data changed before the direct upgrade"
+original = sha256(exe.read_bytes()).digest()
+assert all(path.read_bytes() == data for path, data in files)
+options = files[0][0].parents[2] / "options.txt"
+video = b"renderDistance:16\r\nparticles:0\r\n"
+assert not options.exists()
+options.write_bytes(video)
+print(f"Testing the direct {kind} upgrade from Morn 0.9.4 to {version}.", flush=True)
 assert install(new, upgrade=True) == exe
 assert sha256(exe.read_bytes()).digest() != original
 after = installations()
@@ -149,4 +171,5 @@ with closing(sqlite3.connect(db)) as conn:
     saved = conn.execute("select value from settings where key='appearance'").fetchone()[0]
 assert json.loads(saved) == json.loads(theme)
 assert all(path.read_bytes() == data for path, data in files)
+assert options.read_bytes() == video, "An update must not automatically lower video settings"
 print(f"Verified {kind} upgrade to {version}. Same executable path, one installation and all test data retained.")
