@@ -16,6 +16,7 @@ import { defaults, loaders, supportsPerformance, type Instance } from "../lib/ho
 import { run, useDashboard, useRead, usePlay } from "../lib/engine"
 import { useUi } from "../lib/store"
 import { Dialog, Status, stamp, goInstance, CopyText } from "./Shared"
+import { showNotes } from "./Notes"
 import { Logs } from "./Tools"
 import { DemoLaunch } from "./DemoLaunch"
 
@@ -556,6 +557,7 @@ export function Detail({ i }: { i: Instance }) {
             {i.loader} {i.loaderVersion} · Minecraft {i.version}
           </p>
         </div>
+        <button className="soft" onClick={() => void showNotes(i.id)}>Notes</button>
         <button className="tool" title="Open instance folder" onClick={() => void run("folder", i.id)}>
           <FolderOpen />
         </button>
@@ -617,6 +619,18 @@ export function Detail({ i }: { i: Instance }) {
               }}
             >
               Share code
+            </button>
+            <button
+              className="soft"
+              title="Remove from the library without deleting files"
+              onClick={async () => {
+                if (await run("archive", i.id) !== undefined) {
+                  go("Instances")
+                  notify(i.name + " archived. Restore it in Settings → Launcher.")
+                }
+              }}
+            >
+              Archive
             </button>
             <button
               className="soft danger"

@@ -2,7 +2,8 @@ import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import App from "./App"
-import { defaultLook, readAppearance } from "./lib/desktop"
+import { Notes } from "./components/Notes"
+import { nativeWindow, defaultLook, readAppearance } from "./lib/desktop"
 import { initializeLook, useUi } from "./lib/store"
 import "@fontsource-variable/sora"
 import "./tailwind.css"
@@ -21,7 +22,7 @@ async function start() {
   createRoot(container).render(
     <StrictMode>
       <QueryClientProvider client={client}>
-        <App />
+        {nativeWindow?.label.startsWith("notes-") ? <Notes /> : <App />}
       </QueryClientProvider>
     </StrictMode>,
   )

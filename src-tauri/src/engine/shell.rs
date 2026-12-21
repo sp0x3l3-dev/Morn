@@ -21,6 +21,13 @@ fn menu(app: &AppHandle, mut entries: Vec<Instance>) -> Result<Menu<tauri::Wry>>
         true,
         None::<&str>,
     )?)?;
+    menu.append(&MenuItem::with_id(
+        app,
+        "notes",
+        "Open notes",
+        true,
+        None::<&str>,
+    )?)?;
     entries.sort_by_key(|i| std::cmp::Reverse(i.last_played));
     for i in entries.into_iter().filter(|i| i.last_played > 0).take(5) {
         menu.append(&MenuItem::with_id(
@@ -68,6 +75,12 @@ pub fn setup(app: &AppHandle) -> Result<()> {
         .on_menu_event(|app, e| match e.id.as_ref() {
             "quit" => app.exit(0),
             "show" => show(app),
+            "notes" => {
+                let handle = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    let _ = crate::notes::show_notes(handle, None).await;
+                });
+            }
             s => {
                 if let Some(id) = s.strip_prefix("play-") {
                     show(app);

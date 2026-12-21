@@ -1,209 +1,186 @@
-import { useState, useEffect, useRef } from "react"
-import { useAccounts } from "../lib/auth"
+import { useMemo, useState } from "react"
+import { Check, Plus, RefreshCw, Search, Shirt, UserRound, X } from "lucide-react"
+import { authCall, describeError, useAccounts, type Player } from "../lib/auth"
 import { useUi } from "../lib/store"
 import { run, useRead, type Skin } from "../lib/engine"
-import { Status } from "./Shared"
+import type { ModelClothes } from "../lib/skinStage"
+import { Status, Dialog } from "./Shared"
+import { SkinStage } from "./SkinStage"
 
-function Character({ skin }: { skin: Skin }) {
-  const ref = useRef<HTMLCanvasElement>(null)
-  const [failed, set] = useState(false)
-  useEffect(() => {
-    let stop = false
-    let cleanup = () => {}
-    async function render() {
-      const { SkinViewer } = await import("skinview3d")
-      if (stop || !ref.current) return
-      const viewer = new SkinViewer({ canvas: ref.current, width: 210, height: 285, renderPaused: true })
-      cleanup = () => viewer.dispose()
-      await viewer.loadSkin(skin.image, { model: skin.variant === "slim" ? "slim" : "default" })
-      if (stop) return
-      viewer.playerObject.rotation.y = -0.28
-      viewer.controls.enablePan = false
-      viewer.controls.enableDamping = false
-      viewer.controls.addEventListener("change", () => viewer.render())
-      viewer.render()
-    }
-    void render().catch(() => {
-      if (!stop) set(true)
-    })
-    return () => {
-      stop = true
-      cleanup()
-    }
-  }, [skin])
-  return (
-    <div className="viewer">
-      {failed ? (
-        <>
-          <img alt="Skin texture" src={skin.image} />
-          <p>3D preview requires WebGL.</p>
-        </>
-      ) : (
-        <canvas aria-label="Drag to rotate skin" ref={ref} />
-      )}
+function AddSkin({ close, choose }: { close: () => void; choose: (id: string) => void }) {
+  const [name, setName] = useState("")
+  const [tags, setTags] = useState("")
+  const [variant, change] = useState("classic")
+  const [busy, wait] = useState(false)
+  async function add(find: boolean) {
+    wait(true)
+    const result = find ? await run("skinFind", "", { name: name.trim(), tags })
+      : await run("skinFile", "", { name: name.trim(), tags, variant })
+    wait(false)
+    if (result) { choose(result); close() }
+  }
+  return <Dialog title="Add skin" close={close}>
+    <label>Skin name or Java username<input value={name} maxLength={60} onChange={e => setName(e.target.value)}/></label>
+    <label>Tags<input value={tags} onChange={e => setTags(e.target.value)}/></label>
+    <div className="row wrap">
+      <select aria-label="Arm model for imported PNG" value={variant} onChange={e => change(e.target.value)}>
+        <option value="classic">Classic</option><option value="slim">Slim</option>
+      </select>
+      <button className="primary" disabled={busy || !name.trim()} onClick={() => void add(false)}>Import PNG</button>
+      <button className="soft" disabled={busy || !name.trim()} onClick={() => void add(true)}>Find by username</button>
     </div>
-  )
+    <p>New skins appear in your saved list. Preview one before equipping it.</p>
+  </Dialog>
+}
+
+function EditSkin({ item, onDelete }: { item: Skin; onDelete: () => void }) {
+  return <details>
+    <summary>Edit saved skin</summary>
+    <form className="stack" onSubmit={async e => {
+      e.preventDefault()
+      const form = new FormData(e.currentTarget)
+      await run("saveSkin", "", { skin: item.id, name: String(form.get("name")).trim(), tags: String(form.get("tags")) })
+    }}>
+      <label>Name<input required maxLength={60} pattern=".*\S.*" name="name" defaultValue={item.name}/></label>
+      <label>Tags<input name="tags" defaultValue={item.tags}/></label>
+      <div className="row">
+        <button className="soft">Save</button>
+        <button type="button" className="soft danger" onClick={async () => {
+          if (await confirm("Delete this saved skin from Morn?") &&
+            await run("skinDelete", "", { skin: item.id }) !== undefined) onDelete()
+        }}>Delete</button>
+      </div>
+    </form>
+  </details>
 }
 
 export function Skins() {
-  const q = useRead("skins", "", {})
-  const active = useAccounts().data?.accounts.find((p) => p.active && p.signedIn)
+  const accounts = useAccounts()
+  const player = accounts.data?.accounts.find(p => p.active && p.signedIn && !p.removing)
+  return <Wardrobe key={player?.profile.id ?? "guest"} player={player} />
+}
+
+function Wardrobe({ player }: { player: Player | undefined }) {
   const { open, notify } = useUi()
-  const [id, choose] = useState("")
-  const [name, setName] = useState("")
-  const [tags, setTags] = useState("")
+  const saved = useRead("skins", "", {})
+  const [adding, add] = useState(false)
   const [filter, search] = useState("")
-  const [variant, change] = useState("classic")
-  const selected = q.data?.find((item) => item.id === id) ?? q.data?.[0]
-  const account = active?.profile.id
-  async function add(find: boolean) {
-    const result = find
-      ? await run("skinFind", "", { name, tags })
-      : await run("skinFile", "", { name, tags, variant })
-    if (result) {
-      choose(result)
-      setName("")
-      setTags("")
-      search("")
-    }
+  const [id, select] = useState("")
+  const [previewCape, tryCape] = useState<string | null>(null)
+  const [turn, face] = useState({ back: false })
+  const [busy, wait] = useState(false)
+  const profile = player?.profile
+  const account = profile?.id ?? ""
+  const worn = profile?.skins.find(s => s.active)
+  const capes = profile?.capes ?? []
+  const equipped = capes.find(c => c.active)?.id ?? ""
+  const capeId = previewCape === "" || capes.some(c => c.id === previewCape) ? previewCape : equipped
+  const cape = capes.find(c => c.id === capeId)
+  const selected = saved.data?.find(s => s.id === id) ?? (!profile ? saved.data?.[0] : undefined)
+  const current = useRead("skinTexture", account,
+    { kind: "skin", texture: worn?.id ?? "", revision: worn?.url ?? "" }, !!profile && !selected)
+  const cloth = useRead("skinTexture", account,
+    { kind: "cape", texture: cape?.id ?? "", revision: cape?.url ?? "" }, !!cape)
+  const skin = selected ?? (profile ? current.data : undefined)
+  const image = skin?.image
+  const variant = skin?.variant ?? "classic"
+  const capeImage = cape ? cloth.data?.image ?? null : null
+  const clothes = useMemo<ModelClothes | null>(() => image ? { image, variant, cape: capeImage } : null,
+    [image, variant, capeImage])
+  const preview = !!selected || capeId !== equipped
+  const matches = saved.data?.filter(s => (s.name + " " + s.tags).toLowerCase().includes(filter.trim().toLowerCase()))
+  function choose(next: string) { select(next); face({ back: false }) }
+  function reset() { choose(""); tryCape(null) }
+  async function equip(kind: "skin" | "cape") {
+    if (!profile) return open("account")
+    const action = kind === "skin" ? "Equip " + selected?.name : cape ? "Equip " + (cape.alias || "cape") : "Remove cape"
+    if (!await confirm(action + " on " + profile.name + "?")) return
+    wait(true)
+    try {
+      if (kind === "skin" && selected) {
+        if (await run("skinApply", "", { account, skin: selected.id }) !== undefined) {
+          choose("")
+          notify("Skin applied.")
+        }
+      } else if (kind === "cape") {
+        if (await run("cape", "", { account, cape: cape?.id ?? null }) !== undefined) {
+          tryCape(null)
+          notify(cape ? "Cape equipped." : "Cape removed.")
+        }
+      }
+    } finally { wait(false) }
   }
-  return (
-    <>
-      <h1>Skins</h1>
-      <div className="box stack">
-        <div className="pair">
-          <label>
-            Skin name or Java username
-            <input value={name} onChange={(e) => setName(e.target.value)} />
-          </label>
-          <label>
-            Tags
-            <input value={tags} onChange={(e) => setTags(e.target.value)} />
-          </label>
-        </div>
-        <div className="row wrap">
-          <select aria-label="Arm model" value={variant} onChange={(e) => change(e.target.value)}>
-            <option value="classic">Classic</option>
-            <option value="slim">Slim</option>
-          </select>
-          <button className="primary" disabled={!name.trim()} onClick={() => void add(false)}>
-            Import PNG
-          </button>
-          <button className="soft" disabled={!name.trim()} onClick={() => void add(true)}>
-            Find by username
-          </button>
-        </div>
-      </div>
-      <Status query={q} />
-      <div className="gallery-grid">
-        <section className="stack">
-          <input
-            type="search"
-            placeholder="Search skins and tags"
-            value={filter}
-            onChange={(e) => search(e.target.value)}
-          />
-          {q.data
-            ?.filter((s) => (s.name + " " + s.tags).toLowerCase().includes(filter.toLowerCase()))
-            .map((s) => (
-              <button
-                className="box row"
-                key={s.id}
-                aria-pressed={s.id === selected?.id}
-                onClick={() => choose(s.id)}
-              >
-                <img src={s.image} className="skin-texture" alt="" />
-                <span>
-                  <b>{s.name}</b>
-                  <small>
-                    {s.variant} · {s.tags}
-                  </small>
-                </span>
-              </button>
-            ))}
-          {!q.data?.length && <p>Import a skin to preview it in 3D.</p>}
-        </section>
-        {selected && (
-          <section className="box stack">
-            <Character key={selected.id} skin={selected} />
-            <button
-              className="primary"
-              onClick={async () => {
-                if (!account) {
-                  open("account")
-                  return
-                }
-                if (
-                  (await confirm("Set this skin on " + active?.profile.name + "?")) &&
-                  (await run("skinApply", "", { skin: selected.id, account })) !== undefined
-                )
-                  notify("Skin applied.")
-              }}
-            >
-              {account ? "Apply to " + active?.profile.name : "Sign in to apply"}
-            </button>
-            <details key={selected.id}>
-              <summary>Edit saved skin</summary>
-              <form
-                className="stack"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  const form = new FormData(e.currentTarget)
-                  void run("saveSkin", "", {
-                    skin: selected.id,
-                    name: String(form.get("name")),
-                    tags: String(form.get("tags")),
-                  })
-                }}
-              >
-                <label>
-                  Name
-                  <input required name="name" defaultValue={selected.name} />
-                </label>
-                <label>
-                  Tags
-                  <input name="tags" defaultValue={selected.tags} />
-                </label>
-                <button className="soft">Save</button>
-                <button
-                  type="button"
-                  className="soft danger"
-                  onClick={async () => {
-                    if (await confirm("Delete the saved skin?"))
-                      void run("skinDelete", "", { skin: selected.id })
-                  }}
-                >
-                  Delete
-                </button>
-              </form>
-            </details>
-          </section>
-        )}
-      </div>
-      {active && (
-        <section className="box stack">
-          <h3>Capes owned by {active.profile.name}</h3>
-          <div className="row wrap">
-            {active.profile.capes.map((cape) => (
-              <button
-                className="soft"
-                key={cape.id}
-                disabled={cape.active}
-                onClick={() => void run("cape", "", { account: active.profile.id, cape: cape.id })}
-              >
-                {cape.alias ?? cape.id}
-              </button>
-            ))}
-            <button
-              className="soft"
-              disabled={!active.profile.capes.some((c) => c.active)}
-              onClick={() => void run("cape", "", { account: active.profile.id, cape: null })}
-            >
-              Remove cape
-            </button>
+  return <>
+    <div className="row">
+      <h1 className="grow">Skins</h1>
+      {profile && <button className="soft" disabled={busy || player.refreshing} onClick={async () => {
+        wait(true)
+        try { await authCall("refresh_account", { accountId: account }); reset() }
+        catch (error) { notify(describeError(error)) }
+        finally { wait(false) }
+      }}><RefreshCw/>Refresh profile</button>}
+      <button className="primary" onClick={() => add(true)}><Plus/>Add skin</button>
+    </div>
+    <div className="wardrobe">
+      <SkinStage clothes={clothes} turn={turn} title={selected?.name ?? profile?.name ?? "Skin"} preview={preview}>
+        {!image && <div className="skin-info" role="status">
+          {profile ? current.error ? "Skin unavailable" : "Loading your skin…" :
+            saved.isLoading ? "Loading saved skins…" : <>
+              <strong>See your Minecraft skin here</strong>
+              <button className="primary" onClick={() => open("account")}>Sign in to Minecraft</button>
+              <button className="soft" onClick={() => add(true)}>Preview a saved PNG</button>
+            </>}
+        </div>}
+      </SkinStage>
+      <aside className="stack skin-options">
+        {profile && <section className="box stack">
+          <div className="row"><h3 className="grow">Now wearing</h3>
+            {preview && <button className="back" onClick={reset}>Reset preview</button>}
           </div>
+          <button className="skin-row" aria-pressed={!preview} onClick={reset}>
+            <UserRound size={19}/><span><b>{profile.name}</b>
+              <small>{(worn?.variant ?? current.data?.variant ?? "classic").toLowerCase() === "slim" ? "Slim" : "Classic"} · {capes.find(c => c.active)?.alias || (equipped ? "Cape" : "No cape")}</small>
+            </span>{!preview && <Check size={16}/>}
+          </button>
+          {!selected && <Status query={current}/>}
+        </section>}
+        {profile && <section className="box stack">
+          <div className="row"><h3 className="grow">Capes</h3><small>{capes.length} owned</small></div>
+          {capes.length ? <div className="row wrap">
+            {[{id:"",alias:"No cape"}, ...capes].map((item, index) =>
+              <button key={item.id} className="soft cape-option" aria-pressed={item.id === capeId}
+                onClick={() => { tryCape(item.id); face({ back: true }) }}>
+                {item.id === equipped ? <Check aria-label="Equipped"/> : !item.id && <X/>}
+                {item.alias || "Cape " + index}
+              </button>)}
+          </div> : <p>This profile has no capes.</p>}
+          {cape && <Status query={cloth}/>}
+          {capeId !== equipped && <button disabled={busy || !!cape && !capeImage} className="primary"
+            onClick={() => void equip("cape")}>{cape ? "Equip cape" : "Remove cape"}</button>}
+        </section>}
+        <section className="box stack">
+          <div className="row"><h3 className="grow">Saved skins</h3><small>{saved.data?.length ?? 0} saved</small></div>
+          <Status query={saved}/>
+          {Boolean(saved.data?.length) && <label className="search"><Search size={16}/>
+            <input type="search" aria-label="Search skins and tags" placeholder="Search skins and tags"
+              value={filter} onChange={e => search(e.target.value)} /></label>}
+          {matches?.length ? <div className="skin-list">
+            {matches.map(item => <button key={item.id} className="skin-row"
+              aria-pressed={selected?.id === item.id} onClick={() => choose(item.id)}>
+              <Shirt size={18}/><span><b>{item.name}</b>
+                <small>{item.variant === "slim" ? "Slim" : "Classic"}{item.tags && " · " + item.tags}</small>
+              </span>{selected?.id === item.id && <Check size={16}/>}
+            </button>)}
+          </div> : saved.data && (filter ? <p>No matching skins.</p> :
+            <button className="skin-empty" onClick={() => add(true)}><Plus size={18}/>Import PNG or find by username</button>)}
+          {selected && <>
+            <button disabled={busy} className="primary" onClick={() => void equip("skin")}>
+              {profile ? "Equip " + selected.name : "Sign in to apply"}</button>
+            <EditSkin key={selected.id} item={selected} onDelete={() => choose("")}/>
+          </>}
         </section>
-      )}
-    </>
-  )
+      </aside>
+    </div>
+    {adding && <AddSkin close={() => add(false)} choose={next => { search(""); choose(next) }}/>}
+  </>
 }

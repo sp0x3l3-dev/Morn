@@ -87,8 +87,8 @@
 .rail-items .block-icon { width: 31px; height: 31px }
 .activity-dot { width: 8px; height: 8px; background: var(--accent); border-radius: 50%; position: absolute; right: 6px; top: 6px }
 .block-icon { display: grid; place-items: center; flex: none; width: 48px; height: 48px }
-.block-icon svg, .block-icon img { width: 100%; height: 100%; object-fit: cover; border-radius: 9px }
-.block-icon svg { filter: drop-shadow(0 3px 3px var(--shadow)) }
+.block-icon img { width: 100%; height: 100%; object-fit: cover; border-radius: 9px }
+.block-icon .minecraft-block { border-radius: 0; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 3px 3px var(--shadow)) }
 .section-line, .hero-controls, .hero-copy > p, .eyebrow, .hero-controls button, .page-link, .explore-link {
   display: flex;
   align-items: center;
@@ -98,7 +98,7 @@
 .landscape {
   position: relative;
   isolation: isolate;
-  background: #261f3b url("./art/valley.svg") right center / auto 100% no-repeat;
+  background: linear-gradient(125deg, #181628, #49324b 65%, #925145);
   border-radius: 19px;
   box-shadow: inset 0 0 0 1px #ffffff0e;
   overflow: hidden;
@@ -107,12 +107,24 @@
   display: flex;
   align-items: center;
 }
+.landscape .panorama {
+  position: absolute;
+  z-index: -2;
+  width: 59%;
+  height: 100%;
+  top: 0;
+  object-fit: cover;
+  object-position: 50% 46%;
+  pointer-events: none;
+}
+.panorama.trees { right: 59%; margin-right: -1px }
+.panorama.sunset { right: 0 }
 .landscape::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(90deg, #1c192c 0%, #211a33ed 16%, #241831ab 34%, transparent 63%),
+  background: linear-gradient(90deg, #181626fa 0%, #1b1628ed 15%, #211832be 33%, #25153344 51%, transparent 70%),
     linear-gradient(0deg, #120c2733, transparent 35%);
 }
 .hero-copy { padding: 26px clamp(26px, 3.3vw, 48px); max-width: 66%; text-shadow: 0 2px 7px #1c112665 }
@@ -170,14 +182,10 @@
 @media (min-width: 910px) and (max-width: 1240px) {
   .instance-grid,.pack-grid { grid-template-columns: repeat(2, minmax(0,1fr)) }
 }
-@media (min-width: 1041px) and (max-width: 1160px) {
-  .landscape { background-size: 115% 100% }
-}
 @media (max-width: 1040px) {
   .bar-search span, .bar-search kbd { display: none }
   .bar-search { padding: 0; width: 34px; border: none; background: transparent; margin: 0 }
   .hero-copy { max-width: 60% }
-  .landscape { background-size: max(116%, 905px) 100% }
 }
 @media (max-width: 865px) {
   .account-menu .truncate { display: none }
@@ -192,7 +200,7 @@
   .rail, .rail nav { gap: 3px }
   .rail .rail-brand { margin-bottom: 3px }
   .rail .rail-items { padding: 2px 0 }
-  .landscape { min-height: 190px; background-size: max(100%, 880px) 100% }
+  .landscape { min-height: 190px }
   .hero-copy { padding-block: 16px }
   .hero-controls { margin-top: 16px }
 }

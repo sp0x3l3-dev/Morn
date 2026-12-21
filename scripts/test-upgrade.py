@@ -9,6 +9,7 @@ import sqlite3
 import subprocess
 import sys
 import time
+import uuid
 
 if sys.platform != "win32" or os.getenv("GITHUB_ACTIONS") != "true" or os.getenv("RUNNER_ENVIRONMENT") != "github-hosted":
     raise SystemExit("This test requires an isolated GitHub-hosted Windows runner.")
@@ -66,7 +67,7 @@ def install(package, upgrade=False):
     return found.pop()
 
 
-def launch(exe):
+def launch(exe, expected_count=3):
     process = subprocess.Popen([str(exe)])
     try:
         for _ in range(60):
@@ -79,7 +80,7 @@ def launch(exe):
                     rows = conn.execute("select id, body from instances order by id").fetchall()
             except sqlite3.OperationalError:
                 continue
-            if len(rows) == 3:
+            if len(rows) == expected_count:
                 time.sleep(5)
                 assert process.poll() is None, "Morn exited after opening the database"
                 return rows
@@ -105,20 +106,41 @@ theme = json.dumps({"logo": "blush", "accent": "rose"})
 with closing(sqlite3.connect(db)) as conn:
     conn.execute("insert or replace into settings(key,value) values('appearance',?)", (theme,))
     conn.commit()
+# Exercise two different upgrades. EXE reproduces a four-entry library where
+# only the custom PVP instance has content. MSI keeps all three used starters.
+expected_archive = set()
+if kind == "exe":
+    expected_archive = {row[0] for row in rows}
+    with closing(sqlite3.connect(db)) as conn:
+        survival = next(json.loads(raw) for _, raw in rows if json.loads(raw)["name"] == "Survival")
+        survival["version"] = "26.3"
+        conn.execute("INSERT OR REPLACE INTO instances VALUES (?,?)", (survival["id"], json.dumps(survival)))
+        own = dict(survival, id=str(uuid.uuid4()), name="PVP", version="1.21.11", lastPlayed=int(time.time()))
+        conn.execute("INSERT INTO instances VALUES (?,?)", (own["id"], json.dumps(own)))
+        conn.commit()
+        rows = list(conn.execute("SELECT id,body FROM instances ORDER BY id"))
 files = []
 for instance_id, _ in rows:
+    if instance_id in expected_archive:
+        continue
     folder = root / "launcher" / "instances" / instance_id
     for test_file in (folder / "saves" / "Upgrade test" / "level.dat", folder / "mods" / "test.disabled"):
         test_file.parent.mkdir(exist_ok=True)
         test_file.write_bytes(instance_id.encode())
         files.append((test_file, instance_id.encode()))
-print("Prepared Morn 0.9.0 with three instances, theme, world and mod test files.", flush=True)
+print(f"Prepared Morn 0.9.0 with {len(rows)} instances, theme, world and mod test files.", flush=True)
 assert install(new, upgrade=True) == exe
 assert sha256(exe.read_bytes()).digest() != original
 after = installations()
 assert len(after) == 1 and after[0][2].startswith(version), after
-assert launch(exe) == rows, "The instance list changed during upgrade"
+assert launch(exe, len(rows)) == rows, "Instance data changed during upgrade"
 with closing(sqlite3.connect(db)) as conn:
+    archived = {row[0] for row in conn.execute("SELECT id FROM archived_instances")}
+    assert archived == expected_archive, "Unexpected archive membership"
+    if kind == "exe":
+        assert [json.loads(body)["name"] for key, body in rows if key not in archived] == ["PVP"]
+        assert all((root / "launcher/instances" / key).is_dir() for key in archived)
+        print("PVP is the only active instance. All three sample folders are recoverable.")
     saved = conn.execute("select value from settings where key='appearance'").fetchone()[0]
 assert json.loads(saved) == json.loads(theme)
 assert all(path.read_bytes() == data for path, data in files)

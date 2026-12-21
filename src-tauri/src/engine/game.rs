@@ -525,7 +525,17 @@ pub(super) fn start(c: &Context, i: &mut Instance, mode: Mode, a: &Value) -> Res
     } else {
         directory(c.root.join("logs"))?.join(format!("{}.txt", i.id))
     };
-    let mut writer = std::io::BufWriter::new(fs::File::create(log)?);
+    let mut writer = std::io::BufWriter::new(fs::File::create(&log)?);
+    let started = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis();
+    if !isolated {
+        c.db.execute(
+            "INSERT OR REPLACE INTO settings(key,value) VALUES(?1,?2)",
+            params![format!("last-run:{}", i.id), started.to_string()],
+        )?;
+    }
     let mut child = command
         .current_dir(&game)
         .arg(main)
@@ -542,6 +552,7 @@ pub(super) fn start(c: &Context, i: &mut Instance, mode: Mode, a: &Value) -> Res
         let _ = c.save(i);
     }
     let _ = c.app.emit("morn-state", ());
+    let notes = (!isolated).then(|| crate::notes::attach(&c.app, &i.id));
     c.job.phase("Playing");
     let _presence = if isolated {
         None
@@ -598,8 +609,24 @@ pub(super) fn start(c: &Context, i: &mut Instance, mode: Mode, a: &Value) -> Res
         thread::sleep(Duration::from_millis(200));
         exited = child.try_wait()?;
     }
-    hook(&i.post, &game)?;
+    let _ = writer.flush();
+    drop(notes);
     let status = exited.unwrap();
+    if !isolated && !c.job.stop.load(Ordering::Relaxed) {
+        let report = extras::report(&game, &log, started);
+        if !status.success()
+            || report["crash"]
+                .as_str()
+                .is_some_and(|text| !text.is_empty())
+        {
+            let _=c.app.emit("morn-crash",json!({"name":i.name,"id":i.id,"status":status.to_string(),"hints":report["hints"]}));
+        }
+    }
+    hook(&i.post, &game)?;
+    ensure!(
+        !c.job.stop.load(Ordering::Relaxed),
+        "Minecraft stopped by request."
+    );
     ensure!(
         status.success(),
         "Minecraft closed with {status}. Open the instance Logs tab for the crash analysis."

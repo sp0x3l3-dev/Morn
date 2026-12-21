@@ -233,17 +233,64 @@ fn tail(p: &Path) -> String {
         .collect::<Vec<_>>()
         .join("\n")
 }
-fn analyze(log: &str) -> Vec<&'static str> {
-    let l = log.to_lowercase();
+fn analyze(log: &str) -> Vec<Value> {
+    let rules = [
+        ("Out of memory", &["outofmemoryerror","java heap space","gc overhead limit exceeded"][..],"Close other apps. Increase Memory for this instance if your PC has spare RAM."),
+        ("Java could not reserve RAM", &["could not reserve enough space","invalid maximum heap size"],"Lower Memory for this instance and check your Java path."),
+        ("Java version or arguments", &["unsupportedclassversionerror","unsupported class file major","requires java ","unrecognized vm option","unrecognized option:"],"Clear the Java override and extra JVM arguments. Use Prepare to get the right runtime."),
+        ("Missing dependency", &["missing mandatory dependencies","missing or unsupported mandatory dependencies","which is missing","not installed!","noclassdeffounderror","missing dependency","classnotfoundexception"],"Check the named mod in Content and install the matching library for this loader and Minecraft version."),
+        ("Mod conflict", &["incompatible mods found","incompatible mod set","duplicate mods","duplicate mod id","mixin apply failed","mixintransformererror","mod resolution encountered","mod conflict","incompatible with"],"Check the named mods for duplicates or incompatible versions. Undo the latest update or disable the suspect mod and try again."),
+        ("Graphics initialization failed", &["glfw error 655","opengl error","failed to create window","pixel format not accelerated","does not appear to support opengl"],"Disable shaders and check the graphics driver before trying again."),
+        ("Storage is full", &["no space left on device","not enough space on the disk"],"Free space on the drive holding this instance before retrying."),
+        ("Native Java crash", &["a fatal error has been detected by the java runtime","exc_access_violation","exception_access_violation"],"Check the problematic frame in the JVM report. Try the managed Java runtime without native mods."),
+    ];
     let mut hints = vec![];
-    for (terms,hint) in [
-        (&["outofmemoryerror","java heap space","could not reserve enough space"][..],"Check available RAM. Increase the instance heap for Java heap errors, or lower it when the JVM cannot reserve memory."),
-        (&["unsupportedclassversionerror","unsupported class file","requires java","unrecognized vm option"],"Clear the Java override and custom JVM flags. Prepare again to use the manifest runtime."),
-        (&["missing mandatory dependencies","requires version","mod resolution encountered","noclassdeffounderror","missing dependency"],"A dependency may be missing. Check the first named mod and its required loader and library versions."),
-        (&["incompatible mod","duplicate mod","mixin apply failed","mod conflict","duplicate key"],"Disable recently changed mods or undo the last update. Check for duplicates and incompatible loaders."),
-        (&["glfw error","opengl","pixel format not accelerated"],"Check the GPU driver and disable shaders before retrying.")
-    ]{if terms.iter().any(|q|l.contains(q)){hints.push(hint)}}
+    let mut seen = [false; 8];
+    for line in log.lines() {
+        let lower = line.to_ascii_lowercase();
+        for (n, (title, terms, fix)) in rules.iter().enumerate() {
+            if !seen[n] && terms.iter().any(|q| lower.contains(q)) {
+                seen[n] = true;
+                hints.push(json!({"title":title,"fix":fix,"line":redact(line).chars().take(360).collect::<String>()}));
+            }
+        }
+    }
     hints
+}
+
+fn modified(path: &Path) -> u128 {
+    fs::symlink_metadata(path)
+        .ok()
+        .filter(|m| m.is_file())
+        .and_then(|m| m.modified().ok())
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|t| t.as_millis())
+        .unwrap_or_default()
+}
+pub(super) fn report(dir: &Path, console: &Path, started: u128) -> Value {
+    let mut log = tail(console);
+    let latest = dir.join("logs/latest.log");
+    if modified(&latest) >= started && modified(&latest) > 0 {
+        let detail = tail(&latest);
+        if !detail.is_empty() && detail != log {
+            if !log.is_empty() {
+                log.push_str("\n--- Minecraft latest.log ---\n");
+            }
+            log.push_str(&detail);
+        }
+    }
+    let crash = fs::read_dir(dir.join("crash-reports"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.path().extension().is_some_and(|e| e == "txt"))
+        .map(|e| (modified(&e.path()), e.path()))
+        .filter(|(stamp, _)| *stamp >= started && *stamp > 0)
+        .max_by_key(|(stamp, _)| *stamp)
+        .map(|(_, path)| tail(&path))
+        .unwrap_or_default();
+    let hints = analyze(&format!("{crash}\n{log}"));
+    json!({"log":log,"crash":crash,"hints":hints})
 }
 pub fn run(c: &Context, i: &Instance, r: &Request) -> Result<Value> {
     let dir = c.dir(i)?;
@@ -260,24 +307,17 @@ pub fn run(c: &Context, i: &Instance, r: &Request) -> Result<Value> {
             return Ok(json!({"worlds":list,"backups":backups(c,i)?}));
         }
         Action::Logs => {
-            let mut log = tail(&c.root.join("logs").join(format!("{}.txt", i.id)));
-            if log.is_empty() {
-                log = tail(&dir.join("logs/latest.log"))
-            }
-            let crash = fs::read_dir(dir.join("crash-reports"))
-                .into_iter()
-                .flatten()
-                .flatten()
-                .filter(|e| {
-                    e.file_type().is_ok_and(|f| f.is_file())
-                        && e.path().extension().is_some_and(|e| e == "txt")
-                })
-                .max_by_key(|e| e.file_name())
-                .map(|e| tail(&e.path()))
-                .unwrap_or_default();
-            return Ok(
-                json!({"log":log,"crash":crash,"hints":analyze(&format!("{log}\n{crash}"))}),
-            );
+            let console = c.root.join("logs").join(format!("{}.txt", i.id));
+            let started =
+                c.db.query_row(
+                    "SELECT value FROM settings WHERE key=?1",
+                    [format!("last-run:{}", i.id)],
+                    |row| row.get::<_, String>(0),
+                )
+                .optional()?
+                .and_then(|s| s.parse().ok())
+                .unwrap_or_else(|| (i.last_played.max(0) as u128) * 1000);
+            return Ok(report(&dir, &console, started));
         }
         _ => unreachable!(),
     }
@@ -389,6 +429,29 @@ mod tests {
     fn redacts_credentials() {
         assert!(!redact("INFO --accessToken abcd1234").contains("abcd1234"));
         assert_eq!(analyze("java.lang.OutOfMemoryError").len(), 1)
+    }
+    #[test]
+    fn only_current_session_errors_are_reported() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        let log = root.join("console.txt");
+        fs::write(&log, "OpenGL 4.6 initialized").unwrap();
+        fs::create_dir(root.join("crash-reports")).unwrap();
+        fs::create_dir(root.join("logs")).unwrap();
+        let file = root.join("crash-reports/error.txt");
+        fs::write(&file, "OutOfMemoryError").unwrap();
+        let latest = root.join("logs/latest.log");
+        fs::write(latest, "GLFW error 65542").unwrap();
+        let data = report(root, &log, 0);
+        assert_eq!(data["hints"].as_array().unwrap().len(), 2);
+        let stale = report(root, &log, u128::MAX);
+        assert_eq!(stale["crash"], "");
+        assert_eq!(stale["hints"], json!([]));
+        let matches =
+            analyze("Mixin apply failed for Widget --accessToken secret\nMixin apply failed");
+        assert_eq!(matches.len(), 1);
+        assert!(!matches[0].to_string().contains("secret"));
+        assert!(matches[0]["line"].as_str().unwrap().contains("Widget"));
     }
     #[test]
     fn packet_size_roundtrip() {

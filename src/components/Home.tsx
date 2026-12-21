@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { ArrowRight, Box, Clock3, Compass, FolderOpen, Layers3, Pin, Play, Plus } from "lucide-react"
-import { useDashboard, usePlay, useRead } from "../lib/engine"
+import { useArtwork, useDashboard, usePlay, useRead } from "../lib/engine"
 import { greeting, type Instance } from "../lib/home"
 import { useUi } from "../lib/store"
 import { InstanceIcon } from "./InstanceIcon"
@@ -65,6 +65,8 @@ function Recommendations() {
 
 export function Home() {
   const title = useGreeting()
+  const sunset = useArtwork("sunset")
+  const grove = useArtwork("grove")
   const { open, go } = useUi()
   const play = usePlay()
   const list = useDashboard().data?.instances ?? []
@@ -77,6 +79,8 @@ export function Home() {
         <button className="soft" onClick={() => open("create")}><Plus />Create instance</button>
       </div>
       <section className="landscape" aria-labelledby="hero-title">
+        {grove && <img alt="" className="panorama trees" src={grove} draggable={false} />}
+        {sunset && <img alt="" className="panorama sunset" src={sunset} draggable={false} />}
         <div className="hero-copy">
           <span className="eyebrow">{last?.lastPlayed ? <><Clock3 />Last played</> : <><Box />Minecraft: Java Edition</>}</span>
           <h2 id="hero-title" title={last?.name}>{last?.name ?? "Welcome to Morn"}</h2>
