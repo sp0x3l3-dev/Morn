@@ -1,10 +1,9 @@
 import { useState } from "react"
 import {
   FolderOpen,
-  ArrowLeft,
+  Search,
   Plus,
-  Pin,
-  MoreHorizontal,
+  ArrowDownAZ,
   Play,
   Download,
   Upload,
@@ -20,66 +19,45 @@ import { Dialog, Status, stamp, goInstance, CopyText } from "./Shared"
 import { Logs } from "./Tools"
 import { DemoLaunch } from "./DemoLaunch"
 
+import { InstanceCard } from "./Home"
+import { InstanceIcon } from "./InstanceIcon"
+
 export function Instances() {
   const list = useDashboard().data?.instances ?? []
-  const { open, select, go } = useUi()
+  const { open } = useUi()
   const [filter, set] = useState("")
+  const [order, sort] = useState("pinned")
   const filtered = list.filter((i) =>
-    (i.name + " " + i.loader + " " + i.version + " " + i.group)
-      .toLowerCase()
-      .includes(filter.toLowerCase()),
+    [i.name, i.loader, i.version, i.group].join(" ").toLowerCase().includes(filter.trim().toLowerCase()),
   )
+  if (order === "recent") filtered.sort((a, b) => b.lastPlayed - a.lastPlayed)
+  if (order === "name") filtered.sort((a, b) => a.name.localeCompare(b.name))
   const groups = Array.from(new Set(filtered.map((i) => i.group)))
   return (
     <>
-      <div className="row">
+      <div className="row wrap">
         <h1>Instances</h1>
         <span className="push" />
-        <button className="soft" onClick={() => open("import")}>
-          <Download />
-          Import
-        </button>
-        <button className="primary" onClick={() => open("create")}>
-          <Plus />
-          Create
-        </button>
+        <button className="soft" onClick={() => open("import")}><Download />Import</button>
+        <button className="primary" onClick={() => open("create")}><Plus />Create instance</button>
       </div>
-      <input
-        aria-label="Filter instances"
-        type="search"
-        placeholder="Find an instance or group"
-        value={filter}
-        onChange={(e) => set(e.target.value)}
-      />
-      {!filtered.length && <p>No matching instances.</p>}
+      <div className="row">
+        <label className="search grow">
+          <Search size={16} />
+          <input aria-label="Filter instances" type="search" placeholder="Find an instance, version or group"
+            value={filter} onChange={(e) => set(e.target.value)} />
+        </label>
+        <ArrowDownAZ size={18} />
+        <select aria-label="Sort instances" value={order} onChange={(e) => sort(e.target.value)}>
+          <option value="pinned">Pinned first</option><option value="recent">Last played</option><option value="name">Name</option>
+        </select>
+      </div>
+      {!filtered.length && <p className="box">{list.length ? "No matching instances." : "Create or import your first instance to start playing."}</p>}
       {groups.map((group) => (
-        <section key={group}>
+        <section key={group} className="shelf">
           <h3>{group || "Your instances"}</h3>
-          <div className="stack">
-            {filtered
-              .filter((i) => i.group === group)
-              .map((i) => (
-                <button
-                  key={i.id}
-                  className="box row instance-row"
-                  onClick={() => {
-                    select(i)
-                    go("Detail")
-                  }}
-                >
-                  <span className="instance-letter grid place-items-center">
-                    {i.icon ? <img src={i.icon} alt="" /> : i.name.charAt(0)}
-                  </span>
-                  <span className="grow min-w-0">
-                    <b className="block truncate">{i.name}</b>
-                    <small>
-                      {i.loader} {i.version} · {i.modCount} mods
-                    </small>
-                  </span>
-                  {i.pinned && <Pin size={14} />}
-                  <MoreHorizontal size={17} />
-                </button>
-              ))}
+          <div className="instance-grid">
+            {filtered.filter((i) => i.group === group).map((i) => <InstanceCard key={i.id} instance={i} />)}
           </div>
         </section>
       ))}
@@ -164,10 +142,65 @@ function Version({ item, set }: { item: Instance; set: (i: Instance) => void }) 
     </>
   )
 }
+function OptiFineImport() {
+  const [version, changeVersion] = useState("1.21.11")
+  const [loader, changeLoader] = useState<"Forge" | "NeoForge">("Forge")
+  const [loaderVersion, select] = useState("")
+  const [busy, setBusy] = useState(false)
+  const versions = useRead("versions", "", {})
+  const builds = useRead("loaders", "", { version, loader })
+  const gameVersions = new Set([version, ...(versions.data ?? []).filter(v => v.type === "release").map(v => v.id)])
+  const ready = !!loaderVersion && builds.data?.includes(loaderVersion)
+  async function choose() {
+    if (busy || !ready) return
+    setBusy(true)
+    try {
+      const id = await run("importOptifine", "", { version, loader, loaderVersion })
+      if (id) goInstance(id)
+    } finally { setBusy(false) }
+  }
+  return (
+    <div className="stack">
+      <p>Download a compatible JAR from optifine.net/downloads. Match the game and loader build listed beside that download. Entries marked N/A are unsupported.</p>
+      <button className="soft" onClick={() => {
+        void navigator.clipboard.writeText("https://optifine.net/downloads")
+          .then(() => useUi.getState().notify("OptiFine downloads link copied."))
+          .catch(() => useUi.getState().notify("Open https://optifine.net/downloads in your browser."))
+      }}>Copy official download link</button>
+      <div className="pair">
+        <label>Game version
+          <select disabled={busy} value={version} onChange={e => { changeVersion(e.target.value); select("") }}>
+            {Array.from(gameVersions).map(v => <option key={v}>{v}</option>)}
+          </select>
+        </label>
+        <label>Loader
+          <select disabled={busy} value={loader} onChange={e => { changeLoader(e.target.value === "Forge" ? "Forge" : "NeoForge"); select("") }}>
+            <option>Forge</option><option>NeoForge</option>
+          </select>
+        </label>
+      </div>
+      <Status query={versions} />
+      <label>Loader build
+        <select disabled={busy || !builds.data?.length} value={loaderVersion} onChange={e => select(e.target.value)}>
+          <option value="">Choose the matching build</option>
+          {builds.data?.map(v => <option key={v}>{v}</option>)}
+        </select>
+      </label>
+      <Status query={builds} />
+      {builds.data?.length === 0 && <p>No builds for this combination.</p>}
+      <small>Use only a trusted, original OptiFine HD U file. The JAR will run with your permissions when you play.</small>
+      <button className="primary" disabled={!ready || busy} onClick={choose}>
+        <FolderOpen />{busy ? "Importing" : "Choose JAR and create instance"}
+      </button>
+    </div>
+  )
+}
+
 export function Editor({ current }: { current?: Instance }) {
   const [i, set] = useState(current ?? defaults())
   const [saving, busy] = useState(false)
-  const { open, notify } = useUi()
+  const { open, notify, go } = useUi()
+  const [source, switchSource] = useState("Custom")
   function patch(value: Partial<Instance>) {
     set(Object.assign({}, i, value))
   }
@@ -231,8 +264,9 @@ export function Editor({ current }: { current?: Instance }) {
               checked={i.automaticBackup}
               onChange={(e) => patch({ automaticBackup: e.target.checked })}
             />
-            Back up this instance before playing when worlds exist
+            Back up in the background after Minecraft closes normally
           </label>
+          <small>Applies when worlds exist. Starting another task can skip an unfinished backup. Use Worlds for a manual backup before playing.</small>
           <label>
             Quick Play
             <input
@@ -280,7 +314,21 @@ export function Editor({ current }: { current?: Instance }) {
   if (!current)
     return (
       <Dialog title="Create instance" close={() => open(null)}>
-        {form}
+        <div className="tabs">
+          {["Custom", "Modpacks", "OptiFine"].map(name => (
+            <button key={name} disabled={saving} aria-pressed={source === name} onClick={() => switchSource(name)}>{name}</button>
+          ))}
+        </div>
+        {source === "OptiFine" ? <OptiFineImport /> : source === "Modpacks" ? (
+          <div className="stack">
+            <p>Choose a pack and a release. Morn sets up a new instance with its own mods, game version and loader.</p>
+            <button className="primary" onClick={() => go("Discover", undefined, "modpack", {
+              project_id: "1KVo5zza", project_type: "modpack", title: "Fabulously Optimized",
+            })}>Fabulously Optimized</button>
+            <button className="soft" onClick={() => go("Discover", undefined, "modpack")}><Search />Browse all modpacks</button>
+            <button className="soft" onClick={() => open("import")}><Download />Import a local pack</button>
+          </div>
+        ) : form}
       </Dialog>
     )
   return <div className="box">{form}</div>
@@ -349,7 +397,7 @@ function Content({ i }: { i: Instance }) {
   return (
     <>
       <div className="row wrap">
-        <button className="primary" onClick={() => go("Discover")}>
+        <button className="primary" onClick={() => go("Discover", i)}>
           <Plus />
           Add content
         </button>
@@ -497,12 +545,11 @@ export function Detail({ i }: { i: Instance }) {
   const { go, notify } = useUi()
   const play = usePlay()
   const [code, share] = useState("")
+  const [exporting, setExporting] = useState(false)
   return (
     <>
-      <button className="back row" onClick={() => go("Instances")}>
-        <ArrowLeft size={14} /> Instances
-      </button>
-      <div className="row wrap">
+      <div className="row wrap detail-head">
+        <InstanceIcon item={i} />
         <div className="grow min-w-0">
           <h1>{i.name}</h1>
           <p>
@@ -542,8 +589,17 @@ export function Detail({ i }: { i: Instance }) {
       {tab === "Logs" && <Logs i={i} />}
       {tab === "Options" && (
         <>
-          <Editor current={i} />
           <div className="row wrap">
+            <button className="soft" disabled={exporting} onClick={async () => {
+              setExporting(true)
+              try {
+                if (await run("export", i.id)) notify(i.name + " exported as .mrpack.")
+              } finally {
+                setExporting(false)
+              }
+            }}>
+              <Upload />{exporting ? "Exporting" : "Export .mrpack"}
+            </button>
             <button
               className="soft"
               onClick={async () => {
@@ -585,6 +641,7 @@ export function Detail({ i }: { i: Instance }) {
               <CopyText value={code} />
             </div>
           )}
+          <Editor current={i} />
         </>
       )}
     </>
