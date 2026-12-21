@@ -19,7 +19,19 @@ npm ci
 npm run tauri dev
 ```
 
-Open Instances and choose PvP Practice or create a Vanilla instance. Prepare downloads and verifies the game and required Java runtime. Play requires a verified Java Edition account. Ctrl+K opens commands. Ctrl+J opens downloads and activity.
+Open **Settings → Display** to choose Dark or Light. The sunset button in the title bar toggles Eye comfort independently. Morn saves both choices locally. Morn always uses the pink M mark. Existing logo preferences are ignored.
+
+Use the left rail to switch between Home, Discover, Instances, servers, skins, downloads and settings. The player menu opens Accounts. Select an instance and choose **Options → Export .mrpack** to save a pack. Alt+Left and Alt+Right navigate between pages.
+
+A new library starts empty. Upgrades keep all existing instances, including any starter worlds you may have used. Open **Create instance** and choose one of these paths.
+
+- **Custom** lets you name a Vanilla, Fabric, Quilt, Forge or NeoForge instance.
+- **Modpacks** opens Fabulously Optimized, the Modrinth catalog or local pack import. Choose a release to create an isolated instance using the pack’s game and loader versions.
+- **OptiFine** accepts a local HD U JAR from [OptiFine](https://optifine.net/downloads). Choose the exact Minecraft version and Forge or NeoForge build listed next to the download. Keep the original filename. Standalone and N/A builds are unsupported. Morn checks the filename and archive structure. Only use files you trust.
+
+Automatic backups run in the background after a normal game exit when worlds exist. Keep Morn open to finish. Starting another task that changes files can interrupt the copy. Check **Downloads & activity** for the result. To save before playing, open **Worlds** and make a manual backup.
+
+Prepare downloads and verifies the game and required Java runtime. Play requires a verified Java Edition account. Ctrl+K opens commands. Ctrl+J opens downloads and activity.
 
 ## Connect Microsoft
 
@@ -45,7 +57,7 @@ The website is generated into `_site`. The Pages workflow takes the owner and re
 
 ## Updating the existing installation
 
-Morn 0.9.0 needs one manual upgrade. Close Morn, including the tray, and run the matching installer in the existing location. Keep EXE installations on EXE and MSI installations on MSI. Keep a separate backup of worlds. Starting with 0.9.1, select **Update available** in the title bar or **Settings → Check for updates**. Choose **Update and restart** to install the verified package, or **Later** to keep working. The application ID remains app.morn.launcher.
+Morn 0.9.0 needs one manual upgrade. Close Morn, including the tray, and run the matching installer in the existing location. Keep EXE installations on EXE and MSI installations on MSI. Keep a separate backup of worlds. Starting with 0.9.1, select **Update available** in the title bar or **Settings → About → Check for updates** (in 0.9.1, **Settings → Check for updates**). Choose **Update and restart** to install the verified package, or **Later** to keep working. The application ID remains app.morn.launcher.
 
 ## Publishing an update
 
