@@ -1,6 +1,7 @@
 import { useState } from "react"
 import {
   FolderOpen,
+  Gauge,
   Search,
   Plus,
   ArrowDownAZ,
@@ -12,12 +13,13 @@ import {
   Trash2,
   Undo2,
 } from "lucide-react"
-import { defaults, loaders, supportsPerformance, type Instance } from "../lib/home"
+import { defaults, loaders, type Instance } from "../lib/home"
 import { run, useDashboard, useRead, usePlay } from "../lib/engine"
 import { useUi } from "../lib/store"
 import { Dialog, Status, stamp, goInstance, CopyText } from "./Shared"
 import { showNotes } from "./Notes"
 import { Logs } from "./Tools"
+import { Performance } from "./Performance"
 import { DemoLaunch } from "./DemoLaunch"
 
 import { InstanceCard } from "./Home"
@@ -393,6 +395,7 @@ export function Importer() {
 function Content({ i }: { i: Instance }) {
   const query = useRead("content", i.id, {})
   const [checking, check] = useState(false)
+  const [performance, showPerformance] = useState(false)
   const updates = useRead("updates", i.id, {}, checking)
   const go = useUi((s) => s.go)
   return (
@@ -411,11 +414,16 @@ function Content({ i }: { i: Instance }) {
         >
           Check updates
         </button>
+        <button className="soft" onClick={() => showPerformance(true)}>
+          <Gauge />
+          Performance
+        </button>
         <button className="soft" onClick={() => void run("rollback", i.id)}>
           <Undo2 />
           Undo last change
         </button>
       </div>
+      {performance && <Performance instance={i} close={() => showPerformance(false)} />}
       {checking && (
         <>
           <Status query={updates} />
@@ -472,27 +480,6 @@ function Content({ i }: { i: Instance }) {
           </button>
         </div>
       ))}
-      <details>
-        <summary>Performance profile · {i.profile || "Default"}</summary>
-        <p id="profile-description">
-          {supportsPerformance(i.loader)
-            ? "Install compatible optimization mods and apply a memory or garbage collection preset."
-            : `${i.loader} does not support these presets. Choose Fabric, Quilt or NeoForge.`}
-        </p>
-        <div className="row wrap">
-          {["Max FPS", "Balanced", "Low-end PC"].map((mode) => (
-            <button
-              className="soft"
-              key={mode}
-              disabled={!supportsPerformance(i.loader)}
-              aria-describedby="profile-description"
-              onClick={() => void run("performance", i.id, { mode })}
-            >
-              {mode}
-            </button>
-          ))}
-        </div>
-      </details>
     </>
   )
 }
