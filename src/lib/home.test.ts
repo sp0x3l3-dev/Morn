@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { describe as instanceDescription, greeting, defaults } from "./home"
-import { defaultLook, looks, readAppearance, saveAppearance, validAppearance } from "./desktop"
+import { defaultLook, readAppearance, saveAppearance, validAppearance } from "./desktop"
 import { invoke } from "@tauri-apps/api/core"
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(), isTauri: () => true }))
@@ -36,11 +36,14 @@ describe("Home", () => {
     ).toBe("Fabric 1.21.11, 14 mods, last played yesterday")
   })
 
-  it("accepts exactly the nine logo and accent combinations", () => {
-    for (const logo of looks) {
-      for (const accent of looks) expect(validAppearance({ logo, accent })).toBe(true)
+  it("accepts dark and light with optional warmth, never a brand override", () => {
+    for (const mode of ["dark", "light"]) {
+      for (const warm of [true, false]) expect(validAppearance({ mode, warm })).toBe(true)
     }
-    expect(validAppearance({ logo: "hot", accent: "purple" })).toBe(false)
+    expect(validAppearance({ mode: "blue", warm: false })).toBe(false)
+    expect(validAppearance({ mode: "light", warm: "false" })).toBe(false)
+    expect(validAppearance({ mode: "dark", warm: false, logo: "rose" })).toBe(false)
+    expect(validAppearance({ logo: "hot", accent: "blush" })).toBe(false)
     expect(validAppearance(null)).toBe(false)
   })
 })
@@ -53,7 +56,7 @@ describe("Tauri request and response shapes", () => {
   })
 
   it("reads and saves typed settings", async () => {
-    const saved = { logo: "blush", accent: "rose" } as const
+    const saved = { mode: "light", warm: true } as const
     vi.mocked(invoke).mockResolvedValueOnce(saved)
     expect(await readAppearance()).toEqual(saved)
     await saveAppearance(saved)
