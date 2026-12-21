@@ -313,7 +313,7 @@ fn curse(c: &Context, m: &Value, target: &Path) -> Result<Instance> {
             .context("Invalid CurseForge project")?;
         let file = f["fileID"].as_u64().context("Invalid CurseForge file")?;
         let res = net::checked(
-            c.http
+            c.http()?
                 .get(format!(
                     "https://api.curseforge.com/v1/mods/{id}/files/{file}"
                 ))
