@@ -23,7 +23,11 @@ Open **Settings → Display** to choose Dark or Light. The sunset button in the 
 
 Use the left rail to switch between Home, Discover, Instances, servers, skins, downloads and settings. The player menu opens Accounts. Select an instance and choose **Options → Export .mrpack** to save a pack. Alt+Left and Alt+Right navigate between pages.
 
-A new library starts empty. Upgrades keep all existing instances, including any starter worlds you may have used. Open **Create instance** and choose one of these paths.
+New libraries start empty. On the first upgrade from a library with sample instances, Morn checks the old setup marker, original records, folder dates and contents. Recognized unused samples move to **Settings → Launcher → Archived instances**. Their folders stay in place. Open **Options → Archive** to hide an instance manually. You can restore it at any time.
+
+Home reads the cherry grove panorama and block icons from the Java Edition asset cache. Missing artwork is fetched from Mojang’s resource server and checked against the original asset hashes. Custom icons take priority. The pictures are not distributed in the source or installer.
+
+Open **Create instance** and choose one of these paths.
 
 - **Custom** lets you name a Vanilla, Fabric, Quilt, Forge or NeoForge instance.
 - **Modpacks** opens Fabulously Optimized, the Modrinth catalog or local pack import. Choose a release to create an isolated instance using the pack’s game and loader versions.
