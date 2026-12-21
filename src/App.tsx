@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect } from "react"
+import { useEffect, useLayoutEffect, Suspense, lazy, useState } from "react"
 import { AnimatePresence, MotionConfig, motion } from "framer-motion"
 import { Accounts } from "./components/Accounts"
 import { useAccountEvents } from "./lib/auth"
@@ -7,7 +7,7 @@ import { Sidebar } from "./components/Sidebar"
 import { UpdateIndicator } from "./components/LauncherUpdate"
 import { TitleBar } from "./components/TitleBar"
 import { Instances, Detail, Editor, Importer } from "./components/Instances"
-import { Settings, Servers, Downloads, Progress, Palette } from "./components/Tools"
+import { CrashAlert, Settings, Servers, Downloads, Progress, Palette } from "./components/Tools"
 import { Skins } from "./components/Skins"
 import { Discover } from "./components/Discover"
 import { Status } from "./components/Shared"
@@ -15,10 +15,17 @@ import { applyDisplay } from "./lib/desktop"
 import { useUi } from "./lib/store"
 import { useDashboard, useEvents } from "./lib/engine"
 
+const Friends = lazy(async () => ({ default: (await import("./components/Friends")).Friends }))
+const Music = lazy(async () => ({ default: (await import("./components/Music")).Music }))
+
 export default function App() {
   useAccountEvents()
   useEvents()
   const { modal, appearance, notice, page, detail, go, open, travel } = useUi()
+  const [visits, remember] = useState({ Music: false, Friends: false })
+  useEffect(() => {
+    if (page === "Music" || page === "Friends") remember(old => ({ ...old, [page]: true }))
+  }, [page])
   const dashboard = useDashboard()
   const data = dashboard.data
   const active = data?.instances.find((i) => i.id === detail)
@@ -61,7 +68,10 @@ export default function App() {
       <div className="launcher">
         <TitleBar>{data?.updater && <UpdateIndicator />}</TitleBar>
         <Sidebar />
-        <main key={page + detail} data-page={page}>
+        <CrashAlert />
+        <Suspense fallback={null}>{(visits.Music || page === "Music") && <Music />}</Suspense>
+        <Suspense fallback={null}>{(visits.Friends || page === "Friends") && <Friends />}</Suspense>
+        <main hidden={page === "Music" || page === "Friends"} key={page + detail} data-page={page}>
           <motion.div
             className="surface page"
             initial={{ opacity: 0.6, y: 3 }}
