@@ -1,4 +1,5 @@
 import * as THREE from "three"
+import { createStageLogo } from "./stageLogo"
 import { PlayerObject } from "skinview3d"
 import { loadCapeToCanvas, loadSkinToCanvas } from "skinview-utils"
 import { raisedLayer, posePlayer, samplePose, tailorCape, type Motion, type Pose } from "./skinMotion"
@@ -23,35 +24,6 @@ function lit(color: number, light: number, shine = 0.38) {
   return new THREE.MeshStandardMaterial({
     color, emissive: light, metalness: shine, roughness: 0.34,
   })
-}
-
-function makeLogo() {
-  const mark = new THREE.Group()
-  // Round joints follow the same centerline as the wordmark in Logo.tsx.
-  const line = [[3.2, 25.5], [3.2, 11.8], [9.6, 19], [16, 9.6], [22.4, 19], [28.8, 11.8], [28.8, 25.5]] as const
-  const material = lit(0x8c2158, 0x380f27, 0.57)
-  const joint = new THREE.SphereGeometry(1.8, 24, 18)
-  const up = new THREE.Vector3(0, 1, 0)
-  let previous: THREE.Vector3 | undefined
-  for (const [x, y] of line) {
-    const point = new THREE.Vector3(x - 16, 16 - y, 0)
-    const tip = new THREE.Mesh(joint, material)
-    tip.position.copy(point)
-    mark.add(tip)
-    if (previous) {
-      const vector = point.clone().sub(previous)
-      const piece = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.8, vector.length(), 28, 1, true), material)
-      piece.position.lerpVectors(point, previous, 0.5)
-      piece.quaternion.setFromUnitVectors(up, vector.normalize())
-      mark.add(piece)
-    }
-    previous = point
-  }
-  const dot = new THREE.Mesh(new THREE.SphereGeometry(3.2, 32, 24), lit(0xff78af, 0x781338))
-  dot.position.set(9, 9.2, 0)
-  mark.add(dot)
-  mark.position.set(0, 1, -26)
-  return mark
 }
 
 function disc(r: number, color: number, alpha: number, ring: boolean) {
@@ -170,14 +142,14 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
   camera.position.set(0, 11, 84)
   camera.lookAt(0, -1.65, 0)
   addLights(scene)
-  const logo = makeLogo()
+  const logo = createStageLogo()
   const { arcs, shadow } = buildPodium(scene)
   const dust = makeDust(scene)
   const player = new PlayerObject()
   const waveCape = tailorCape(player.cape.cape)
   player.backEquipment = null
   player.visible = false
-  scene.add(logo, player)
+  scene.add(logo.mesh, player)
   let options: StageOptions = { motion: "Idle", paused: true, spin: false, reduced: false, layers: true }
   let dead = false, onScreen = true, lost = false
   let frame = 0, previous = 0, clock = 0, yaw = frontAngle, target = yaw
@@ -194,7 +166,7 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
     if (dead || lost || !onScreen || document.hidden) return
     const delta = previous ? Math.min(0.05, (now - previous) / 1000) : 0
     previous = now
-    const animate = !options.paused && player.visible
+    const animate = !options.paused && player.visible && document.hasFocus()
     if (animate) {
       clock += delta
       if (options.spin && !dragging) target += delta * 0.72
@@ -206,8 +178,7 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
     else yaw += (target - yaw) * (1 - Math.exp(-delta * 10))
     posePlayer(player, pose, yaw)
     if (player.cape.visible) waveCape(clock, pose.cape)
-    logo.rotation.y = 0.13 + 0.12 * Math.sin(clock * 0.63)
-    logo.position.y = 1.3 + 0.37 * Math.sin(clock * 0.85)
+    logo.pose(clock)
     arcs.rotation.y = -clock * 0.32
     dust.rotation.y = clock * 0.036
     dust.position.y = 1.9 * Math.sin(clock * 0.56)
@@ -225,7 +196,7 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
     camera.aspect = w / h
     camera.zoom = Math.min(1, camera.aspect / 0.72)
     camera.updateProjectionMatrix()
-    logo.scale.setScalar(Math.min(2.04, 1.78 * camera.aspect / camera.zoom))
+    logo.fit(camera, h)
     renderer.setSize(w, h, false)
     request()
   }
@@ -325,6 +296,7 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
   canvas.addEventListener("webglcontextlost", contextLost, { signal })
   canvas.addEventListener("webglcontextrestored", restored, { signal })
   document.addEventListener("visibilitychange", visibility, { signal })
+  window.addEventListener("focus", visibility, { signal })
   const visible = new IntersectionObserver(entries => { onScreen = entries.some(e => e.isIntersecting); visibility() })
   const size = new ResizeObserver(resize)
   visible.observe(canvas)
