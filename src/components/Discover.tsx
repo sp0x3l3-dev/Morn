@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { ArrowLeft, ChevronRight, Download, Search } from "lucide-react"
-import { useUi } from "../lib/store"
-import { run, useRead, type Hit } from "../lib/engine"
+import { useUi, type Category } from "../lib/store"
+import { run, useRead, type ProjectRef } from "../lib/engine"
 import { Status, Target, goInstance } from "./Shared"
 import { loaders } from "../lib/home"
 
@@ -18,7 +18,7 @@ function imageURL(url?: string | null) {
     : undefined
 }
 
-function ProjectIcon({ hit }: { hit: Hit }) {
+export function ProjectIcon({ hit }: { hit: Pick<ProjectRef, "title" | "icon_url"> }) {
   const src = imageURL(hit.icon_url)
   const [failed, setFailed] = useState<string>()
   return (
@@ -31,16 +31,20 @@ function ProjectIcon({ hit }: { hit: Hit }) {
   )
 }
 
-function ProjectPage({ hit, back }: { hit: Hit; back: () => void }) {
+function ProjectPage({ hit, back }: { hit: ProjectRef; back: () => void }) {
   const i = useUi((s) => s.selected)
   const notify = useUi((s) => s.notify)
   const [release, choose] = useState("")
   const [world, setWorld] = useState("")
+  const pack = hit.project_type === "modpack"
+  const target = pack ? "" : i.id
+  useEffect(() => { choose(""); setWorld("") }, [target])
   const [busy, set] = useState(false)
-  const q = useRead("project", i.id, { project: hit.project_id })
+  const q = useRead("project", target, { project: hit.project_id })
   const p = q.data
-  const v = p?.releases.find((v) => v.id === release) ?? p?.releases[0]
-  const worlds = useRead("worlds", i.id, {}, p?.project_type === "datapack")
+  const v = p?.releases.find((v) => v.id === release) ??
+    p?.releases.find((v) => v.version_type === "release") ?? p?.releases[0]
+  const worlds = useRead("worlds", i.id, {}, !!i.id && p?.project_type === "datapack")
   async function install() {
     if (!p || !v) return
     set(true)
@@ -53,7 +57,9 @@ function ProjectPage({ hit, back }: { hit: Hit; back: () => void }) {
         ))
       )
         return
-      const result = await run("install", i.id, { project: p.id, version: v.id, world })
+      const result = pack
+        ? await run("installPack", "", { project: p.id, version: v.id })
+        : await run("install", target, { project: p.id, version: v.id, world })
       if (typeof result === "string") goInstance(result)
       if (typeof result === "number") notify("Installed " + result + " files into " + i.name + ".")
     } finally {
@@ -67,38 +73,38 @@ function ProjectPage({ hit, back }: { hit: Hit; back: () => void }) {
         Discover
       </button>
       <Status query={q} />
+      {!i.id && !pack && <button className="soft" onClick={() => useUi.getState().open("create")}>Create an instance to install content</button>}
       {p && (
         <>
-          <div className="row">
-            <ProjectIcon hit={hit} />
+          <div className="row detail-head">
+            <ProjectIcon hit={p} />
             <div>
               <h1>{p.title}</h1>
               <p>
-                by {hit.author} · {hit.downloads.toLocaleString()} downloads
+                {hit.author && "by " + hit.author + " · "}{p.downloads.toLocaleString()} downloads
               </p>
             </div>
           </div>
           <p>{p.description}</p>
           <div className="box stack">
-            <label>
-              Target instance
-              <Target />
-            </label>
+            {pack ? (
+              <p>Creates a separate instance with the game version and loader from the pack.</p>
+            ) : i.id ? (
+              <label>Target instance<Target /></label>
+            ) : null}
             {v ? (
               <label>
-                Compatible release
+                {pack ? "Pack release" : "Compatible release"}
                 <select value={v.id} onChange={(e) => choose(e.target.value)}>
                   {p.releases.map((item) => (
                     <option key={item.id} value={item.id}>
-                      {item.name}
+                      {item.name}{pack ? " · " + item.game_versions.join(", ") + " · " + item.loaders.join(", ") : ""}
                     </option>
                   ))}
                 </select>
               </label>
             ) : (
-              <p>
-                No compatible release for {i.loader} {i.version}.
-              </p>
+              <p>{pack ? "No .mrpack releases available." : "No compatible release for " + i.loader + " " + i.version + "."}</p>
             )}
             {p.project_type === "datapack" && (
               <label>
@@ -113,7 +119,7 @@ function ProjectPage({ hit, back }: { hit: Hit; back: () => void }) {
             )}
             <button
               className="primary"
-              disabled={busy || !v || !i.id || (p.project_type === "datapack" && !world)}
+              disabled={busy || !v || (!pack && !i.id) || (p.project_type === "datapack" && !world)}
               onClick={install}
             >
               <Download />
@@ -121,7 +127,7 @@ function ProjectPage({ hit, back }: { hit: Hit; back: () => void }) {
                 ? "Installing"
                 : p.project_type === "modpack"
                   ? "Install as a new instance"
-                  : "Install into " + i.name}
+                  : i.id ? "Install into " + i.name : "Select an instance"}
             </button>
           </div>
           {!!p.gallery?.length && (
@@ -155,13 +161,12 @@ function ProjectPage({ hit, back }: { hit: Hit; back: () => void }) {
 }
 export function Discover() {
   const i = useUi((s) => s.selected)
-  const [hit, show] = useState<Hit | null>(null)
+  const { project: hit, category: kind, go } = useUi()
   const [text, type] = useState("")
   const [query, debounce] = useState("")
-  const [kind, change] = useState("mod")
   const [sort, sortBy] = useState("relevance")
-  const [version, target] = useState(i.version)
-  const [loader, select] = useState(i.loader === "Vanilla" ? "" : i.loader.toLowerCase())
+  const [version, target] = useState(kind === "modpack" || !i.id ? "" : i.version)
+  const [loader, select] = useState(kind === "modpack" || i.loader === "Vanilla" ? "" : i.loader.toLowerCase())
   const [category, filter] = useState("")
   const [offset, skip] = useState(0)
   useEffect(() => {
@@ -186,7 +191,10 @@ export function Discover() {
     },
     !hit,
   )
-  if (hit) return <ProjectPage hit={hit} back={() => show(null)} />
+  useEffect(() => {
+    document.querySelector("main")?.scrollTo(0, 0)
+  }, [hit, offset])
+  if (hit) return <ProjectPage key={hit.project_id} hit={hit} back={() => go("Discover", undefined, kind)} />
   return (
     <>
       <div className="row">
@@ -199,7 +207,9 @@ export function Discover() {
             aria-pressed={kind === k}
             key={k}
             onClick={() => {
-              change(k)
+              go("Discover", undefined, k as Category)
+              select(k === "mod" && i.loader !== "Vanilla" ? i.loader.toLowerCase() : "")
+              target(k === "modpack" || !i.id ? "" : i.version)
               filter("")
               skip(0)
             }}
@@ -217,115 +227,127 @@ export function Discover() {
           onChange={(e) => type(e.target.value)}
         />
       </label>
-      <div className="filters">
-        <select
-          aria-label="Game version"
-          value={version}
-          onChange={(e) => {
-            target(e.target.value)
-            skip(0)
-          }}
-        >
-          <option value="">All versions</option>
-          {Array.from(
-            new Set(
-              [i.version].concat(
-                (versions.data ?? []).filter((v) => v.type === "release").map((v) => v.id),
-              ),
-            ),
-          )
-            .filter(Boolean)
-            .map((v) => (
-              <option key={v}>{v}</option>
-            ))}
-        </select>
-        {(kind === "mod" || kind === "modpack") && (
-          <select
-            aria-label="Loader"
-            value={loader}
-            onChange={(e) => {
-              select(e.target.value)
-              skip(0)
-            }}
-          >
-            <option value="">Any loader</option>
-            {loaders.slice(1).map((l) => (
-              <option key={l} value={l.toLowerCase()}>
-                {l}
-              </option>
-            ))}
-          </select>
-        )}
-        <select
-          aria-label="Category"
-          value={category}
-          onChange={(e) => {
-            filter(e.target.value)
-            skip(0)
-          }}
-        >
-          <option value="">All categories</option>
-          {(kind === "shader"
-            ? ["realistic", "fantasy", "potato", "colored-lighting"]
-            : kind === "resourcepack"
-              ? ["16x", "32x", "64x", "vanilla-like", "gui"]
-              : [
-                  "adventure",
-                  "optimization",
-                  "technology",
-                  "worldgen",
-                  "magic",
-                  "decoration",
-                  "utility",
-                  "library",
-                  "multiplayer",
-                ]
-          ).map((s) => (
-            <option key={s}>{s}</option>
+      <div className="discovery">
+        <aside className="filters box">
+            <h3>Filters</h3>
+            <span>Game version</span>
+            <select
+              aria-label="Game version"
+              value={version}
+              onChange={(e) => {
+                target(e.target.value)
+                skip(0)
+              }}
+            >
+              <option value="">All versions</option>
+              {Array.from(
+                new Set(
+                  [i.version].concat(
+                    (versions.data ?? []).filter((v) => v.type === "release").map((v) => v.id),
+                  ),
+                ),
+              )
+                .filter(Boolean)
+                .map((v) => (
+                  <option key={v}>{v}</option>
+                ))}
+            </select>
+            {(kind === "mod" || kind === "modpack") && (
+              <><span>Loader</span><select
+                aria-label="Loader"
+                value={loader}
+                onChange={(e) => {
+                  select(e.target.value)
+                  skip(0)
+                }}
+              >
+                <option value="">Any loader</option>
+                {loaders.slice(1).map((l) => (
+                  <option key={l} value={l.toLowerCase()}>
+                    {l}
+                  </option>
+                ))}
+              </select></>
+            )}
+            <span>Category</span>
+            <select
+              aria-label="Category"
+              value={category}
+              onChange={(e) => {
+                filter(e.target.value)
+                skip(0)
+              }}
+            >
+              <option value="">All categories</option>
+              {(kind === "shader"
+                ? ["realistic", "fantasy", "potato", "colored-lighting"]
+                : kind === "resourcepack"
+                  ? ["16x", "32x", "64x", "vanilla-like", "gui"]
+                  : [
+                      "adventure",
+                      "optimization",
+                      "technology",
+                      "worldgen",
+                      "magic",
+                      "decoration",
+                      "utility",
+                      "library",
+                      "multiplayer",
+                    ]
+              ).map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+            <span>Sort by</span>
+            <select
+              aria-label="Sort by"
+              value={sort}
+              onChange={(e) => {
+                sortBy(e.target.value)
+                skip(0)
+              }}
+            >
+              <option value="relevance">Relevance</option>
+              <option value="downloads">Downloads</option>
+              <option value="newest">Newest</option>
+              <option value="updated">Updated</option>
+              <option value="follows">Followers</option>
+            </select>
+            <button className="soft" onClick={() => {
+              target(""); select(""); filter(""); sortBy("relevance"); skip(0)
+            }}>Clear filters</button>
+        </aside>
+        <section className="stack">
+          <Status query={results} />
+          {results.data?.hits.length === 0 && <p>No results. Try clearing a filter.</p>}
+          {results.data?.hits.map((row) => (
+            <button className="box row project" key={row.project_id} onClick={() => go("Discover", undefined, kind, row)}>
+              <ProjectIcon hit={row} />
+              <span className="grow min-w-0">
+                <b>{row.title}</b> <small className="inline">by {row.author}</small>
+                <span className="desc">{row.description}</span>
+              </span>
+              <small className="downloads-count"><Download size={14} />{Intl.NumberFormat(undefined, { notation: "compact" }).format(row.downloads)}</small>
+              <ChevronRight size={17} />
+            </button>
           ))}
-        </select>
-        <select
-          aria-label="Sort by"
-          value={sort}
-          onChange={(e) => {
-            sortBy(e.target.value)
-            skip(0)
-          }}
-        >
-          <option value="relevance">Relevance</option>
-          <option value="downloads">Downloads</option>
-          <option value="newest">Newest</option>
-          <option value="updated">Updated</option>
-          <option value="follows">Followers</option>
-        </select>
+          {results.data && (
+            <div className="row">
+              <button className="soft" disabled={!offset} onClick={() => skip(offset - 18)}>
+                Previous
+              </button>
+              <span className="grow">{results.data.total_hits.toLocaleString()} projects</span>
+              <button
+                className="soft"
+                disabled={offset + 18 >= results.data.total_hits}
+                onClick={() => skip(offset + 18)}
+              >
+                Next
+              </button>
+            </div>
+          )}
+        </section>
       </div>
-      <Status query={results} />
-      {results.data?.hits.length === 0 && <p>No results. Try clearing a filter.</p>}
-      {results.data?.hits.map((row) => (
-        <button className="box row project" key={row.project_id} onClick={() => show(row)}>
-          <ProjectIcon hit={row} />
-          <span className="grow min-w-0">
-            <b>{row.title}</b> <small className="inline">by {row.author}</small>
-            <span className="desc">{row.description}</span>
-          </span>
-          <ChevronRight size={17} />
-        </button>
-      ))}
-      {results.data && (
-        <div className="row">
-          <button className="soft" disabled={!offset} onClick={() => skip(offset - 18)}>
-            Previous
-          </button>
-          <span className="grow">{results.data.total_hits.toLocaleString()} projects</span>
-          <button
-            className="soft"
-            disabled={offset + 18 >= results.data.total_hits}
-            onClick={() => skip(offset + 18)}
-          >
-            Next
-          </button>
-        </div>
-      )}
     </>
   )
 }
