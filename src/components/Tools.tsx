@@ -1,12 +1,12 @@
 import { useState, useEffect, useRef } from "react"
 import { invoke } from "@tauri-apps/api/core"
 import { listen } from "@tauri-apps/api/event"
-import { Pause, Play, Star, X } from "lucide-react"
+import { Pause, Play, Star, X, Monitor, Box, Settings2, Info } from "lucide-react"
 import { useUi } from "../lib/store"
 import { useDashboard, useRead, usePlay, run, type Dashboard, type Config } from "../lib/engine"
 import type { Instance } from "../lib/home"
 import { Dialog, Target, Status, stamp } from "./Shared"
-import { LookPicker } from "./LookPicker"
+import { Display } from "./Display"
 import { progressView } from "../lib/progress"
 import { LauncherUpdate } from "./LauncherUpdate"
 
@@ -141,17 +141,21 @@ export function Downloads({ data }: { data: Dashboard }) {
   return (
     <>
       <h1>Downloads & activity</h1>
-      <Progress />
-      {data.queue.map(([key, label]) => (
-        <div className="box row" key={key}>
-          {label} · Queued
-        </div>
-      ))}
+      <section className="box stack">
+        <h3>Queue</h3>
+        <Progress />
+        {data.queue.map(([key, label]) => (
+          <div className="box row" key={key}>
+            {label} · Queued
+          </div>
+        ))}
+      </section>
       <p>
-        Pause and resume keeps your current downloads in memory. After a restart, Prepare reuses completed
+        Pausing keeps your current downloads in memory. After a restart, Prepare reuses completed
         files. Changes to game files wait until Minecraft exits.
       </p>
       <h3>Recent activity</h3>
+      {!data.history.length && <p>No recent activity.</p>}
       {data.history.map((entry, index) => (
         <div key={index} className="box compact row">
           <div className="grow">
@@ -216,18 +220,20 @@ export function Servers({ s }: { s: Config }) {
   return (
     <>
       <h1>Servers</h1>
-      <label>
-        Join with
-        <Target />
-      </label>
-      <label>
-        Server address
-        <input
-          placeholder="Hostname or hostname:port"
-          value={name}
-          onChange={(e) => set(e.target.value.trim())}
-        />
-      </label>
+      <section className="box pair">
+        <label>
+          Join with
+          <Target />
+        </label>
+        <label>
+          Server address
+          <input
+            placeholder="Hostname or hostname:port"
+            value={name}
+            onChange={(e) => set(e.target.value.trim())}
+          />
+        </label>
+      </section>
       {name && !s.servers.includes(name) && <Server name={name} s={s} />}
       <h3>Favorites</h3>
       {!s.servers.length && <p>Enter an address and click the star to save it.</p>}
@@ -239,7 +245,8 @@ export function Servers({ s }: { s: Config }) {
 }
 
 export function Settings({ data }: { data: Dashboard }) {
-  const { go, notify } = useUi()
+  const { notify } = useUi()
+  const [pane, choose] = useState("Display")
   const [s, set] = useState(data.settings)
   function patch(v: Partial<Config>) {
     set(Object.assign({}, s, v))
@@ -247,143 +254,140 @@ export function Settings({ data }: { data: Dashboard }) {
   return (
     <>
       <h1>Settings</h1>
-      <div className="row wrap">
-        <button className="soft" onClick={() => go("Downloads")}>
-          Downloads & activity
-        </button>
-        <button className="soft" onClick={() => go("Servers")}>
-          Servers
-        </button>
-        <button className="soft" onClick={() => useUi.getState().open("palette")}>
-          Commands · Ctrl K
-        </button>
-      </div>
-      <section className="box row wrap">
-        <div className="grow">
-          <h3>Appearance</h3>
-          <p>Changes save immediately.</p>
-        </div>
-        <LookPicker />
-      </section>
-      <div className="box stack">
-        <h3>Game defaults</h3>
-        <label>
-          Memory · {s.ram} MB
-          <input
-            type="range"
-            min="512"
-            max="32768"
-            step="512"
-            value={s.ram}
-            onChange={(e) => patch({ ram: Number(e.target.value) })}
-          />
-        </label>
-        <label>
-          Java executable
-          <input
-            placeholder="Automatic · Temurin"
-            value={s.java}
-            onChange={(e) => patch({ java: e.target.value })}
-          />
-        </label>
-        <label>
-          Extra JVM arguments
-          <input value={s.jvm} onChange={(e) => patch({ jvm: e.target.value })} />
-        </label>
-        <label>
-          Keep backups per world or instance
-          <input
-            type="number"
-            min="1"
-            max="30"
-            value={s.backups}
-            onChange={(e) => patch({ backups: Number(e.target.value) })}
-          />
-        </label>
-        <h3>Launcher folder</h3>
-        <p className="select-text">{data.root}</p>
-        <button
-          className="soft"
-          onClick={async () => {
-            if (
-              await confirm(
-                "Copy launcher files to a new MornData folder? The original will stay in place as a safety copy.",
+      <div className="settings-layout">
+        <nav aria-label="Settings sections" className="section-nav">
+          {([["Display", Monitor], ["Minecraft", Box], ["Launcher", Settings2], ["About", Info]] as const).map(([name, Icon]) =>
+            <button key={name} onClick={() => choose(name)} aria-pressed={pane === name}><Icon size={17} />{name}</button>
+          )}
+        </nav>
+        <div className="stack">
+          {pane === "Display" && <Display />}
+          {pane === "Minecraft" && (
+            <div className="box stack">
+              <h2>Game defaults</h2>
+              <label>
+                Memory · {s.ram} MB
+                <input
+                  type="range"
+                  min="512"
+                  max="32768"
+                  step="512"
+                  value={s.ram}
+                  onChange={(e) => patch({ ram: Number(e.target.value) })}
+                />
+              </label>
+              <label>
+                Java executable
+                <input
+                  placeholder="Automatic · Temurin"
+                  value={s.java}
+                  onChange={(e) => patch({ java: e.target.value })}
+                />
+              </label>
+              <label>
+                Extra JVM arguments
+                <input value={s.jvm} onChange={(e) => patch({ jvm: e.target.value })} />
+              </label>
+              <label>
+                Keep backups per world or instance
+                <input
+                  type="number"
+                  min="1"
+                  max="30"
+                  value={s.backups}
+                  onChange={(e) => patch({ backups: Number(e.target.value) })}
+                />
+              </label>
+            </div>)}
+          {pane === "Launcher" && <>
+            <div className="box stack">
+              <h2>Launcher folder</h2>
+              <p className="select-text">{data.root}</p>
+              <button
+                className="soft"
+                onClick={async () => {
+                  if (
+                    await confirm(
+                      "Copy launcher files to a new MornData folder? The original will stay in place as a safety copy.",
+                    )
+                  )
+                    await run("moveFolder", "")
+                }}
+              >
+                Choose a new location
+              </button>
+            </div>
+            <div className="box stack">
+              <label>
+                Download proxy
+                <input
+                  placeholder="HTTP, HTTPS or SOCKS5 URL without credentials"
+                  value={s.proxy}
+                  onChange={(e) => patch({ proxy: e.target.value })}
+                />
+              </label>
+              <label>
+                Language and date formatting
+                <select value={s.language} onChange={(e) => patch({ language: e.target.value })}>
+                  <option value="en">English</option>
+                  <option value="en-GB">English (UK)</option>
+                  <option value="en-US">English (US)</option>
+                </select>
+              </label>
+              {(
+                [
+                  ["reduced", "Reduce motion"],
+                  ["notifications", "Desktop notifications"],
+                  ["tray", "Keep Morn in the system tray when closed"],
+                  ["discord", "Share the current instance name on Discord"],
+                ] as const
+              ).map(([k, label]) => (
+                <label key={k} className="check">
+                  <input
+                    type="checkbox"
+                    checked={s[k]}
+                    disabled={k === "discord" && !data.discordConfigured}
+                    onChange={(e) => patch({ [k]: e.target.checked })}
+                  />
+                  {label}
+                </label>
+              ))}
+              {!data.discordConfigured && <p>Discord requires a build with a Discord application ID.</p>}
+            </div>
+          </>}
+          {(pane === "Minecraft" || pane === "Launcher") && <button
+            className="primary"
+            onClick={async () => {
+              if (
+                (s.java || s.jvm) &&
+                !(await confirm("Use these trusted Java launch options for all instances?"))
               )
-            )
-              await run("moveFolder", "")
-          }}
-        >
-          Choose a new location
-        </button>
-      </div>
-      <div className="box stack">
-        <label>
-          Download proxy
-          <input
-            placeholder="HTTP, HTTPS or SOCKS5 URL without credentials"
-            value={s.proxy}
-            onChange={(e) => patch({ proxy: e.target.value })}
-          />
-        </label>
-        <label>
-          Language and date formatting
-          <select value={s.language} onChange={(e) => patch({ language: e.target.value })}>
-            <option value="en">English</option>
-            <option value="en-GB">English (UK)</option>
-            <option value="en-US">English (US)</option>
-          </select>
-        </label>
-        {(
-          [
-            ["reduced", "Reduce motion"],
-            ["notifications", "Desktop notifications"],
-            ["tray", "Keep Morn in the system tray when closed"],
-            ["discord", "Share the current instance name on Discord"],
-          ] as const
-        ).map(([k, label]) => (
-          <label key={k} className="check">
-            <input
-              type="checkbox"
-              checked={s[k]}
-              disabled={k === "discord" && !data.discordConfigured}
-              onChange={(e) => patch({ [k]: e.target.checked })}
-            />
-            {label}
-          </label>
-        ))}
-        {!data.discordConfigured && <p>Discord requires a build with a Discord application ID.</p>}
-      </div>
-      <button
-        className="primary"
-        onClick={async () => {
-          if (
-            (s.java || s.jvm) &&
-            !(await confirm("Use these trusted Java launch options for all instances?"))
-          )
-            return
-          if ((await run("settings", "", s)) !== undefined) notify("Settings saved.")
-        }}
-      >
-        Save settings
-      </button>
-      <div className="box stack">
-        <LauncherUpdate data={data} />
-        {data.support && (
-          <button
-            className="soft"
-            onClick={() => void invoke("open_support").catch((e) => notify(String(e)))}
+                return
+              if ((await run("settings", "", s)) !== undefined) notify("Settings saved.")
+            }}
           >
-            Report a bug on GitHub
-          </button>
-        )}
-        <p>Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.</p>
+            Save settings
+          </button>}
+          {pane === "About" && <div className="box stack">
+            <LauncherUpdate data={data} />
+            {data.support && (
+              <button
+                className="soft"
+                onClick={() => void invoke("open_support").catch((e) => notify(String(e)))}
+              >
+                Report a bug on GitHub
+              </button>
+            )}
+            <p>Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.</p>
+          </div>}
+        </div>
       </div>
     </>
   )
 }
 
 export function Palette() {
-  const { open, go, select } = useUi()
+  const { open, go } = useUi()
   const [query, search] = useState("")
   const list = useDashboard().data?.instances ?? []
   const cmds = (
@@ -398,8 +402,7 @@ export function Palette() {
     cmds.push({
       label: i.name + " · " + i.loader,
       action: () => {
-        select(i)
-        go("Detail")
+        go("Detail", i)
       },
     }),
   )
