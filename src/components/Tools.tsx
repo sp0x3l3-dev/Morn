@@ -1,14 +1,45 @@
 import { useState, useEffect, useRef } from "react"
 import { invoke } from "@tauri-apps/api/core"
 import { listen } from "@tauri-apps/api/event"
-import { Pause, Play, Star, X, Monitor, Box, Settings2, Info } from "lucide-react"
+import { Pause, Play, Star, X, Monitor, Box, Settings2, Info, Search, NotebookPen } from "lucide-react"
 import { useUi } from "../lib/store"
-import { useDashboard, useRead, usePlay, run, type Dashboard, type Config } from "../lib/engine"
+import { useDashboard, useRead, usePlay, run, type Dashboard, type Config, type Finding } from "../lib/engine"
 import type { Instance } from "../lib/home"
 import { Dialog, Target, Status, stamp } from "./Shared"
 import { Display } from "./Display"
 import { progressView } from "../lib/progress"
+import { showNotes } from "./Notes"
 import { LauncherUpdate } from "./LauncherUpdate"
+
+function Findings({ findings }: { findings: Finding[] }) {
+  return <>{findings.map(h => <section className="box stack" key={h.title}>
+    <b className="warning">{h.title}</b>
+    <code className="select-text break-all text-xs">{h.line}</code>
+    <p>{h.fix}</p>
+  </section>)}</>
+}
+
+type Crash = { id: string; name: string; status: string; hints: Finding[] }
+
+export function CrashAlert() {
+  const [report, set] = useState<Crash>()
+  const [expanded, show] = useState(false)
+  const instance = useDashboard().data?.instances.find(i => i.id === report?.id)
+  useEffect(() => {
+    const sub = listen<Crash>("morn-crash", ({ payload }) => { set(payload); show(false) })
+    return () => { void sub.then(off => off()).catch(() => undefined) }
+  }, [])
+  if (!report) return null
+  return <Dialog title={report.name + " closed unexpectedly"} close={() => set(undefined)}>
+    <p>Minecraft · {report.status}</p>
+    {expanded && instance ? <Logs i={instance}/> : <>
+      {report.hints.length ? <Findings findings={report.hints}/> :
+        <p>No clear cause was found. Check the last error and any lines marked “Caused by” in this session’s log.</p>}
+      {instance && <button className="primary" onClick={() => show(true)}>Inspect logs</button>}
+    </>}
+    <button className="soft" onClick={() => set(undefined)}>Dismiss</button>
+  </Dialog>
+}
 
 export function Logs({ i }: { i: Instance }) {
   const q = useRead("logs", i.id, {})
@@ -40,11 +71,7 @@ export function Logs({ i }: { i: Instance }) {
   return (
     <>
       <Status query={q} />
-      {q.data?.hints.map((h) => (
-        <p key={h} className="warning">
-          {h}
-        </p>
-      ))}
+      <Findings findings={q.data?.hints ?? []}/>
       <div className="row">
         <input
           type="search"
@@ -105,6 +132,7 @@ export function Progress({ mini = false }: { mini?: boolean }) {
           <b>{view.title}</b>
           {view.detail && <small>{view.detail}</small>}
         </button>
+        {game && <button className="soft" onClick={() => void showNotes()} title="Game notes · Ctrl+Shift+N while playing on Windows"><NotebookPen/>Notes</button>}
         {!game && (m.total > 0 || m.paused) && (
           <button
             className="tool"
@@ -244,25 +272,45 @@ export function Servers({ s }: { s: Config }) {
   )
 }
 
+export function settingsMatches(input: string) {
+  const keywords = {
+    Display: "theme dark light brightness night yellow warm eye comfort tint color colour",
+    Minecraft: "game defaults ram memory mb java executable temurin extra jvm arguments flags backups world instance",
+    Launcher: "archive archived restore instances folder files location directory proxy downloads network language date formatting reduce reduced motion animations desktop notifications system tray closing discord presence",
+    About: "app version software update updates check download support report bug github official mojang microsoft",
+  }
+  return Object.entries(keywords).filter(([key, words]) =>
+    input.trim().toLowerCase().split(/\s+/).every(word => (key.toLowerCase() + " " + words).includes(word))
+  ).map(([key]) => key)
+}
+
 export function Settings({ data }: { data: Dashboard }) {
   const { notify } = useUi()
   const [pane, choose] = useState("Display")
+  const [query, search] = useState("")
+  const matches = settingsMatches(query)
+  const showing = query.trim() ? matches : [pane]
   const [s, set] = useState(data.settings)
   function patch(v: Partial<Config>) {
     set(Object.assign({}, s, v))
   }
   return (
     <>
-      <h1>Settings</h1>
+      <div className="row">
+        <h1 className="grow">Settings</h1>
+        <label className="search"><Search size={16}/><input type="search" aria-label="Search settings"
+          placeholder="Search settings" value={query} onChange={e => search(e.target.value)} /></label>
+      </div>
       <div className="settings-layout">
         <nav aria-label="Settings sections" className="section-nav">
           {([["Display", Monitor], ["Minecraft", Box], ["Launcher", Settings2], ["About", Info]] as const).map(([name, Icon]) =>
-            <button key={name} onClick={() => choose(name)} aria-pressed={pane === name}><Icon size={17} />{name}</button>
+            <button key={name} onClick={() => { search(""); choose(name) }} aria-pressed={showing.includes(name)}><Icon size={17} />{name}</button>
           )}
         </nav>
         <div className="stack">
-          {pane === "Display" && <Display />}
-          {pane === "Minecraft" && (
+          {!showing.length && <p role="status">No matching settings. Try “memory”, “theme” or “update”.</p>}
+          {showing.includes("Display") && <Display />}
+          {showing.includes("Minecraft") && (
             <div className="box stack">
               <h2>Game defaults</h2>
               <label>
@@ -299,7 +347,7 @@ export function Settings({ data }: { data: Dashboard }) {
                 />
               </label>
             </div>)}
-          {pane === "Launcher" && <>
+          {showing.includes("Launcher") && <>
             {!!data.archived.length && (
               <details className="box">
                 <summary className="cursor-pointer">Archived instances ({data.archived.length})</summary>
@@ -373,7 +421,7 @@ export function Settings({ data }: { data: Dashboard }) {
               {!data.discordConfigured && <p>Discord requires a build with a Discord application ID.</p>}
             </div>
           </>}
-          {(pane === "Minecraft" || pane === "Launcher") && <button
+          {(showing.includes("Minecraft") || showing.includes("Launcher")) && <button
             className="primary"
             onClick={async () => {
               if (
@@ -386,7 +434,7 @@ export function Settings({ data }: { data: Dashboard }) {
           >
             Save settings
           </button>}
-          {pane === "About" && <div className="box stack">
+          {showing.includes("About") && <div className="box stack">
             <LauncherUpdate data={data} />
             {data.support && (
               <button
@@ -409,9 +457,10 @@ export function Palette() {
   const [query, search] = useState("")
   const list = useDashboard().data?.instances ?? []
   const cmds = (
-    ["Home", "Instances", "Discover", "Skins", "Settings", "Servers", "Downloads"] as const
+    ["Home", "Instances", "Discover", "Skins", "Friends", "Music", "Settings", "Servers", "Downloads"] as const
   ).map((page) => ({ label: String(page), action: () => go(page) }))
   cmds.push(
+    { label: "Game notes", action: () => { open(null); void showNotes() } },
     { label: "Accounts", action: () => open("account") },
     { label: "Create instance", action: () => open("create") },
     { label: "Import", action: () => open("import") },
