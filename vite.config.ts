@@ -11,5 +11,14 @@ export default defineConfig({
     strictPort: true,
     watch: { ignored: ["**/src-tauri/**"] },
   },
-  build: { target: ["chrome111", "safari16.4"] },
+  build: {
+    target: ["chrome111", "safari16.4"],
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          return id.includes("/node_modules/three/build/") ? "three" : undefined
+        },
+      },
+    },
+  },
 })
