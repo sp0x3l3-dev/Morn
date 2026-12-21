@@ -1,6 +1,6 @@
 [package]
 name = "morn"
-version = "0.9.4"
+version = "0.9.5"
 description = "Morn desktop launcher"
 license = "GPL-3.0-only"
 edition = "2021"
