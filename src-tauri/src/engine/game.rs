@@ -120,6 +120,20 @@ fn apply(args: &mut [String], vars: &HashMap<&str, String>) -> Result<()> {
     }
     Ok(())
 }
+#[derive(Deserialize)]
+struct AssetIndex {
+    objects: HashMap<String, Asset>,
+    #[serde(default, rename = "virtual")]
+    virtual_files: bool,
+    #[serde(default)]
+    map_to_resources: bool,
+}
+#[derive(Deserialize)]
+struct Asset {
+    hash: String,
+    #[serde(default)]
+    size: u64,
+}
 fn assets(c: &Context, v: &Value, game: &Path) -> Result<()> {
     let index = &v["assetIndex"];
     let id = leaf(string(index, "id")?)?;
@@ -128,31 +142,37 @@ fn assets(c: &Context, v: &Value, game: &Path) -> Result<()> {
         index,
         root.join(format!("indexes/{id}.json")),
     )?)?;
-    let data = read_json(&p)?;
-    let objects = data["objects"].as_object().context("Invalid asset index")?;
-    let mut queue = vec![];
+    let index: AssetIndex = read_metadata(&p).context("Invalid asset index")?;
+    let mut queue = Vec::with_capacity(index.objects.len());
     let mut copies = vec![];
-    for (path, item) in objects {
-        let h = string(item, "hash")?;
+    let objects = root.join("objects");
+    for (path, item) in &index.objects {
+        let h = &item.hash;
         ensure!(
             h.len() == 40 && h.bytes().all(|b| b.is_ascii_hexdigit()),
             "Invalid asset hash"
         );
         let key = format!("{}/{h}", &h[..2]);
-        let target = root.join("objects").join(&key);
-        queue.push(FileSpec::new(
+        let target = objects.join(&key);
+        let mut file = FileSpec::new(
             &format!("https://resources.download.minecraft.net/{key}"),
-            target.clone(),
+            target,
             h,
-            item["size"].as_u64().unwrap_or(0),
-        )?);
-        if data["virtual"] == true {
-            copies.push((target.clone(), safe(&root.join("virtual").join(id), path)?))
+            item.size,
+        )?;
+        file.media = path.ends_with(".ogg") || path.ends_with(".png");
+        if index.virtual_files {
+            copies.push((
+                file.path.clone(),
+                safe(&root.join("virtual").join(id), path)?,
+            ))
         }
-        if data["map_to_resources"] == true {
-            copies.push((target, safe(&game.join("resources"), path)?))
+        if index.map_to_resources {
+            copies.push((file.path.clone(), safe(&game.join("resources"), path)?))
         }
+        queue.push(file);
     }
+    drop(index);
     c.download("Verifying assets", queue)?;
     for (src, dst) in copies {
         fs::create_dir_all(dst.parent().unwrap())?;
@@ -391,6 +411,9 @@ pub(super) fn start(c: &Context, i: &mut Instance, mode: Mode, a: &Value) -> Res
         c.root.join(format!("versions/{0}/{0}.jar", i.version)),
     )?)?;
     c.job.prepare(i, 3)?;
+    if !play || isolated {
+        c.app.state::<Work>().media.clear();
+    }
     assets(c, &base, &game)?;
     c.job.prepare(i, 4)?;
     let extra = loaders::profile(c, i, &java)?;
@@ -551,7 +574,7 @@ pub(super) fn start(c: &Context, i: &mut Instance, mode: Mode, a: &Value) -> Res
         i.last_played = now();
         let _ = c.save(i);
     }
-    let _ = c.app.emit("morn-state", ());
+    let _ = c.app.emit("morn-game-start", &i.id);
     let notes = (!isolated).then(|| crate::notes::attach(&c.app, &i.id));
     c.job.phase("Playing");
     let _presence = if isolated {
@@ -577,6 +600,16 @@ pub(super) fn start(c: &Context, i: &mut Instance, mode: Mode, a: &Value) -> Res
     use std::io::Write;
     let mut exited = None;
     let mut total = 0usize;
+    // A modded launch can print thousands of lines. Keep disk recording independent
+    // of WebView activity and cap the number of IPC messages in a burst.
+    let mut pending = Vec::with_capacity(64);
+    let mut last_send = std::time::Instant::now();
+    let send = |lines: &mut Vec<String>| {
+        if !lines.is_empty() {
+            let _ = c.app.emit("morn-log", json!({"id":i.id,"lines":lines}));
+            lines.clear();
+        }
+    };
     loop {
         if c.job.stop.load(Ordering::Relaxed) && exited.is_none() {
             let _ = child.kill();
@@ -588,7 +621,7 @@ pub(super) fn start(c: &Context, i: &mut Instance, mode: Mode, a: &Value) -> Res
                     let _ = writeln!(writer, "{line}");
                     total += line.len()
                 }
-                let _ = c.app.emit("morn-log", json!({"id":i.id,"line":line}));
+                pending.push(line);
             }
             Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
             Err(_) => {
@@ -598,10 +631,17 @@ pub(super) fn start(c: &Context, i: &mut Instance, mode: Mode, a: &Value) -> Res
                 }
             }
         }
+        if !pending.is_empty()
+            && (pending.len() >= 64 || last_send.elapsed() >= Duration::from_millis(80))
+        {
+            send(&mut pending);
+            last_send = std::time::Instant::now();
+        }
         if exited.is_none() {
             exited = child.try_wait()?;
         }
     }
+    send(&mut pending);
     while exited.is_none() {
         if c.job.stop.load(Ordering::Relaxed) {
             let _ = child.kill();
@@ -657,5 +697,50 @@ mod tests {
         .unwrap();
         assert_eq!(argv, ["--gameDir", "C:/a b/game"]);
         assert_ne!(library_key("a:b:1:natives-windows"), library_key("a:b:1"));
+    }
+    #[test]
+    fn large_asset_index() {
+        let scratch = tempfile::tempdir().unwrap();
+        let path = scratch.path().join("index.json");
+        let entries: serde_json::Map<_, _> = (0..6000)
+            .map(|i| {
+                (
+                    format!("minecraft/sounds/test/{i}.ogg"),
+                    json!({"hash":format!("{i:040x}"),"size":i+1}),
+                )
+            })
+            .collect();
+        let data = serde_json::to_vec(&json!({"objects":entries, "virtual":true})).unwrap();
+        fs::write(&path, &data).unwrap();
+        let index: AssetIndex = read_metadata(&path).unwrap();
+        assert_eq!(index.objects.len(), 6000);
+        assert_eq!(index.objects["minecraft/sounds/test/513.ogg"].size, 514);
+        assert!(index.virtual_files && !index.map_to_resources);
+        if std::env::var_os("MORN_BENCH_INDEX").is_some() {
+            use std::time::Instant;
+            let mut old = vec![];
+            let mut new = vec![];
+            for _ in 0..9 {
+                let start = Instant::now();
+                let previous: Value =
+                    serde_json::from_reader(fs::File::open(&path).unwrap()).unwrap();
+                old.push(start.elapsed().as_micros());
+                let start = Instant::now();
+                let next: AssetIndex = read_metadata(&path).unwrap();
+                new.push(start.elapsed().as_micros());
+                assert_eq!(
+                    next.objects.len(),
+                    previous["objects"].as_object().unwrap().len()
+                );
+            }
+            old.sort_unstable();
+            new.sort_unstable();
+            println!(
+                "{} bytes, 6000 objects, 9 runs, median old {} us, new {} us",
+                data.len(),
+                old[4],
+                new[4]
+            );
+        }
     }
 }

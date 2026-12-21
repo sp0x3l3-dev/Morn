@@ -6,15 +6,18 @@ import { Home } from "./components/Home"
 import { Sidebar } from "./components/Sidebar"
 import { UpdateIndicator } from "./components/LauncherUpdate"
 import { TitleBar } from "./components/TitleBar"
-import { Instances, Detail, Editor, Importer } from "./components/Instances"
 import { CrashAlert, Settings, Servers, Downloads, Progress, Palette } from "./components/Tools"
-import { Skins } from "./components/Skins"
 import { Discover } from "./components/Discover"
 import { Status } from "./components/Shared"
 import { applyDisplay } from "./lib/desktop"
 import { useUi } from "./lib/store"
 import { useDashboard, useEvents } from "./lib/engine"
 
+const Skins = lazy(async () => ({ default: (await import("./components/Skins")).Skins }))
+const Instances = lazy(async () => ({ default: (await import("./components/Instances")).Instances }))
+const Detail = lazy(async () => ({ default: (await import("./components/Instances")).Detail }))
+const Editor = lazy(async () => ({ default: (await import("./components/Instances")).Editor }))
+const Importer = lazy(async () => ({ default: (await import("./components/Instances")).Importer }))
 const Friends = lazy(async () => ({ default: (await import("./components/Friends")).Friends }))
 const Music = lazy(async () => ({ default: (await import("./components/Music")).Music }))
 
@@ -80,7 +83,7 @@ export default function App() {
           >
             <Status query={dashboard} />
             {data && (
-              <>
+              <Suspense fallback={<div aria-label="Loading" className="skeleton" />}>
                 {page === "Home" && <Home />}
                 {page === "Instances" && <Instances />}
                 {page === "Detail" && (active ? <Detail key={active.id} i={active} /> : <Instances />)}
@@ -89,15 +92,17 @@ export default function App() {
                 {page === "Settings" && <Settings data={data} />}
                 {page === "Servers" && <Servers s={data.settings} />}
                 {page === "Downloads" && <Downloads data={data} />}
-              </>
+              </Suspense>
             )}
           </motion.div>
         </main>
         {page !== "Downloads" && <Progress mini />}
         {modal === "account" && <Accounts />}
         {modal === "palette" && <Palette />}
-        {modal === "create" && <Editor />}
-        {modal === "import" && <Importer />}
+        <Suspense fallback={null}>
+          {modal === "create" && <Editor />}
+          {modal === "import" && <Importer />}
+        </Suspense>
         {!modal && (
           <div role="status" className="notice-area">
             <AnimatePresence initial={false}>

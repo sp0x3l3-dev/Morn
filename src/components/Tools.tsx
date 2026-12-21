@@ -50,8 +50,10 @@ export function Logs({ i }: { i: Instance }) {
   const [level, filter] = useState("")
   const [follow, auto] = useState(true)
   useEffect(() => {
-    const subscription = listen<{ id: string; line: string }>("morn-log", ({ payload }) => {
-      if (payload.id === i.id) waiting.current.push(payload.line)
+    const subscription = listen<{ id: string; lines: string[] }>("morn-log", ({ payload }) => {
+      if (payload.id !== i.id) return
+      waiting.current.push(...payload.lines)
+      if (waiting.current.length > 1000) waiting.current.splice(0, waiting.current.length - 1000)
     })
     const timer = setInterval(() => {
       const batch = waiting.current.splice(0)

@@ -78,7 +78,12 @@ type Worlds = { worlds: string[]; backups: { key: string; world: string; time: n
 type Empty = Record<string, never>
 type OnePath = { path: string }
 export type Finding = { title: string; line: string; fix: string }
+export type GraphicsPlan = {
+  restore: boolean
+  changes: { key: "particles" | "renderDistance" | "entityShadows" | "renderClouds"; from: string; to: string }[]
+}
 type Queries = {
+  graphics: [Empty, GraphicsPlan]
   dashboard: [Empty, Dashboard]
   artwork: [{ kind: "sunset" | "grove" | "grass" | "dirt" }, string]
   versions: [Empty, { id: string; type: string }[]]
@@ -130,6 +135,7 @@ type Results = Queries & {
   update: [Empty, number]
   rollback: [Empty, null]
   performance: [{ mode: string }, number]
+  tuneGraphics: [GraphicsPlan, number]
   export: [Empty, boolean]
   import: [{ mode: string; version: string }, string]
   share: [Empty, string]
@@ -177,6 +183,7 @@ export function useRead<K extends keyof Queries>(
   id: string,
   args: Results[K][0],
   enabled = true,
+  poll = false,
 ) {
   return useQuery<Results[K][1]>({
     queryKey: ["morn", action, id, args],
@@ -185,8 +192,10 @@ export function useRead<K extends keyof Queries>(
     networkMode: "always",
     retry: false,
     staleTime: action === "dashboard" ? 2000 : 15000,
-    refetchInterval:
-      action === "dashboard" ? (q) => ((q.state.data as Dashboard | undefined)?.job ? 1800 : 30000) : false,
+    refetchInterval: poll && action === "dashboard" ? (q) => {
+      const job = (q.state.data as Dashboard | undefined)?.job
+      return job && job[1].label !== "Playing" ? 1800 : 30000
+    } : false,
   })
 }
 export function useArtwork(kind: Queries["artwork"][0]["kind"], enabled = true) {
@@ -219,7 +228,8 @@ export function usePlay() {
 export function useEvents() {
   const client = useQueryClient()
   const play = usePlay()
-  const { data } = useDashboard()
+  // Only this app-wide observer polls. Other screens share the query cache.
+  const { data } = useRead("dashboard", "", {}, true, true)
   const selected = useUi((s) => s.selected)
   useEffect(() => {
     if (!data) return
@@ -238,6 +248,13 @@ export function useEvents() {
     const subscriptions = [
       listen("morn-notes-unavailable", () => useUi.getState().notify("Ctrl+Shift+N is busy. Open Notes from the game progress bar.")),
       listen<string>("morn-backup-error", ({ payload }) => useUi.getState().notify(payload)),
+      listen("morn-activity", () => {
+        void client.invalidateQueries({ queryKey: ["morn", "dashboard"] })
+      }),
+      listen<string>("morn-game-start", ({ payload }) => {
+        void client.invalidateQueries({ queryKey: ["morn", "dashboard"] })
+        void client.invalidateQueries({ queryKey: ["morn", "logs", payload] })
+      }),
       listen("morn-state", () => {
         void client.invalidateQueries({ queryKey: ["morn"] })
       }),
