@@ -37,6 +37,22 @@ Automatic backups run in the background after a normal game exit when worlds exi
 
 Prepare downloads and verifies the game and required Java runtime. Play requires a verified Java Edition account. Ctrl+K opens commands. Ctrl+J opens downloads and activity.
 
+## Performance
+
+After the first game session, close Minecraft and open **Instances → your instance → Content → Performance**. Review the proposed changes and choose **Apply FPS boost**. Morn lowers render distance to eight chunks if it is higher, reduces particles and turns off clouds and entity shadows where supported. The changes affect only this instance. Return here to restore the previous values. A setting you changed again in game keeps its new value.
+
+The optimization mod buttons are separate. Fabric, Quilt and NeoForge need compatible mod releases for the selected game version. No performance mods are installed automatically.
+
+During the same Morn session, Play can reuse verification results for up to four hours for unchanged Minecraft PNG and OGG assets. This relies on file size and timestamps. Use **Prepare** to force a fresh check if a file may be damaged. Game clients and downloaded libraries always go through checksum verification.
+
+To repeat the local file benchmarks in PowerShell, run the following commands in the project folder. These tests use generated data. Compare end-to-end launch time and in-game FPS separately with the same instance, world, camera position and resolution.
+
+```powershell
+$env:MORN_BENCH_INDEX = "1"
+cargo test --manifest-path src-tauri/Cargo.toml --locked --lib -- large_asset_index verified_media_recheck --test-threads=1 --nocapture
+Remove-Item Env:MORN_BENCH_INDEX
+```
+
 ## Connect Microsoft
 
 1. In the [Azure portal](https://portal.azure.com/), open Microsoft Entra ID → App registrations → New registration.
