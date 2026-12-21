@@ -487,6 +487,7 @@ pub enum Action {
     Logs,
     Ping,
     Skins,
+    SkinTexture,
     SkinFile,
     SkinFind,
     SkinApply,
@@ -518,9 +519,8 @@ impl Context {
             MoveFolder => return extras::move_root(self),
             Ping => return extras::ping(string(a, "server")?),
             Search | Project => return content::discover(self, r),
-            Skins | SkinFile | SkinFind | SkinApply | SkinDelete | Cape | SaveSkin => {
-                return skins::run(self, r)
-            }
+            Skins | SkinTexture | SkinFile | SkinFind | SkinApply | SkinDelete | Cape
+            | SaveSkin => return skins::run(self, r),
             InstallPack => return content::install_pack(self, a),
             ImportOptifine => return packs::optifine(self, a),
             Import | Receive => return packs::import(self, r),
@@ -637,6 +637,7 @@ pub async fn operate(app: AppHandle, request: Request) -> Result<Value, String> 
             | Logs
             | Ping
             | Skins
+            | SkinTexture
             | Folder
             | Share
             | Updates
@@ -851,6 +852,7 @@ mod contracts {
             "logs",
             "ping",
             "skins",
+            "skinTexture",
             "skinFile",
             "skinFind",
             "skinApply",
