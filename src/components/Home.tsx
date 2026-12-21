@@ -1,89 +1,107 @@
 import { useEffect, useState } from "react"
-import { motion } from "framer-motion"
-import { useDashboard, usePlay } from "../lib/engine"
-import { describe, greeting, type Instance } from "../lib/home"
+import { ArrowRight, Box, Clock3, Compass, FolderOpen, Layers3, Pin, Play, Plus } from "lucide-react"
+import { useDashboard, usePlay, useRead } from "../lib/engine"
+import { greeting, type Instance } from "../lib/home"
 import { useUi } from "../lib/store"
-
-import { LookPicker } from "./LookPicker"
+import { InstanceIcon } from "./InstanceIcon"
+import { ProjectIcon } from "./Discover"
 
 function useGreeting() {
-  const [text, setText] = useState(() => greeting(new Date().getHours()))
+  const [text, set] = useState(() => greeting(new Date().getHours()))
   useEffect(() => {
-    function update() {
-      setText(greeting(new Date().getHours()))
-    }
-    const timer = window.setInterval(update, 15_000)
+    const update = () => set(greeting(new Date().getHours()))
+    const timer = window.setInterval(update, 30_000)
     window.addEventListener("focus", update)
-    document.addEventListener("visibilitychange", update)
-    return () => {
-      window.clearInterval(timer)
-      window.removeEventListener("focus", update)
-      document.removeEventListener("visibilitychange", update)
-    }
+    return () => { clearInterval(timer); window.removeEventListener("focus", update) }
   }, [])
   return text
 }
 
-export function InstanceCard({ instance }: { instance: Instance }) {
-  const select = useUi((state) => state.select)
-  const selected = useUi((state) => state.selected)
+export function InstanceCard({ instance: item }: { instance: Instance }) {
+  const go = useUi((s) => s.go)
+  const play = usePlay()
   return (
-    <button
-      className="instance-card flex min-w-0 items-center text-left"
-      aria-pressed={instance.id === selected.id}
-      onClick={() => select(instance)}
-    >
-      <span className="instance-letter grid shrink-0 place-items-center" aria-hidden="true">
-        {instance.icon ? <img src={instance.icon} alt="" /> : instance.name[0]}
-      </span>
-      <span className="instance-copy flex min-w-0 flex-col">
-        <strong className="truncate">{instance.name}</strong>
-        <span className="truncate">
-          {instance.loader} {instance.version}
+    <article className="instance-card">
+      <button className="instance-info" onClick={() => go("Detail", item)} title={item.name}>
+        <InstanceIcon item={item} />
+        <span className="min-w-0">
+          <b className="block truncate">{item.name}</b>
+          <small className="truncate">{item.loader} {item.version}</small>
         </span>
-      </span>
-    </button>
+        {item.pinned && <Pin size={13} className="pin" aria-label="Pinned" />}
+      </button>
+      <button className="card-play" title={"Play " + item.name} aria-label={"Play " + item.name}
+        onClick={() => play(item)}><Play size={15} fill="currentColor" /></button>
+    </article>
+  )
+}
+
+function Recommendations() {
+  const { go } = useUi()
+  const options = useRead("search", "", {
+    query: "", kind: "modpack", version: "", loader: "", sort: "downloads", category: "", offset: 0,
+  })
+  return (
+    <section className="shelf">
+      <div className="section-line">
+        <h2>Popular modpacks</h2>
+        <button className="page-link" onClick={() => go("Discover", undefined, "modpack")}>Discover <ArrowRight /></button>
+      </div>
+      {options.isLoading && <div className="skeleton" aria-label="Loading modpacks" />}
+      {options.isError && <div className="row box"><p className="grow">Couldn’t load Modrinth projects.</p>
+        <button className="soft" onClick={() => void options.refetch()}>Retry</button></div>}
+      {options.data && !options.data.hits.length && <p>No modpacks found.</p>}
+      <div className="pack-grid">
+        {options.data?.hits.slice(0, 4).map((hit) =>
+          <button key={hit.project_id} className="pack-tile" onClick={() => go("Discover", undefined, "modpack", hit)}>
+            <ProjectIcon hit={hit} />
+            <span className="min-w-0"><b className="block truncate">{hit.title}</b>
+              <small className="truncate">by {hit.author}</small></span>
+          </button>)}
+      </div>
+    </section>
   )
 }
 
 export function Home() {
   const title = useGreeting()
-  const selected = useUi((state) => state.selected)
-  const open = useUi((state) => state.open)
+  const { open, go } = useUi()
   const play = usePlay()
-  const data = useDashboard().data?.instances ?? []
-  const active = data.find((i) => i.id === selected.id) ?? data[0]
+  const list = useDashboard().data?.instances ?? []
+  const recent = [...list].sort((a, b) => b.lastPlayed - a.lastPlayed)
+  const last = recent[0]
   return (
-    <main className="home-page">
-      <div className="home-content">
+    <>
+      <div className="section-line heading">
         <h1>{title}</h1>
-        <p className="subtitle">Pick up where you left off.</p>
-        <section className="hero flex items-end justify-between" aria-labelledby="hero-title">
-          <motion.div
-            className="hero-info min-w-0"
-            key={active?.id}
-            initial={{ opacity: 0.72 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.13 }}
-            aria-live="polite"
-          >
-            <h2 id="hero-title">{active?.name ?? "Your first instance"}</h2>
-            <p>{active ? describe(active) : "Choose a game version and loader to get started."}</p>
-          </motion.div>
-          <button className="play shrink-0" onClick={() => (active ? play(active) : open("create"))}>
-            {active ? "Play" : "Create"}
-          </button>
-        </section>
-        <section aria-labelledby="instances-title" className="instances">
-          <h2 id="instances-title">Your instances</h2>
-          <div className="instance-grid grid grid-cols-3">
-            {data.map((instance) => (
-              <InstanceCard instance={instance} key={instance.id} />
-            ))}
-          </div>
-        </section>
+        <button className="soft" onClick={() => open("create")}><Plus />Create instance</button>
       </div>
-      <LookPicker />
-    </main>
+      <section className="landscape" aria-labelledby="hero-title">
+        <div className="hero-copy">
+          <span className="eyebrow">{last?.lastPlayed ? <><Clock3 />Last played</> : <><Box />Minecraft: Java Edition</>}</span>
+          <h2 id="hero-title" title={last?.name}>{last?.name ?? "Welcome to Morn"}</h2>
+          {last ? <p><Layers3 />{last.loader} {last.version}<i />{last.modCount} {last.modCount === 1 ? "mod" : "mods"}</p> :
+            <p>Start fresh or import an existing instance.</p>}
+          <div className="hero-controls">
+            {last ? <>
+              <button className="play" onClick={() => play(last)}><Play fill="currentColor" />Play</button>
+              <button className="manage" onClick={() => go("Detail", last)}><FolderOpen />Manage</button>
+            </> : <>
+              <button className="play" onClick={() => open("create")}><Plus />Create instance</button>
+              <button className="manage" onClick={() => open("import")}>Import</button>
+            </>}
+          </div>
+        </div>
+      </section>
+      {!!list.length && <section className="shelf">
+        <div className="section-line">
+          <h2>Your instances</h2>
+          <button className="page-link" onClick={() => go("Instances")}>View all <ArrowRight /></button>
+        </div>
+        <div className="instance-grid">{list.slice(0, 8).map((item) => <InstanceCard key={item.id} instance={item} />)}</div>
+      </section>}
+      <Recommendations />
+      <button className="explore-link" onClick={() => go("Discover")}><Compass size={17} />Browse mods, shaders and resource packs<ArrowRight size={16} /></button>
+    </>
   )
 }

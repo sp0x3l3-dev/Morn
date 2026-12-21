@@ -7,13 +7,13 @@
   border-radius: 18px;
   background: var(--panel);
   color: var(--ink);
-  box-shadow: 0 24px 100px #000a;
+  box-shadow: 0 24px 100px var(--shadow);
   overflow-y: auto;
   scrollbar-width: thin;
-  scrollbar-color: #38373c transparent;
+  scrollbar-color: var(--hover) transparent;
 }
 .accounts-dialog::backdrop {
-  background: #030306b3;
+  background: var(--backdrop);
 }
 .accounts-body {
   position: relative;
@@ -26,7 +26,7 @@
   letter-spacing: -0.34px;
 }
 .accounts-body p {
-  color: #aaa9b4;
+  color: var(--muted);
   margin: 12px 0 5px;
   font-size: 12.5px;
   line-height: 1.65;
@@ -43,7 +43,7 @@
   padding-inline: 11px;
   background: var(--base);
   color: var(--ink);
-  border: 1px solid #424047;
+  border: 1px solid var(--line);
   border-radius: 10px;
   font:
     13px/1.5 Consolas,
@@ -80,7 +80,7 @@
 }
 .account-primary {
   background: var(--accent);
-  color: #200913;
+  color: var(--on-accent);
 }
 .account-primary:hover {
   filter: brightness(1.09);
@@ -98,13 +98,13 @@
 .account-icon {
   width: 31px;
   height: 31px;
-  color: #c3c2cd;
+  color: var(--muted);
   flex-shrink: 0;
 }
 .account-secondary:hover,
 .account-small:hover,
 .account-icon:hover {
-  background: #2a292e;
+  background: var(--hover);
 }
 .account-error {
   display: flex;
@@ -112,8 +112,8 @@
   padding: 11px;
   border: 1px solid #f2839926;
   border-radius: 10px;
-  background: #391a2559;
-  color: #f7b9c6;
+  background: var(--tint);
+  color: var(--warning);
   font-size: 11.7px;
   line-height: 1.6;
   margin-top: 13px;
@@ -143,7 +143,7 @@
   object-fit: cover;
 }
 .head-letter {
-  color: #fff;
+  color: var(--ink);
   font-weight: 750;
 }
 .players {
@@ -187,7 +187,7 @@
   color: var(--muted);
 }
 .active-player {
-  color: color-mix(in srgb, var(--accent) 68%, white);
+  color: var(--active);
   font-size: 11px;
   margin-right: 6px;
 }
@@ -195,7 +195,7 @@
   display: flex;
   align-items: center;
   gap: 9px;
-  color: #d1cfd7;
+  color: var(--ink);
   font-size: 12px;
   margin: 16px 0;
 }
@@ -230,7 +230,7 @@
   font:
     700 23px/1.4 Consolas,
     monospace;
-  color: color-mix(in srgb, var(--accent) 66%, white);
+  color: var(--active);
   overflow-wrap: anywhere;
   flex: 1;
   user-select: all;
@@ -241,7 +241,7 @@
   justify-content: space-between;
   gap: 8px;
   font-size: 11px;
-  color: #a3a1ae;
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 .verification-uri {
@@ -251,5 +251,5 @@
 }
 .accounts-body .device-safety {
   font-size: 11px;
-  color: #a9a8b3;
+  color: var(--muted);
 }

@@ -1,48 +1,29 @@
 import { useEffect, useState, type ReactNode } from "react"
-import { Copy, Download, Minus, Square, X } from "lucide-react"
-import { run } from "../lib/engine"
+import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, Copy, Minus, Search, Square, Sunset, UserRound, X } from "lucide-react"
 import { nativeWindow } from "../lib/desktop"
+import { useDashboard } from "../lib/engine"
+import { useAccounts, playerStatus } from "../lib/auth"
 import { finishSaving, useUi } from "../lib/store"
+import { PlayerHead } from "./Accounts"
 
 export function TitleBar({ children }: { children?: ReactNode }) {
-  const instance = useUi((state) => state.selected)
-  const notify = useUi((state) => state.notify)
+  const { page, open, notify, go, travel, past, future, project, detail, appearance, setLook } = useUi()
+  const items = useDashboard().data?.instances ?? []
+  const current = useAccounts().data?.accounts.find((person) => person.active)
   const [maximized, setMaximized] = useState(false)
-  const [exporting, setExporting] = useState(false)
-
   useEffect(() => {
-    const appWindow = nativeWindow
-    if (!appWindow) return
+    const win = nativeWindow
+    if (!win) return
     let live = true
-    const sync = () => {
-      void appWindow
-        .isMaximized()
-        .then((value) => {
-          if (live) setMaximized(value)
-        })
-        .catch(() => {
-          if (live) notify("Could not read the window state.")
-        })
+    function sync() {
+      void win?.isMaximized().then((value) => {
+        if (live) setMaximized(value)
+      }).catch(() => { if (live) notify("Could not read the window state.") })
     }
     sync()
     window.addEventListener("resize", sync)
-    return () => {
-      live = false
-      window.removeEventListener("resize", sync)
-    }
+    return () => { live = false; window.removeEventListener("resize", sync) }
   }, [notify])
-
-  async function handleExport() {
-    if (exporting) return
-    setExporting(true)
-    try {
-      if (await run("export", instance.id)) notify(`${instance.name} exported as .mrpack.`)
-    } catch (error) {
-      notify(typeof error === "string" ? error : "The modpack could not be saved.")
-    } finally {
-      setExporting(false)
-    }
-  }
 
   async function control(action: "minimize" | "toggleMaximize" | "close") {
     if (!nativeWindow) return
@@ -53,51 +34,37 @@ export function TitleBar({ children }: { children?: ReactNode }) {
       notify("This window action could not be completed.")
     }
   }
-
+  const parent = page === "Detail" ? "Instances" : page
+  const title = project?.title ?? items.find((i) => i.id === detail)?.name
   return (
-    <header className="titlebar flex items-center">
-      <div data-tauri-drag-region className="h-full grow" />
-      {children}
-      <div className="window-actions flex h-full items-center" role="group" aria-label="Window actions">
-        {nativeWindow && (
-          <>
-            <button
-              className="window-button"
-              title="Minimize"
-              aria-label="Minimize"
-              onClick={() => control("minimize")}
-            >
-              <Minus size={14} />
-            </button>
-            <button
-              className="window-button"
-              title={maximized ? "Restore" : "Maximize"}
-              aria-label={maximized ? "Restore" : "Maximize"}
-              onClick={() => control("toggleMaximize")}
-            >
-              {maximized ? <Copy size={13} /> : <Square size={12} />}
-            </button>
-          </>
-        )}
-        <button
-          className="export-button inline-flex items-center justify-center"
-          title={instance.id ? `Export ${instance.name} as a Modrinth pack` : "Select an instance to export"}
-          disabled={exporting || !instance.id}
-          onClick={handleExport}
-        >
-          <Download size={14} strokeWidth={1.8} /> Export
-        </button>
-        {nativeWindow && (
-          <button
-            className="window-button close"
-            title="Close"
-            aria-label="Close"
-            onClick={() => control("close")}
-          >
-            <X size={15} />
-          </button>
-        )}
+    <header className="titlebar">
+      <button className="bar-icon" title="Back (Alt+Left)" aria-label="Back"
+        disabled={!past.length} onClick={() => travel(-1, items)}><ArrowLeft /></button>
+      <button className="bar-icon" title="Forward (Alt+Right)" aria-label="Forward"
+        disabled={!future.length} onClick={() => travel(1, items)}><ArrowRight /></button>
+      <div className="crumb">
+        {title ? <><button onClick={() => go(parent, undefined, useUi.getState().category)}>{parent}</button><ChevronRight size={14} /><b className="truncate">{title}</b></> : parent}
       </div>
+      <div data-tauri-drag-region className="drag-space" />
+      {children}
+      <button className="bar-search" title="Search Morn (Ctrl+K)" aria-label="Quick commands" onClick={() => open("palette")}>
+        <Search size={16} /><span>Search Morn</span><kbd>Ctrl K</kbd>
+      </button>
+      <button className="bar-icon warm-toggle" title="Eye comfort" aria-label="Eye comfort"
+        aria-pressed={appearance.warm} onClick={() => setLook({ ...appearance, warm: !appearance.warm })}><Sunset /></button>
+      <button className="account-menu" aria-label="Accounts" title={current ? playerStatus(current) : "Add a Microsoft account"}
+        onClick={() => open("account")}>
+        <span className="account-avatar">{current ? <PlayerHead profile={current.profile} /> : <UserRound size={16} />}</span>
+        <span className="truncate">{current?.profile.name ?? "Sign in"}</span><ChevronDown size={14} />
+      </button>
+      {nativeWindow && (
+        <div className="window-actions" role="group" aria-label="Window actions">
+          <button title="Minimize" aria-label="Minimize" onClick={() => control("minimize")}><Minus /></button>
+          <button title={maximized ? "Restore" : "Maximize"} aria-label={maximized ? "Restore" : "Maximize"}
+            onClick={() => control("toggleMaximize")}>{maximized ? <Copy /> : <Square />}</button>
+          <button className="close" title="Close" aria-label="Close" onClick={() => control("close")}><X /></button>
+        </div>
+      )}
     </header>
   )
 }

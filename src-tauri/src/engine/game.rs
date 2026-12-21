@@ -482,9 +482,6 @@ pub(super) fn start(c: &Context, i: &mut Instance, mode: Mode, a: &Value) -> Res
         return Ok(json!({"java":major,"version":version,"main":main}));
     }
     c.job.finish_preparation();
-    if i.automatic_backup {
-        extras::automatic(c, i)?;
-    }
     c.job.check()?;
     hook(&i.pre, &game)?;
     let auth = account(c)?;

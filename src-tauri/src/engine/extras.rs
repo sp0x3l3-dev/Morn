@@ -36,45 +36,141 @@ pub fn move_root(c: &Context) -> Result<Value> {
 fn backup_dir(c: &Context, i: &Instance) -> Result<PathBuf> {
     directory(c.root.join("backups").join(&i.id))
 }
-fn backup(c: &Context, i: &Instance, world: &str) -> Result<()> {
-    c.job.phase("Backing up local files");
+// A foreground operation must never wait for an entire world or mod archive.
+fn copy_snapshot(
+    src: &Path,
+    dest: &Path,
+    buffer: &mut [u8],
+    yield_now: &impl Fn() -> bool,
+) -> Result<bool> {
+    ensure!(
+        src.is_dir() && !src.is_symlink(),
+        "Invalid or linked backup source"
+    );
+    fs::create_dir(dest)?;
+    for entry in fs::read_dir(src)? {
+        if yield_now() {
+            return Ok(false);
+        }
+        let entry = entry?;
+        let kind = entry.file_type()?;
+        let name = entry
+            .file_name()
+            .into_string()
+            .map_err(|_| anyhow!("Non-Unicode file name"))?;
+        let target = dest.join(leaf(&name)?);
+        if kind.is_dir() {
+            if !copy_snapshot(&entry.path(), &target, buffer, yield_now)? {
+                return Ok(false);
+            }
+        } else if kind.is_file() {
+            let mut source = fs::File::open(entry.path())?;
+            let mut output = fs::File::create_new(target)?;
+            loop {
+                if yield_now() {
+                    return Ok(false);
+                }
+                let n = source.read(buffer)?;
+                if n == 0 {
+                    break;
+                }
+                output.write_all(&buffer[..n])?;
+            }
+            output.flush()?;
+            output.set_permissions(source.metadata()?.permissions())?;
+        } else {
+            bail!("Cannot back up a linked or special file: {name}");
+        }
+    }
+    Ok(!yield_now())
+}
+
+fn snapshot(
+    c: &Context,
+    i: &Instance,
+    world: &str,
+    background: bool,
+    cleanup: &mut Vec<tempfile::TempDir>,
+) -> Result<bool> {
     let folder = backup_dir(c, i)?;
-    let stage = tempfile::tempdir_in(&folder)?;
+    let stage = tempfile::Builder::new()
+        .prefix(".partial-")
+        .tempdir_in(&folder)?;
     let from = if world.is_empty() {
         c.dir(i)?
     } else {
         safe(&c.dir(i)?.join("saves"), leaf(world)?)?
     };
-    packs::copy_tree(&from, &stage.path().join("data"))?;
+    let work = c.app.state::<Work>();
+    let interrupted = || {
+        c.job.stop.load(Ordering::Relaxed)
+            || (background && !work.waiting.lock().unwrap().is_empty())
+    };
+    let saved = copy_snapshot(
+        &from,
+        &stage.path().join("data"),
+        &mut vec![0; 256 * 1024],
+        &interrupted,
+    );
+    if !matches!(saved, Ok(true)) || interrupted() {
+        cleanup.push(stage);
+        saved?;
+        return Ok(false);
+    }
     fs::write(
         stage.path().join("record.json"),
         serde_json::to_vec(&json!({"world":world,"time":now(),"instance":i}))?,
     )?;
     let key = format!("{}-{}", now(), Uuid::new_v4());
     fs::rename(stage.path(), folder.join(&key))?;
-    let entries = backups(c, i)?;
-    for entry in entries
+    // Retire only complete older snapshots after the new copy is published.
+    for entry in backups(c, i)?
         .iter()
-        .filter(|e| e["world"] == world)
-        .skip(c.config.backups as usize)
+        .filter(|e| e["world"] == world && e["key"] != key)
+        .skip(c.config.backups.saturating_sub(1) as usize)
     {
-        let name = string(entry, "key")?;
-        if key != name {
-            fs::remove_dir_all(safe(&folder, leaf(name)?)?)?
-        }
+        let old = safe(&folder, leaf(string(entry, "key")?)?)?;
+        let retired = tempfile::Builder::new()
+            .prefix(".retired-")
+            .tempdir_in(&folder)?;
+        fs::rename(old, retired.path().join("data"))?;
+        cleanup.push(retired);
     }
+    Ok(true)
+}
+
+fn backup(c: &Context, i: &Instance, world: &str) -> Result<()> {
+    c.job.phase("Backing up local files");
+    ensure!(
+        snapshot(c, i, world, false, &mut Vec::new())?,
+        "Backup cancelled"
+    );
     Ok(())
 }
-pub fn automatic(c: &Context, i: &Instance) -> Result<()> {
-    if c.dir(i)?.join("saves").read_dir()?.next().is_some() {
-        backup(c, i, "")?
+
+pub fn automatic(
+    c: &Context,
+    i: &Instance,
+    cleanup: &mut Vec<tempfile::TempDir>,
+) -> Result<Option<&'static str>> {
+    if safe(&c.dir(i)?, "saves")?
+        .read_dir()?
+        .next()
+        .transpose()?
+        .is_none()
+    {
+        return Ok(None);
     }
-    Ok(())
+    Ok(Some(if snapshot(c, i, "", true, cleanup)? {
+        "Complete"
+    } else {
+        "Skipped to make way for another task or cancelled. Previous backups kept."
+    }))
 }
 fn backups(c: &Context, i: &Instance) -> Result<Vec<Value>> {
     let mut list = vec![];
     for f in fs::read_dir(backup_dir(c, i)?)?.flatten() {
-        if !f.file_type()?.is_dir() {
+        if !f.file_type()?.is_dir() || f.file_name().to_string_lossy().starts_with('.') {
             continue;
         }
         if let Ok(meta) = read_json(&f.path().join("record.json")) {
@@ -268,6 +364,27 @@ pub fn ping(target: &str) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn backup_yields_mid_file_and_leaves_original_untouched() {
+        let root = tempfile::tempdir().unwrap();
+        let src = root.path().join("play");
+        let dest = root.path().join("staged");
+        fs::create_dir_all(src.join("saves")).unwrap();
+        let original = vec![42; 8192];
+        fs::write(src.join("saves/level.dat"), &original).unwrap();
+        let calls = std::cell::Cell::new(0);
+        let stop = || {
+            calls.set(calls.get() + 1);
+            calls.get() >= 6
+        };
+        assert!(!copy_snapshot(&src, &dest, &mut [0; 1024], &stop).unwrap());
+        assert!(dest.join("saves/level.dat").metadata().unwrap().len() < 8192);
+        assert!(!dest.join("record.json").exists());
+        assert_eq!(fs::read(src.join("saves/level.dat")).unwrap(), original);
+        let full = root.path().join("full");
+        assert!(copy_snapshot(&src, &full, &mut [0; 1024], &|| false).unwrap());
+        assert_eq!(fs::read(full.join("saves/level.dat")).unwrap(), original);
+    }
     #[test]
     fn redacts_credentials() {
         assert!(!redact("INFO --accessToken abcd1234").contains("abcd1234"));

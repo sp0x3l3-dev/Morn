@@ -114,6 +114,13 @@ pub fn export(c: &Context, i: &Instance, action: Action) -> Result<Value> {
         if file.starts_with("saves/") || file.ends_with(".disabled") {
             continue;
         }
+        ensure!(
+            !file.to_ascii_lowercase().starts_with("mods/optifine_")
+                && !file
+                    .to_ascii_lowercase()
+                    .starts_with("mods/preview_optifine_"),
+            "Disable OptiFine before sharing. Each player needs their own local copy."
+        );
         let path = safe(&dir, &file)?;
         let hash = net::digest(&path, 128)?;
         let url = if let Some(e) = map.values().find(|e| e.path == file && e.hash == hash) {
@@ -173,6 +180,28 @@ fn blank(name: &str, mc: &str) -> Instance {
         ..Default::default()
     }
 }
+// Old CDN links may use a URL-encoded release label (e.g. 1.1.1%2B1.17)
+// instead of a version ID. Never turn that label into a path or API identifier.
+fn version_id(
+    component: &str,
+    project: &str,
+    hash: &str,
+    lookup: impl FnOnce() -> Result<Value>,
+) -> Option<String> {
+    if component.len() == 8 && component.bytes().all(|b| b.is_ascii_alphanumeric()) {
+        return Some(component.to_owned());
+    }
+    let release = lookup().ok()?;
+    if release["project_id"] != project
+        || !items(&release["files"])
+            .iter()
+            .any(|f| f["hashes"]["sha512"] == hash)
+    {
+        return None;
+    }
+    identifier(release["id"].as_str()?).ok().map(str::to_owned)
+}
+
 fn modrinth(c: &Context, manifest: &Value, target: &Path) -> Result<Instance> {
     ensure!(
         manifest["formatVersion"] == 1 && manifest["game"] == "minecraft",
@@ -217,7 +246,15 @@ fn modrinth(c: &Context, manifest: &Value, target: &Path) -> Result<Instance> {
             )
         {
             let project = identifier(parts[4])?.to_string();
-            let version = identifier(parts[6])?.to_string();
+            let Some(version) = version_id(parts[6], &project, hash, || {
+                c.json(
+                    &format!("https://api.modrinth.com/v2/version_file/{hash}?algorithm=sha512"),
+                    86400,
+                )
+            }) else {
+                // The verified file remains in the queue. Only update tracking needs the API ID.
+                continue;
+            };
             let kind = if rel.starts_with("mods/") {
                 "mod"
             } else if rel.starts_with("shaderpacks/") {
@@ -406,6 +443,71 @@ pub fn from_archive(c: &Context, path: &Path) -> Result<Value> {
     }
     commit(c, i, tmp)
 }
+fn stage_optifine(
+    path: &Path,
+    stage: &Path,
+    mc: &str,
+    loader: &str,
+    build: &str,
+) -> Result<Instance> {
+    identifier(mc)?;
+    identifier(build)?;
+    ensure!(
+        matches!(loader, "Forge" | "NeoForge"),
+        "Select Forge or NeoForge for this OptiFine build"
+    );
+    let name = leaf(
+        path.file_name()
+            .and_then(|f| f.to_str())
+            .context("Invalid OptiFine filename")?,
+    )?;
+    let label = name.strip_prefix("preview_").unwrap_or(name);
+    ensure!(
+        label.starts_with(&format!("OptiFine_{mc}_HD_U_")) && label.ends_with(".jar"),
+        "Choose an original OptiFine HD U JAR for Minecraft {mc}. Check the version and filename."
+    );
+    ensure!(
+        path.is_file() && !path.is_symlink() && path.metadata()?.len() <= 64 << 20,
+        "Choose a local OptiFine JAR up to 64 MB"
+    );
+    let dest = directory(stage.join("mods"))?.join(name);
+    fs::copy(path, &dest)?;
+    let jar = ZipArchive::new(fs::File::open(dest)?).context("Cannot read this OptiFine JAR")?;
+    ensure!(
+        jar.file_names().any(|n| matches!(
+            n,
+            "optifine/Installer.class"
+                | "optifine/OptiFineTransformationService.class"
+                | "net/optifine/Config.class"
+        )),
+        "This file does not contain the expected OptiFine classes"
+    );
+    let mut i = blank(&format!("OptiFine {mc}"), mc);
+    i.loader = loader.into();
+    i.loader_version = build.into();
+    i.validate()?;
+    Ok(i)
+}
+
+pub fn optifine(c: &Context, a: &Value) -> Result<Value> {
+    let mc = string(a, "version")?;
+    let loader = string(a, "loader")?;
+    let build = string(a, "loaderVersion")?;
+    ensure!(
+        matches!(loader, "Forge" | "NeoForge"),
+        "Select a supported OptiFine loader"
+    );
+    let releases = loaders::versions(c, loader, mc)?;
+    ensure!(
+        items(&releases).iter().any(|v| v == build),
+        "Loader build not found for Minecraft {mc}"
+    );
+    let path = pick(&c.app, &["jar"])?;
+    let tmp = tempfile::tempdir_in(&c.root)?;
+    let i = stage_optifine(&path, tmp.path(), mc, loader, build)?;
+    commit(c, i, tmp)
+}
+
 pub fn import(c: &Context, r: &Request) -> Result<Value> {
     let a = &r.args;
     if matches!(r.action, Action::Receive) {
@@ -489,6 +591,45 @@ pub fn import(c: &Context, r: &Request) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn legacy_cdn_links_use_a_verified_version_id() {
+        let h = "a".repeat(128);
+        let lookup = || {
+            Ok(json!({"id":"1234567a","project_id":"sGmHWmeL","files":[{"hashes":{"sha512":h}}]}))
+        };
+        let label = "1.1.1%2B1.17";
+        assert_eq!(
+            version_id(label, "sGmHWmeL", &h, lookup).as_deref(),
+            Some("1234567a")
+        );
+        assert!(version_id(label, "other", &h, lookup).is_none());
+        assert!(version_id(label, "sGmHWmeL", "bad", lookup).is_none());
+        assert_eq!(
+            version_id("a1234567", "p", &h, || panic!()).as_deref(),
+            Some("a1234567")
+        );
+    }
+    #[test]
+    fn optifine_import_is_local_pinned_and_version_checked() {
+        let root = tempfile::tempdir().unwrap();
+        let src = root.path().join("OptiFine_1.21.11_HD_U_J9.jar");
+        let stage = root.path().join("stage");
+        let mut jar = ZipWriter::new(fs::File::create(&src).unwrap());
+        jar.start_file("optifine/Installer.class", SimpleFileOptions::default())
+            .unwrap();
+        jar.finish().unwrap();
+        let stage_mod = |mc, loader| stage_optifine(&src, &stage, mc, loader, "61.0.8");
+        assert!(stage_mod("1.21.1", "Forge").is_err());
+        assert!(stage_mod("1.21.11", "Fabric").is_err());
+        let i = stage_mod("1.21.11", "Forge").unwrap();
+        assert_eq!(i.loader_version, "61.0.8");
+        assert_eq!(
+            fs::read(&src).unwrap(),
+            fs::read(stage.join("mods").join(src.file_name().unwrap())).unwrap()
+        );
+        fs::write(&src, b"not a jar").unwrap();
+        assert!(stage_mod("1.21.11", "Forge").is_err());
+    }
     #[test]
     fn import_suggestions_handle_case_numbering_and_utf8() {
         let mut list = vec![blank("Survival", "1.21"), blank("Survival (3)", "1.21")];

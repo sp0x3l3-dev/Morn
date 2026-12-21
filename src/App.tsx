@@ -11,23 +11,29 @@ import { Settings, Servers, Downloads, Progress, Palette } from "./components/To
 import { Skins } from "./components/Skins"
 import { Discover } from "./components/Discover"
 import { Status } from "./components/Shared"
+import { applyDisplay } from "./lib/desktop"
 import { useUi } from "./lib/store"
 import { useDashboard, useEvents } from "./lib/engine"
 
 export default function App() {
   useAccountEvents()
   useEvents()
-  const { modal, appearance, notice, page, selected, go, open } = useUi()
+  const { modal, appearance, notice, page, detail, go, open, travel } = useUi()
   const dashboard = useDashboard()
   const data = dashboard.data
-  const active = data?.instances.find((i) => i.id === selected.id)
+  const active = data?.instances.find((i) => i.id === detail)
   useLayoutEffect(() => {
-    document.documentElement.dataset.accent = appearance.accent
-    document.documentElement.dataset.logo = appearance.logo
+    applyDisplay(appearance)
   }, [appearance])
   useEffect(() => {
     function keys(e: KeyboardEvent) {
-      if (modal || (!e.ctrlKey && !e.metaKey)) return
+      if (modal || document.querySelector("dialog[open]")) return
+      if (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+        e.preventDefault()
+        travel(e.key === "ArrowLeft" ? -1 : 1, data?.instances ?? [])
+        return
+      }
+      if (!e.ctrlKey && !e.metaKey) return
       switch (e.key.toLowerCase()) {
         case "k":
           open("palette")
@@ -48,38 +54,35 @@ export default function App() {
     }
     window.addEventListener("keydown", keys)
     return () => window.removeEventListener("keydown", keys)
-  }, [modal, go, open])
+  }, [modal, go, open, travel, data?.instances])
 
   return (
     <MotionConfig reducedMotion={data?.settings.reduced ? "always" : "user"}>
       <div className="launcher">
         <TitleBar>{data?.updater && <UpdateIndicator />}</TitleBar>
         <Sidebar />
-        {page === "Home" && data ? (
-          <Home />
-        ) : (
-          <main key={page}>
-            <motion.div
-              className="surface page"
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.14 }}
-            >
-              <Status query={dashboard} />
-              {data && (
-                <>
-                  {page === "Instances" && <Instances />}
-                  {page === "Detail" && (active ? <Detail key={active.id} i={active} /> : <Instances />)}
-                  {page === "Discover" && <Discover />}
-                  {page === "Skins" && <Skins />}
-                  {page === "Settings" && <Settings data={data} />}
-                  {page === "Servers" && <Servers s={data.settings} />}
-                  {page === "Downloads" && <Downloads data={data} />}
-                </>
-              )}
-            </motion.div>
-          </main>
-        )}
+        <main key={page + detail} data-page={page}>
+          <motion.div
+            className="surface page"
+            initial={{ opacity: 0.6, y: 3 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.14 }}
+          >
+            <Status query={dashboard} />
+            {data && (
+              <>
+                {page === "Home" && <Home />}
+                {page === "Instances" && <Instances />}
+                {page === "Detail" && (active ? <Detail key={active.id} i={active} /> : <Instances />)}
+                {page === "Discover" && <Discover />}
+                {page === "Skins" && <Skins />}
+                {page === "Settings" && <Settings data={data} />}
+                {page === "Servers" && <Servers s={data.settings} />}
+                {page === "Downloads" && <Downloads data={data} />}
+              </>
+            )}
+          </motion.div>
+        </main>
         {page !== "Downloads" && <Progress mini />}
         {modal === "account" && <Accounts />}
         {modal === "palette" && <Palette />}

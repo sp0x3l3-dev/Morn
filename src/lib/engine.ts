@@ -51,14 +51,25 @@ export type Hit = {
   downloads: number
   project_type: string
 }
+export type ProjectRef = Pick<Hit, "project_id" | "project_type" | "title"> & Partial<Hit>
 export type Project = {
+  icon_url: string | null
+  downloads: number
   id: string
   title: string
   body: string
   description: string
   project_type: string
   gallery: { url: string; title: string | null }[]
-  releases: { id: string; name: string; version_number: string; changelog: string | null }[]
+  releases: {
+    id: string
+    name: string
+    version_number: string
+    version_type: string
+    loaders: string[]
+    game_versions: string[]
+    changelog: string | null
+  }[]
 }
 export type Skin = { id: string; name: string; image: string; variant: "slim" | "classic"; tags: string }
 type FileList = { files: { path: string; project: string | null; locked: boolean }[]; warnings: string[] }
@@ -101,7 +112,9 @@ type Results = Queries & {
   prepare: [Empty, { java: number; version: string; main: string }]
   settings: [Config, null]
   moveFolder: [Empty, string]
-  install: [{ project: string; version: string; world: string }, number | string]
+  install: [{ project: string; version: string; world: string }, number]
+  installPack: [{ project: string; version: string }, string]
+  importOptifine: [{ version: string; loader: "Forge" | "NeoForge"; loaderVersion: string }, string]
   toggle: [OnePath, null]
   lock: [OnePath, null]
   remove: [OnePath, null]
@@ -137,7 +150,7 @@ export async function run<K extends Op>(action: K, id: string, args: Results[K][
   try {
     const result = await call(action, id, args as Results[K][0])
     if (
-      ["create", "edit", "clone", "receive", "import", "install"].includes(action) &&
+      ["create", "edit", "clone", "receive", "import", "installPack", "importOptifine"].includes(action) &&
       typeof result === "string"
     ) {
       const dashboard = await call("dashboard", "", {})
@@ -202,6 +215,7 @@ export function useEvents() {
   }, [data, selected])
   useEffect(() => {
     const subscriptions = [
+      listen<string>("morn-backup-error", ({ payload }) => useUi.getState().notify(payload)),
       listen("morn-state", () => {
         void client.invalidateQueries({ queryKey: ["morn"] })
       }),

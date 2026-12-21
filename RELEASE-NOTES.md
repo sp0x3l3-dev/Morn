@@ -1,4 +1,12 @@
-Morn now checks for updates and offers Update and restart. You can also check manually from Settings. Close your game and finish other launcher tasks before updating.
+Morn 0.9.3 starts Minecraft without waiting for an automatic backup. After a normal game exit, Morn backs up instances with worlds in the background. A new launch can interrupt the copy while preserving completed backups. Use Worlds for a manual backup before a risky change.
+
+Fresh libraries start empty. Existing instances stay in place. Under Create instance, choose a custom setup, install Fabulously Optimized or another Modrinth pack, or import a local OptiFine HD U JAR for a matching Forge or NeoForge build.
+
+This update also brings a compact launcher sidebar, quick access to instances, a new Home screen and a dedicated filter column in Discover. Open an instance and select Options to export a Modrinth pack.
+
+Choose Dark or Light in Settings → Display. Toggle the sunset icon to dim the launcher and add a warm tint. Morn keeps its pink logo and accent in both modes. Previous logo and accent choices are no longer used.
+
+In 0.9.1, open Settings → Check for updates and choose Update and restart. Save your worlds, close Minecraft and let active tasks finish first.
 
 Updating from 0.9.0
 
