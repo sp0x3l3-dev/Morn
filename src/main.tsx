@@ -16,7 +16,7 @@ async function start() {
     initializeLook(await readAppearance())
   } catch {
     initializeLook(defaultLook)
-    warning = "Could not load your saved look. Using Hot for now."
+    warning = "Could not load display settings. Using dark mode."
   }
   createRoot(container).render(
     <StrictMode>
