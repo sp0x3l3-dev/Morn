@@ -3,18 +3,10 @@
 @import "./overlays.css";
 @import "./accounts.css";
 @import "./workspace.css";
+@import "./display.css";
 
 @theme {
   --font-sans: "Sora Variable", "Segoe UI", sans-serif;
-  --color-canvas: #070708;
-  --color-panel: #101012;
-  --color-card: #121214;
-  --color-tile: #1c1c20;
-  --color-ink: #eeeef1;
-  --color-muted: #8a8a96;
-  --color-rose: #ff5d9a;
-  --color-hot: #ff2d78;
-  --color-blush: #f590b4;
 }
 
 :root {
@@ -22,72 +14,92 @@
   font-family: var(--font-sans);
   text-rendering: geometricPrecision;
   font-synthesis: none;
-  --ink: var(--color-ink);
-  --muted: var(--color-muted);
-  --base: var(--color-canvas);
-  --panel: var(--color-panel);
-  --tile: var(--color-tile);
-  --line: rgb(255 255 255 / 8%);
-  --accent: var(--color-hot);
-  --play: #ff3d85;
-  --accent-ink: color-mix(in srgb, var(--accent) 65%, #10070e);
-  --title-height: 30px;
-  --sidebar: 232px;
-  --gap: 13px;
-  --panel-right: 9px;
-  --panel-bottom: 18px;
-  background-color: var(--base);
+  --base: #151519;
+  --bar: #101014;
+  --panel: #202026;
+  --tile: #2d2d35;
+  --soft: #282830;
+  --hover: #34343d;
+  --field: #19191f;
+  --line: #ffffff14;
+  --ink: #f5f4f8;
+  --muted: #a9a9b9;
+  --accent: #ff4285;
+  --brand: #ff2d78;
+  --on-accent: #2b0615;
+  --tint: #ff40851c;
+  --active: #ff71a3;
+  --warning: #ff9eae;
+  --success: #7cdbac;
+  --sun: #fbc476;
+  --backdrop: #090910a8;
+  --shadow: #0003;
+  --sidebar: 72px;
+  --title-height: 56px;
+  --content: 1360px;
+  background: var(--base);
   color: var(--ink);
 }
-:root[data-accent="hot"] {
-  --accent: var(--color-hot);
-}
-:root[data-accent="rose"] {
-  --accent: var(--color-rose);
-  --play: var(--accent);
-}
-:root[data-accent="blush"] {
-  --accent: var(--color-blush);
-  --play: var(--accent);
-}
-
-@media (max-width: 880px) {
-  :root {
-    --sidebar: 202px;
-    --gap: 10px;
-  }
-}
-
-html,
-body,
-#root {
-  height: 100%;
-  margin: 0;
-  overflow: hidden;
-}
-body {
-  user-select: none;
-  -webkit-user-select: none;
-}
-button {
-  cursor: pointer;
-  font: inherit;
-}
-button:disabled {
-  cursor: wait;
-}
-button:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 3px;
-}
-button {
-  -webkit-tap-highlight-color: transparent;
+:root[data-mode="light"] {
+  color-scheme: light;
+  --base: #f4f5f8;
+  --bar: #fff;
+  --panel: #fff;
+  --tile: #e9eaf1;
+  --soft: #f1f1f6;
+  --hover: #e6e6ef;
+  --field: #fafafe;
+  --line: #21233820;
+  --ink: #21202b;
+  --muted: #5b5c70;
+  --accent: #df165e;
+  --on-accent: #fff;
+  --tint: #ffe3ed;
+  --active: #bd114d;
+  --warning: #b61343;
+  --success: #067749;
+  --sun: #995308;
+  --backdrop: #18233462;
+  --shadow: #1a1b341a;
 }
 
+/* Tint the entire launcher, including artwork and native dialog contents. */
+:root[data-warm="true"] {
+  --comfort: brightness(.84) sepia(.23) saturate(1.12);
+  --base: #171510;
+  --bar: #13120f;
+  --panel: #25211c;
+  --field: #1d1b18;
+  --tile: #34312b;
+  --hover: #433e34;
+  --soft: #302c26;
+  --ink: #fff3d4;
+  --muted: #d1c6aa;
+}
+:root[data-mode="light"][data-warm="true"] {
+  --base: #f8e5bd;
+  --bar: #fff3d7;
+  --panel: #fff0cc;
+  --field: #fff7df;
+  --tile: #f4dcae;
+  --soft: #f7deb1;
+  --hover: #eacf9d;
+  --ink: #33291f;
+  --muted: #605039;
+}
+:root[data-warm="true"] #root,
+:root[data-warm="true"] dialog[open] {
+  filter: var(--comfort);
+}
+html, body, #root { height: 100%; margin: 0; overflow: hidden }
+body { user-select: none; -webkit-user-select: none; font-size: 13px }
+button { cursor: pointer; -webkit-tap-highlight-color: transparent }
+button:disabled { cursor: default }
+button:focus-visible, summary:focus-visible { outline: 2px solid var(--active); outline-offset: 2px }
+::selection { background: var(--accent); color: var(--on-accent) }
+* { scrollbar-width: thin; scrollbar-color: var(--hover) transparent }
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  *, *::before, *::after {
     transition-duration: 0s !important;
     animation-duration: 0s !important;
     scroll-behavior: auto !important;
