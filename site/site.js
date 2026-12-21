@@ -14,7 +14,7 @@ const features = [
   [
     "M10 18a8 8 0 1 1 0-16a8 8 0 1 1 0 16M16 16L22 22",
     "Discover on Modrinth",
-    "Find compatible releases, check dependencies and roll back a mod update.",
+    "Install a modpack in its own instance, find compatible releases and roll back mod updates.",
   ],
   [
     "M4 4H20V20H4ZM8 9H9V11H8ZM15 9H16V11H15ZM9 16H15",
@@ -24,7 +24,7 @@ const features = [
   [
     "M5 6A9 9 0 1 1 3 14M5 2V7H10M12 7V12L16 14",
     "World backups",
-    "Keep local snapshots and restore an individual world or a whole instance.",
+    "Back up automatically after a clean exit. Restore a world or a whole instance from a local copy.",
   ],
   [
     "M4 3H20V21H4ZM8 8L11 11L8 14M13 15H17",
@@ -58,12 +58,12 @@ function home() {
     <div><h1>Your worlds.<br><em>Your Morn.</em></h1>
     <p>An independent, open-source launcher for Minecraft: Java Edition. Keep a survival world, a competitive setup and a modded experiment side by side.</p>
     <div class="controls"><a class="button primary" href="download.html">Download Morn ↓</a><a class="button repo">View source</a></div></div>
-    <a class="screen" href="home.png"><img src="home.png" width="943" height="890" alt="Morn Home showing three isolated instances and the logo picker"></a>
+    <a class="screen" href="home.svg"><img src="home.svg" width="943" height="890" alt="Morn Home with quick launch, instance shortcuts and popular modpacks"></a>
     </section>
     <section id="features"><h2>From first install to last save.</h2><div class="grid">${features.map(([path, title, copy]) => `<article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg><h3>${title}</h3><p>${copy}</p></article>`).join("")}</div></section>
     <section><h2>Inside the launcher</h2><div class="shots">
-      <a href="instances.png"><img loading="lazy" src="instances.png" alt="Morn instance library"></a>
-      <a href="settings.png"><img loading="lazy" src="settings.png" alt="Morn game defaults and appearance settings"></a>
+      <a href="instances.svg"><img loading="lazy" src="instances.svg" alt="Morn instance library"></a>
+      <a href="settings.svg"><img loading="lazy" src="settings.svg" alt="Morn display settings with Dark, Light and Eye comfort"></a>
     </div></section>
     <section><h2>Questions</h2>
     <details><summary>Do I need to own Minecraft?</summary><p>Yes. Use a Microsoft account with verified Java Edition access. Morn does not include Minecraft, offer cracked accounts or bypass ownership checks.</p></details>
@@ -134,7 +134,7 @@ async function releases() {
           )
         if (release.assets.some((a) => a.name === "latest.json")) {
           node("h3", "Already using Morn?", root)
-          node("p", "In Morn 0.9.1 or later, open Settings → Check for updates and choose Update and restart. For 0.9.0, close Morn and run the matching installer once in the same folder. Keep EXE installations on EXE and MSI installations on MSI. You can leave your worlds and settings in place.", root)
+          node("p", "In Morn 0.9.2 or later, open Settings → About → Check for updates. In 0.9.1, use Settings → Check for updates. Choose Update and restart. For 0.9.0, close Morn and run the matching installer once in the same folder. Keep EXE installations on EXE and MSI installations on MSI. You can leave your worlds and settings in place.", root)
         }
         for (const asset of assets) {
           const match = asset.name.match(/-(windows|macos|linux)-(x64|arm64|universal)\.(\w+)$/i)
@@ -194,7 +194,7 @@ function privacy() {
     <p>Local files remain until you remove them. Instance deletion moves files to the launcher trash folder. Moving folders leaves a safety copy. Backup counts follow your settings. To remove all local data, sign out, close Morn, then remove its launcher folder, local application data and any copies you made.</p>
     <h2>Network services</h2>
     <p>Sign-in connects directly to Microsoft, Xbox and Minecraft services. Morn sends the game session to the local Minecraft process. The project website does not collect game tokens. Mods can run with your permissions. Use trusted files only.</p>
-    <p>Minecraft, Adoptium, loader repositories, Modrinth and optionally CurseForge receive the requests needed for your downloads. Searches include the query and filters. Skin lookup sends the requested username to Mojang. Servers you ping or join receive your connection address. Optional Discord activity shares the instance name with Discord.</p>
+    <p>Minecraft, Adoptium, loader repositories, Modrinth and optionally CurseForge receive the requests needed for your downloads. Home requests popular modpacks from Modrinth. Searches include the query and filters. Skin lookup sends the requested username to Mojang. Servers you ping or join receive your connection address. Optional Discord activity shares the instance name with Discord.</p>
     <p>Morn checks GitHub for updates at startup and periodically while open. It downloads a new package only after you choose to update. GitHub hosts the website, downloads, update metadata and issue tracker. Hosts receive connection information, including IP addresses. GitHub retains information under its <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">privacy statement</a>. This site sets no analytics cookies. Morn sends no automatic crash reports.</p>
     <h2>Support and your choices</h2>
     <p>GitHub issues are public. Remove usernames, files, private server addresses and tokens before posting. Maintainers use reports to resolve bugs and maintain project security. Reports remain in the public project history until removed. Where applicable, the basis for project support and security is legitimate interests. Third-party services may process information in other countries under their own policies.</p>
