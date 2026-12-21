@@ -1,11 +1,11 @@
-import { Compass, Download, House, LibraryBig, Plus, Server, Settings, Shirt } from "lucide-react"
+import { Users, Music2, Compass, Download, House, LibraryBig, Plus, Server, Settings, Shirt } from "lucide-react"
 import { useUi, type Page } from "../lib/store"
 import { useDashboard } from "../lib/engine"
 import { Logo } from "./Logo"
 import { InstanceIcon } from "./InstanceIcon"
 
 const primary = [["Home", House], ["Discover", Compass], ["Instances", LibraryBig]] as const
-const tools = [["Servers", Server], ["Skins", Shirt], ["Downloads", Download], ["Settings", Settings]] as const
+const tools = [["Friends", Users], ["Servers", Server], ["Music", Music2], ["Skins", Shirt], ["Downloads", Download], ["Settings", Settings]] as const
 
 export function Sidebar() {
   const { page, detail, go, open } = useUi()
