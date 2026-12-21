@@ -215,7 +215,7 @@ struct Transfer {
 }
 #[derive(Default)]
 pub struct Work {
-    gate: tokio::sync::Mutex<()>,
+    gate: Arc<tokio::sync::Mutex<()>>,
     current: Mutex<Option<Arc<Job>>>,
     waiting: Mutex<Vec<(String, String)>>,
     pub tray: AtomicBool,
@@ -351,45 +351,14 @@ impl Context {
             PathBuf::from(&config.root)
         })?;
         let http = net::client(&config.proxy)?;
-        let context = Self {
+        Ok(Self {
             app,
             db,
             root,
             http,
             job,
             config,
-        };
-        if context.db.query_row(
-            "SELECT count(*) FROM settings WHERE key='starter.v1'",
-            [],
-            |r| r.get::<_, i32>(0),
-        )? == 0
-        {
-            let tx = context.db.unchecked_transaction()?;
-            if tx.execute(
-                "INSERT OR IGNORE INTO settings VALUES('starter.v1','1')",
-                [],
-            )? != 0
-                && all(&tx)?.is_empty()
-            {
-                for (name, loader, version) in [
-                    ("Survival", "Fabric", "1.21.11"),
-                    ("PvP Practice", "Vanilla", "1.21.11"),
-                    ("Modded Test", "NeoForge", "1.21.1"),
-                ] {
-                    context.save(&Instance {
-                        id: Uuid::new_v4().to_string(),
-                        name: name.into(),
-                        loader: loader.into(),
-                        version: version.into(),
-                        automatic_backup: true,
-                        ..Default::default()
-                    })?;
-                }
-            }
-            tx.commit()?;
-        }
-        Ok(context)
+        })
     }
     fn instance(&self, id: &str) -> Result<Instance> {
         Uuid::parse_str(id)?;
@@ -491,6 +460,8 @@ pub enum Action {
     Search,
     Project,
     Install,
+    InstallPack,
+    ImportOptifine,
     Content,
     Toggle,
     Lock,
@@ -539,6 +510,8 @@ impl Context {
             Skins | SkinFile | SkinFind | SkinApply | SkinDelete | Cape | SaveSkin => {
                 return skins::run(self, r)
             }
+            InstallPack => return content::install_pack(self, a),
+            ImportOptifine => return packs::optifine(self, a),
             Import | Receive => return packs::import(self, r),
             Create | Edit => {
                 let mut i: Instance = serde_json::from_value(a.clone())?;
@@ -673,7 +646,7 @@ pub async fn operate(app: AppHandle, request: Request) -> Result<Value, String> 
         stop: AtomicBool::new(false),
         metrics: Mutex::new(Metrics::default()),
     });
-    let _guard = if fast {
+    let guard = if fast {
         None
     } else {
         work.waiting
@@ -681,7 +654,7 @@ pub async fn operate(app: AppHandle, request: Request) -> Result<Value, String> 
             .unwrap()
             .push((key.clone(), label.clone()));
         let _ = app.emit("morn-state", ());
-        let guard = work.gate.lock().await;
+        let guard = work.gate.clone().lock_owned().await;
         work.waiting.lock().unwrap().retain(|(k, _)| *k != key);
         *work.current.lock().unwrap() = Some(job.clone());
         job.phase(&label);
@@ -689,31 +662,126 @@ pub async fn operate(app: AppHandle, request: Request) -> Result<Value, String> 
         Some(guard)
     };
     let handle = app.clone();
-    let result=tauri::async_runtime::spawn_blocking(move||->Result<Value>{
-        let ctx=Context::new(handle,job)?;
-        let label = if is_game || matches!(request.action, Prepare) {
-            format!("{label} · {}", ctx.instance(&request.id)?.name)
-        } else { label };
-        let result=ctx.run(&request);
-        if !fast{
-            let status=match &result{Ok(_)=>"Complete".to_string(),Err(e)=>format!("{e:#}")};
-            let _=ctx.db.execute("INSERT INTO history VALUES(?1,?2,?3)",params![now(),label,status]);
-            let _=ctx.db.execute("DELETE FROM history WHERE rowid NOT IN(SELECT rowid FROM history ORDER BY rowid DESC LIMIT 200)",[]);
-            if is_game&&ctx.config.notifications{shell::notify(&ctx.app,if result.is_ok(){"Game closed"}else{"Launch stopped. See Logs in Morn."});}
+    let output = tauri::async_runtime::spawn_blocking(move || -> Result<_> {
+        let ctx = Context::new(handle, job)?;
+        let target = if is_game || matches!(request.action, Prepare) {
+            Some(ctx.instance(&request.id)?)
+        } else {
+            None
+        };
+        let result = ctx.run(&request);
+        if !fast {
+            let label = match &target {
+                Some(i) => format!("{label} · {}", i.name),
+                None => label,
+            };
+            let status = match &result {
+                Ok(_) => "Complete".to_owned(),
+                Err(e) => format!("{e:#}"),
+            };
+            ctx.record(&label, &status);
+            if is_game && ctx.config.notifications {
+                shell::notify(
+                    &ctx.app,
+                    if result.is_ok() {
+                        "Game closed"
+                    } else {
+                        "Launch stopped. See Logs in Morn."
+                    },
+                );
+            }
         }
-        result
-    }).await.map_err(|_|"Background task stopped".to_owned()).and_then(|res|res.map_err(|e|format!("{e:#}")));
+        let value = result?;
+        let snapshot = target
+            .filter(|i| should_snapshot(request.action, i, ctx.job.stop.load(Ordering::Relaxed)));
+        Ok((value, snapshot.map(|instance| (ctx, instance))))
+    })
+    .await
+    .map_err(|_| "Background task stopped".to_owned())
+    .and_then(|res| res.map_err(|e| format!("{e:#}")));
+
     if !fast {
-        *work.current.lock().unwrap() = None;
-        let _ = app.emit("morn-state", ());
         shell::refresh_menu(&app);
     }
-    result
+    match (output, guard) {
+        (Ok((value, Some((ctx, mut instance)))), Some(guard)) => {
+            // Transfer the write gate before resolving Play. Readers stay available.
+            // A new foreground job preempts the snapshot between chunks.
+            ctx.job.phase("Background backup");
+            let _ = app.emit("morn-state", ());
+            tauri::async_runtime::spawn_blocking(move || {
+                let mut cleanup = Vec::new();
+                let result = ctx.instance(&instance.id).and_then(|updated| {
+                    instance = updated;
+                    extras::automatic(&ctx, &instance, &mut cleanup)
+                });
+                let label = format!("Automatic backup · {}", instance.name);
+                match result {
+                    Ok(Some(status)) => ctx.record(&label, status),
+                    Ok(None) => (),
+                    Err(e) => {
+                        ctx.record(&label, &format!("{e:#}"));
+                        let _ = ctx.app.emit(
+                            "morn-backup-error",
+                            format!(
+                                "Backup of {} failed. Check Downloads & activity.",
+                                instance.name
+                            ),
+                        );
+                    }
+                }
+                finish_job(&ctx.app);
+                drop(guard);
+                // Large partial copies and retired backups are already hidden.
+                drop(cleanup);
+            });
+            Ok(value)
+        }
+        (result, guard) => {
+            if guard.is_some() {
+                finish_job(&app);
+            }
+            result.map(|(value, _)| value)
+        }
+    }
+}
+
+fn should_snapshot(action: Action, instance: &Instance, stopped: bool) -> bool {
+    matches!(action, Action::Launch) && instance.automatic_backup && !stopped
+}
+
+fn finish_job(app: &AppHandle) {
+    *app.state::<Work>().current.lock().unwrap() = None;
+    let _ = app.emit("morn-state", ());
+}
+
+impl Context {
+    fn record(&self, label: &str, result: &str) {
+        let _ = self.db.execute(
+            "INSERT INTO history VALUES(?1,?2,?3)",
+            params![now(), label, result],
+        );
+        let _ = self.db.execute("DELETE FROM history WHERE rowid NOT IN(SELECT rowid FROM history ORDER BY rowid DESC LIMIT 200)",[]);
+    }
 }
 
 #[cfg(test)]
 mod contracts {
     use super::*;
+    #[test]
+    fn background_backups_only_follow_normal_play() {
+        let mut i = Instance {
+            automatic_backup: true,
+            ..Default::default()
+        };
+        assert!(should_snapshot(Action::Launch, &i, false));
+        assert!(!should_snapshot(Action::Launch, &i, true));
+        assert!(!should_snapshot(Action::Prepare, &i, false));
+        #[cfg(debug_assertions)]
+        assert!(!should_snapshot(Action::DemoLaunch, &i, false));
+        i.automatic_backup = false;
+        assert!(!should_snapshot(Action::Launch, &i, false));
+    }
     #[test]
     fn dev_action_is_gated_at_deserialization() {
         let request = json!({"action":"demoLaunch","args":{"dryRun":true}});
@@ -748,6 +816,8 @@ mod contracts {
             "search",
             "project",
             "install",
+            "installPack",
+            "importOptifine",
             "content",
             "toggle",
             "lock",
