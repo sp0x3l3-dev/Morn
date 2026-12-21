@@ -35,17 +35,75 @@ pub fn discover(c: &Context, r: &Request) -> Result<Value> {
     }
     let project = identifier(string(a, "project")?)?;
     let mut p = c.json(&format!("{API}/project/{project}"), 600)?;
-    let versions = if !r.id.is_empty() {
+    let versions = if !r.id.is_empty() && p["project_type"] != "modpack" {
         matching(c, &c.instance(&r.id)?, project, string(&p, "project_type")?)?
     } else {
         c.json(&format!("{API}/project/{project}/version"), 300)?
     };
-    p["releases"] = json!(items(&versions).iter().take(60).collect::<Vec<_>>());
+    p["releases"] = if p["project_type"] == "modpack" {
+        // Keep older pack releases selectable without sending every file list to the webview.
+        json!(items(&versions)
+            .iter()
+            .filter(|v| items(&v["files"]).iter().any(is_pack))
+            .map(|v| json!({
+                "id":v["id"], "name":v["name"], "version_number":v["version_number"],
+                "version_type":v["version_type"], "game_versions":v["game_versions"],
+                "loaders":v["loaders"], "changelog":v["changelog"],
+            }))
+            .collect::<Vec<_>>())
+    } else {
+        json!(items(&versions).iter().take(60).collect::<Vec<_>>())
+    };
     Ok(p)
 }
+fn is_pack(file: &Value) -> bool {
+    file["filename"]
+        .as_str()
+        .is_some_and(|name| name.to_ascii_lowercase().ends_with(".mrpack"))
+}
+
+fn pack_download(project: &Value, version: &Value, dest: PathBuf) -> Result<FileSpec> {
+    let id = identifier(string(project, "id")?)?;
+    let release = identifier(string(version, "id")?)?;
+    ensure!(
+        project["project_type"] == "modpack" && version["project_id"] == id,
+        "Choose a release from the selected modpack"
+    );
+    let file = items(&version["files"])
+        .iter()
+        .filter(|f| is_pack(f))
+        .max_by_key(|f| f["primary"] == true)
+        .context("This release has no Modrinth pack")?;
+    let url = string(file, "url")?;
+    ensure!(
+        url.starts_with(&format!(
+            "https://cdn.modrinth.com/data/{id}/versions/{release}/"
+        )),
+        "Unexpected modpack download source"
+    );
+    let hash = string(&file["hashes"], "sha512")?;
+    ensure!(hash.len() == 128, "Missing SHA-512 for this modpack");
+    FileSpec::new(url, dest, hash, file["size"].as_u64().unwrap_or(0))
+}
+
+pub fn install_pack(c: &Context, args: &Value) -> Result<Value> {
+    let project = identifier(string(args, "project")?)?;
+    let release = identifier(string(args, "version")?)?;
+    let p = c.json(&format!("{API}/project/{project}"), 600)?;
+    let v = c.json(&format!("{API}/version/{release}"), 600)?;
+    ensure!(
+        p["id"] == project && v["id"] == release,
+        "Modpack metadata changed. Refresh Discover."
+    );
+    let tmp = tempfile::tempdir_in(&c.root)?;
+    let spec = pack_download(&p, &v, tmp.path().join("pack.mrpack"))?;
+    let path = c.one(spec)?;
+    packs::from_archive(c, &path)
+}
+
 fn compatible(i: &Instance, kind: &str) -> Vec<String> {
     match kind {
-        "mod" | "modpack" => {
+        "mod" => {
             let mut v = vec![i.loader.to_ascii_lowercase()];
             if i.loader == "Quilt" {
                 v.push("fabric".into())
@@ -466,18 +524,10 @@ pub fn run(c: &Context, i: &mut Instance, r: &Request) -> Result<Value> {
             let p = c.json(&format!("{API}/project/{project}"), 600)?;
             let kind = string(&p, "project_type")?;
             let version = a["version"].as_str().unwrap_or_default();
-            if kind == "modpack" {
-                let v = release(c, i, project, version, kind)?;
-                let file = primary(&v)?;
-                let tmp = tempfile::tempdir_in(&c.root)?;
-                let path = c.one(FileSpec::new(
-                    string(file, "url")?,
-                    tmp.path().join("pack.mrpack"),
-                    string(&file["hashes"], "sha512")?,
-                    0,
-                )?)?;
-                return packs::from_archive(c, &path);
-            }
+            ensure!(
+                kind != "modpack",
+                "Install a modpack as a separate instance"
+            );
             if kind == "datapack" {
                 ensure!(
                     !world.is_empty()
@@ -547,6 +597,26 @@ pub fn run(c: &Context, i: &mut Instance, r: &Request) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn pack_install_checks_project_extension_origin_and_hash() {
+        let p = json!({"id":"1KVo5zza","project_type":"modpack"});
+        let v = json!({"id":"K0lc692U","project_id":"1KVo5zza","files":[
+            {"primary":true,"filename":"notes.txt"},
+            {"filename":"optimized.mrpack","url":"https://cdn.modrinth.com/data/1KVo5zza/versions/K0lc692U/optimized.mrpack","hashes":{"sha512":"b".repeat(128)},"size":9045}
+        ]});
+        let download = |v: &Value| pack_download(&p, v, "pack.mrpack".into());
+        assert_eq!(download(&v).unwrap().size, 9045);
+        for (at, bad) in [
+            ("/project_id", "other"),
+            ("/files/1/filename", "pack.jar"),
+            ("/files/1/url", "https://example.org/pack.mrpack"),
+            ("/files/1/hashes/sha512", "broken"),
+        ] {
+            let mut invalid = v.clone();
+            *invalid.pointer_mut(at).unwrap() = json!(bad);
+            assert!(download(&invalid).is_err());
+        }
+    }
     #[test]
     fn dependencies_and_conflicts() {
         let mut m = Index::new();
