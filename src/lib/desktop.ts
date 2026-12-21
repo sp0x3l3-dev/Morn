@@ -1,10 +1,13 @@
 import { invoke, isTauri } from "@tauri-apps/api/core"
 import { getCurrentWindow } from "@tauri-apps/api/window"
 
-export const looks = ["rose", "hot", "blush"] as const
-export type Look = (typeof looks)[number]
-export type Appearance = { accent: Look; logo: Look }
-export const defaultLook: Appearance = { accent: "hot", logo: "hot" }
+export type Appearance = { mode: "dark" | "light"; warm: boolean }
+export const defaultLook: Appearance = { mode: "dark", warm: false }
+
+export function applyDisplay({ mode, warm }: Appearance) {
+  document.documentElement.dataset.mode = mode
+  document.documentElement.dataset.warm = String(warm)
+}
 
 export const nativeWindow = isTauri() ? getCurrentWindow() : null
 
@@ -20,22 +23,14 @@ function call<K extends keyof Commands>(
   return invoke<Commands[K]["output"]>(command, input)
 }
 
-function isLook(value: unknown): value is Look {
-  return looks.some((look) => look === value)
-}
-
 export function validAppearance(value: unknown): value is Appearance {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "accent" in value &&
-    isLook(value.accent) &&
-    "logo" in value &&
-    isLook(value.logo)
-  )
+  return typeof value === "object" && value !== null &&
+    Object.keys(value).length === 2 &&
+    "mode" in value && (value.mode === "dark" || value.mode === "light") &&
+    "warm" in value && typeof value.warm === "boolean"
 }
 
-const storageKey = "morn.home.look.v1"
+const storageKey = "morn.display.v2"
 
 export async function readAppearance(): Promise<Appearance> {
   const result: unknown = nativeWindow
