@@ -180,6 +180,28 @@ fn blank(name: &str, mc: &str) -> Instance {
         ..Default::default()
     }
 }
+// Old CDN links may use a URL-encoded release label (e.g. 1.1.1%2B1.17)
+// instead of a version ID. Never turn that label into a path or API identifier.
+fn version_id(
+    component: &str,
+    project: &str,
+    hash: &str,
+    lookup: impl FnOnce() -> Result<Value>,
+) -> Option<String> {
+    if component.len() == 8 && component.bytes().all(|b| b.is_ascii_alphanumeric()) {
+        return Some(component.to_owned());
+    }
+    let release = lookup().ok()?;
+    if release["project_id"] != project
+        || !items(&release["files"])
+            .iter()
+            .any(|f| f["hashes"]["sha512"] == hash)
+    {
+        return None;
+    }
+    identifier(release["id"].as_str()?).ok().map(str::to_owned)
+}
+
 fn modrinth(c: &Context, manifest: &Value, target: &Path) -> Result<Instance> {
     ensure!(
         manifest["formatVersion"] == 1 && manifest["game"] == "minecraft",
@@ -224,7 +246,15 @@ fn modrinth(c: &Context, manifest: &Value, target: &Path) -> Result<Instance> {
             )
         {
             let project = identifier(parts[4])?.to_string();
-            let version = identifier(parts[6])?.to_string();
+            let Some(version) = version_id(parts[6], &project, hash, || {
+                c.json(
+                    &format!("https://api.modrinth.com/v2/version_file/{hash}?algorithm=sha512"),
+                    86400,
+                )
+            }) else {
+                // The verified file remains in the queue. Only update tracking needs the API ID.
+                continue;
+            };
             let kind = if rel.starts_with("mods/") {
                 "mod"
             } else if rel.starts_with("shaderpacks/") {
@@ -561,6 +591,24 @@ pub fn import(c: &Context, r: &Request) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn legacy_cdn_links_use_a_verified_version_id() {
+        let h = "a".repeat(128);
+        let lookup = || {
+            Ok(json!({"id":"1234567a","project_id":"sGmHWmeL","files":[{"hashes":{"sha512":h}}]}))
+        };
+        let label = "1.1.1%2B1.17";
+        assert_eq!(
+            version_id(label, "sGmHWmeL", &h, lookup).as_deref(),
+            Some("1234567a")
+        );
+        assert!(version_id(label, "other", &h, lookup).is_none());
+        assert!(version_id(label, "sGmHWmeL", "bad", lookup).is_none());
+        assert_eq!(
+            version_id("a1234567", "p", &h, || panic!()).as_deref(),
+            Some("a1234567")
+        );
+    }
     #[test]
     fn optifine_import_is_local_pinned_and_version_checked() {
         let root = tempfile::tempdir().unwrap();
