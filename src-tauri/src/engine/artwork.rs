@@ -35,7 +35,7 @@ fn load(c: &Context, asset: Asset) -> Result<String> {
     let (hash, size) = asset;
     let key = format!("{}/{hash}", &hash[..2]);
     let response = net::checked(
-        c.http
+        c.http()?
             .get(format!("https://resources.download.minecraft.net/{key}"))
             .timeout(Duration::from_secs(10))
             .send(),
