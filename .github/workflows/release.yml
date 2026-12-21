@@ -2,6 +2,10 @@ name: Build Morn
 on:
   workflow_dispatch:
     inputs:
+      use_intel_mac:
+        description: Use an Intel Mac runner if Apple silicon runners are busy
+        type: boolean
+        default: false
       publish_preview:
         description: Publish the preview with signed in-app updates from main
         required: true
@@ -23,7 +27,7 @@ jobs:
           - os: windows
             runner: windows-latest
           - os: macos
-            runner: macos-15
+            runner: ${{ inputs.use_intel_mac && 'macos-15-intel' || 'macos-15' }}
           - os: linux
             runner: ubuntu-24.04
     runs-on: ${{ matrix.runner }}
