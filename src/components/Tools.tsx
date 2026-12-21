@@ -300,6 +300,24 @@ export function Settings({ data }: { data: Dashboard }) {
               </label>
             </div>)}
           {pane === "Launcher" && <>
+            {!!data.archived.length && (
+              <details className="box">
+                <summary className="cursor-pointer">Archived instances ({data.archived.length})</summary>
+                <p className="my-3">These are hidden from the library. Their files are still on this computer.</p>
+                {data.archived.map(item => (
+                  <div key={item.id} className="row my-2">
+                    <div className="min-w-0 grow">
+                      <b className="block truncate">{item.name}</b>
+                      <small>{item.loader} {item.version}</small>
+                    </div>
+                    <button className="soft" aria-label={"Restore " + item.name}
+                      onClick={async () => {
+                        if (await run("unarchive", item.id) !== undefined) notify(item.name + " restored to the library.")
+                      }}>Restore</button>
+                  </div>
+                ))}
+              </details>
+            )}
             <div className="box stack">
               <h2>Launcher folder</h2>
               <p className="select-text">{data.root}</p>
