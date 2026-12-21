@@ -2,6 +2,8 @@ use tauri::Manager;
 mod appearance;
 mod auth;
 mod engine;
+mod music;
+mod notes;
 
 pub fn run() {
     tauri::Builder::default()
@@ -10,7 +12,12 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_notification::init())
         .manage(engine::Work::default())
+        .manage(music::Spotify::default())
+        .manage(notes::Playing::default())
         .on_window_event(|window, event| {
+            if window.label() != "main" {
+                return;
+            }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 if window
                     .state::<engine::Work>()
@@ -35,6 +42,8 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            notes::show_notes,
+            music::spotify,
             appearance::read_appearance,
             appearance::save_appearance,
             engine::operate,
