@@ -105,9 +105,14 @@ export function raisedLayer(source: Mesh, rgba: Uint8ClampedArray) {
     const w = Math.round(Math.abs(du)*64), h = Math.round(Math.abs(dv)*64)
     if (!w || !h) continue
     col.divideScalar(w); row.divideScalar(h)
-    for (let x=0;x<w;x++) for (let y=0;y<h;y++) {
+    const alpha = (x: number, y: number) => {
+      if (x < 0 || x >= w || y < 0 || y >= h) return 0
       const u = uv.getX(f) + du*(x+.5)/w, v = uv.getY(f)+dv*(y+.5)/h
-      if (!rgba[4*(Math.floor(u*64)+64*Math.floor((1-v)*64))+3]) continue
+      return rgba[4*(Math.floor(u*64)+64*Math.floor((1-v)*64))+3]
+    }
+    for (let x=0;x<w;x++) for (let y=0;y<h;y++) {
+      if (!alpha(x,y)) continue
+      const u = uv.getX(f) + du*(x+.5)/w, v = uv.getY(f)+dv*(y+.5)/h
       const start = origin.clone().addScaledVector(col,x).addScaledVector(row,y)
       const corners = [start, start.clone().add(row), start.clone().add(row).add(col), start.clone().add(col)]
       const front = corners.map(p => p.clone().addScaledVector(normal,.23))
@@ -118,7 +123,10 @@ export function raisedLayer(source: Mesh, rgba: Uint8ClampedArray) {
         indices.push(b0,b0+1,b0+2,b0,b0+2,b0+3)
       }
       quad(front[0]!,front[1]!,front[2]!,front[3]!)
+      // Edges between solid pixels on the same UV face can never be seen.
+      const neighbors = [alpha(x-1,y), alpha(x,y+1), alpha(x+1,y), alpha(x,y-1)]
       for(let j=0;j<4;j++) {
+        if (neighbors[j] === 255) continue
         const next = (j+1)%4
         quad(front[j]!,rear[j]!,rear[next]!,front[next]!)
       }
