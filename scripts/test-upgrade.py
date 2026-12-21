@@ -124,6 +124,11 @@ for instance_id, _ in rows:
     if instance_id in expected_archive:
         continue
     folder = root / "launcher" / "instances" / instance_id
+    # The extra PVP row was inserted directly into SQLite, outside Morn's
+    # create-instance path. Populate the same directories as a real instance.
+    if kind == "exe":
+        for subdir in ("mods", "saves", "resourcepacks", "shaderpacks", "config"):
+            (folder / subdir).mkdir(parents=True, exist_ok=True)
     for test_file in (folder / "saves" / "Upgrade test" / "level.dat", folder / "mods" / "test.disabled"):
         test_file.parent.mkdir(exist_ok=True)
         test_file.write_bytes(instance_id.encode())
