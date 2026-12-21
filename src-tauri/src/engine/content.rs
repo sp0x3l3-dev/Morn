@@ -160,7 +160,7 @@ pub fn index(dir: &Path) -> Result<Index> {
     if !path.exists() {
         return Ok(Index::new());
     }
-    let entries: Index = serde_json::from_reader(fs::File::open(path)?)?;
+    let entries: Index = read_metadata(&path)?;
     for e in entries.values() {
         validate_path(&e.path)?;
         identifier(&e.project)?;
