@@ -2,8 +2,10 @@ mod artwork;
 mod content;
 mod extras;
 mod game;
+mod graphics;
 mod library;
 mod loaders;
+mod media;
 mod net;
 mod packs;
 pub mod shell;
@@ -91,8 +93,12 @@ fn directory(p: PathBuf) -> Result<PathBuf> {
     fs::create_dir_all(&p)?;
     Ok(p)
 }
+fn read_metadata<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T> {
+    let bytes = net::data(fs::File::open(path)?, 64 << 20)?;
+    Ok(serde_json::from_slice(&bytes)?)
+}
 fn read_json(p: &Path) -> Result<Value> {
-    Ok(serde_json::from_reader(fs::File::open(p)?)?)
+    read_metadata(p)
 }
 fn pick(app: &AppHandle, extensions: &[&str]) -> Result<PathBuf> {
     let path = app
@@ -221,6 +227,8 @@ pub struct Work {
     current: Mutex<Option<Arc<Job>>>,
     waiting: Mutex<Vec<(String, String)>>,
     pub tray: AtomicBool,
+    media: media::MediaChecks,
+    network: Mutex<Option<(String, reqwest::blocking::Client)>>,
 }
 struct Job {
     app: AppHandle,
@@ -308,7 +316,6 @@ struct Context {
     db: Connection,
     root: PathBuf,
     config: Settings,
-    http: reqwest::blocking::Client,
     job: Arc<Job>,
 }
 fn database(app: &AppHandle) -> Result<Connection> {
@@ -354,12 +361,10 @@ impl Context {
             PathBuf::from(&config.root)
         })?;
         library::migrate(&db, &root)?;
-        let http = net::client(&config.proxy)?;
         Ok(Self {
             app,
             db,
             root,
-            http,
             job,
             config,
         })
@@ -477,6 +482,8 @@ pub enum Action {
     Update,
     Rollback,
     Performance,
+    Graphics,
+    TuneGraphics,
     Export,
     Import,
     Share,
@@ -571,6 +578,8 @@ impl Context {
                         self.save(&i)?;
                     }
                     Folder => open::that(dir)?,
+                    Graphics => return graphics::preview(&dir),
+                    TuneGraphics => return graphics::apply(&dir, a),
                     Launch => return game::start(self, &mut i, game::Mode::Play, a),
                     Prepare => return game::start(self, &mut i, game::Mode::Prepare, a),
                     #[cfg(debug_assertions)]
@@ -633,6 +642,7 @@ pub async fn operate(app: AppHandle, request: Request) -> Result<Value, String> 
             | Search
             | Project
             | Content
+            | Graphics
             | Worlds
             | Logs
             | Ping
@@ -666,12 +676,12 @@ pub async fn operate(app: AppHandle, request: Request) -> Result<Value, String> 
             .lock()
             .unwrap()
             .push((key.clone(), label.clone()));
-        let _ = app.emit("morn-state", ());
+        let _ = app.emit("morn-activity", ());
         let guard = work.gate.clone().lock_owned().await;
         work.waiting.lock().unwrap().retain(|(k, _)| *k != key);
         *work.current.lock().unwrap() = Some(job.clone());
         job.phase(&label);
-        let _ = app.emit("morn-state", ());
+        let _ = app.emit("morn-activity", ());
         Some(guard)
     };
     let handle = app.clone();
@@ -842,6 +852,8 @@ mod contracts {
             "update",
             "rollback",
             "performance",
+            "graphics",
+            "tuneGraphics",
             "export",
             "import",
             "share",
