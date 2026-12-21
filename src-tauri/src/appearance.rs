@@ -5,17 +5,16 @@ use tauri::{AppHandle, Manager};
 
 #[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
-enum Look {
-    Rose,
-    Hot,
-    Blush,
+enum Mode {
+    Dark,
+    Light,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Appearance {
-    logo: Look,
-    accent: Look,
+    mode: Mode,
+    warm: bool,
 }
 
 pub(crate) fn open(app: &AppHandle) -> Result<Connection, String> {
@@ -44,7 +43,7 @@ fn initialize(conn: &Connection) -> rusqlite::Result<()> {
 fn read(conn: &Connection) -> Result<Option<Appearance>, String> {
     let value: Option<String> = conn
         .query_row(
-            "SELECT value FROM settings WHERE key = 'appearance'",
+            "SELECT value FROM settings WHERE key = 'display-v2'",
             [],
             |row| row.get(0),
         )
@@ -52,8 +51,9 @@ fn read(conn: &Connection) -> Result<Option<Appearance>, String> {
         .map_err(|_| "Morn could not read the saved appearance.")?;
     value
         .map(|json| {
-            serde_json::from_str(&json)
-                .map_err(|_| "The saved appearance is invalid. Choose a new look.".to_owned())
+            serde_json::from_str(&json).map_err(|_| {
+                "The saved appearance is invalid. Choose a display mode in Settings.".to_owned()
+            })
         })
         .transpose()
 }
@@ -62,7 +62,7 @@ fn write(conn: &Connection, appearance: Appearance) -> Result<(), String> {
     let json = serde_json::to_string(&appearance)
         .map_err(|_| "Morn could not encode the selected appearance.")?;
     conn.execute(
-        "INSERT INTO settings (key, value) VALUES ('appearance', ?1)
+        "INSERT INTO settings (key, value) VALUES ('display-v2', ?1)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value",
         params![json],
     )
@@ -89,13 +89,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn all_looks_round_trip_without_growing_the_table() {
+    fn all_display_modes_round_trip_without_growing_the_table() {
         let db = Connection::open_in_memory().unwrap();
         initialize(&db).unwrap();
         assert_eq!(read(&db).unwrap(), None);
-        for logo in [Look::Rose, Look::Hot, Look::Blush] {
-            for accent in [Look::Rose, Look::Hot, Look::Blush] {
-                let next = Appearance { logo, accent };
+        for mode in [Mode::Dark, Mode::Light] {
+            for warm in [false, true] {
+                let next = Appearance { mode, warm };
                 write(&db, next).unwrap();
                 assert_eq!(read(&db).unwrap(), Some(next));
             }
@@ -117,8 +117,8 @@ mod tests {
                 .as_nanos()
         ));
         let saved = Appearance {
-            logo: Look::Blush,
-            accent: Look::Rose,
+            mode: Mode::Light,
+            warm: true,
         };
         {
             let db = Connection::open(&path).unwrap();
@@ -134,9 +134,33 @@ mod tests {
     }
 
     #[test]
+    fn old_brand_preferences_are_ignored_and_preserved() {
+        let db = Connection::open_in_memory().unwrap();
+        initialize(&db).unwrap();
+        let prior = r#"{"logo":"rose","accent":"blush"}"#;
+        db.execute("INSERT INTO settings VALUES ('appearance', ?1)", [prior])
+            .unwrap();
+        assert_eq!(read(&db).unwrap(), None);
+        let new = Appearance {
+            mode: Mode::Dark,
+            warm: true,
+        };
+        write(&db, new).unwrap();
+        let old: String = db
+            .query_row(
+                "SELECT value FROM settings WHERE key = 'appearance'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(old, prior);
+        assert_eq!(read(&db).unwrap(), Some(new));
+    }
+
+    #[test]
     fn accepts_the_frontend_shape_and_rejects_unknown_values() {
-        let good = r#"{"logo":"hot","accent":"blush"}"#;
-        let bad = r#"{"logo":"hot","accent":"purple"}"#;
+        let good = r#"{"mode":"light","warm":true}"#;
+        let bad = r#"{"mode":"blue","warm":false}"#;
         let look = serde_json::from_str::<Appearance>(good).unwrap();
         assert_eq!(serde_json::to_string(&look).unwrap(), good);
         assert!(serde_json::from_str::<Appearance>(bad).is_err());
