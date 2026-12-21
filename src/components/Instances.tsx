@@ -619,6 +619,18 @@ export function Detail({ i }: { i: Instance }) {
               Share code
             </button>
             <button
+              className="soft"
+              title="Remove from the library without deleting files"
+              onClick={async () => {
+                if (await run("archive", i.id) !== undefined) {
+                  go("Instances")
+                  notify(i.name + " archived. Restore it in Settings → Launcher.")
+                }
+              }}
+            >
+              Archive
+            </button>
+            <button
               className="soft danger"
               onClick={async () => {
                 if (
