@@ -4,7 +4,7 @@ A desktop launcher for Minecraft Java Edition built with Tauri 2, Rust, React an
 
 **Development preview.** This build has no registered Microsoft app ID. Live sign-in and gameplay still need verification. Use a separate instance and keep independent world backups. Only install trusted mods or launch hooks.
 
-![Morn Home](site/home.png)
+![Morn Home](site/home.svg)
 
 ## License and branding
 
