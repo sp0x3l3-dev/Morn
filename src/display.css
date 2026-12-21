@@ -1,0 +1,78 @@
+main[data-page="Settings"] .page, main[data-page="Skins"] .page,
+main[data-page="Downloads"] .page, main[data-page="Servers"] .page { max-width: 1120px }
+.surface.page > *, .surface.stack > *, .surface .pair > *, .surface .stack > * { min-width: 0 }
+.settings-layout, .discovery { display: grid; grid-template-columns: 206px minmax(0, 1fr); align-items: start; gap: 22px }
+.section-nav, .surface .filters { display: flex; flex-direction: column; gap: 5px; position: sticky; top: 14px }
+.section-nav button {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  font-weight: 550;
+  color: var(--muted);
+}
+.section-nav button:hover { background: var(--tile); color: var(--ink) }
+.section-nav button[aria-pressed=true] { color: var(--active); background: var(--tint) }
+.surface .display-preferences { padding: 22px; gap: 7px }
+.display-preferences .pair { margin: 14px 0 18px; gap: 18px }
+.mode-option { display: block; text-align: left; border: 2px solid var(--line); padding: 6px; border-radius: 15px }
+.mode-option:hover { border-color: var(--muted) }
+.mode-option[aria-pressed=true] { border-color: var(--accent); background: var(--tint) }
+.mode-option .row { font-weight: 630; padding: 9px 7px 4px }
+.mode-option .ml-auto { color: var(--active) }
+.mode-preview {
+  --mini-base: #19191f;
+  --mini-bar: #0f0f13;
+  --mini-panel: #34343d;
+  display: grid;
+  grid-template-columns: 12% 1fr 1fr;
+  grid-template-rows: 14% 1fr 27%;
+  background: var(--mini-base);
+  height: clamp(98px,12vw,158px);
+  gap: 6px;
+  padding: 0 7px 7px 0;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+.mode-preview.light { --mini-base: #f1f2f6; --mini-bar: white; --mini-panel: white }
+.mode-preview i { background: var(--mini-panel); border-radius: 5px }
+.mode-preview i:first-child { grid-area: 1/1/4/2; margin-bottom: -7px; background: var(--mini-bar); border-radius: 0 }
+.mode-preview i:first-child::before { content: ""; display: block; width: 50%; aspect-ratio: 1; border-radius: 25%; margin: 10px auto; background: var(--brand) }
+.mode-preview i:nth-child(2) { grid-column: 2 / -1; background: var(--mini-bar); margin-inline: -6px -7px; border-radius: 0 }
+.mode-preview i:nth-child(3) { grid-column: 2 / -1; background: linear-gradient(90deg,#241a39,transparent), url("./art/valley.svg") right center / cover }
+.comfort { border-top: var(--edge); padding: 20px 0 0; gap: 15px }
+.comfort > svg { color: var(--sun); flex: none }
+.comfort p { margin-top: 3px; font-size: 12.5px }
+.switch { display: flex; align-items: center; flex: none; background: var(--hover); width: 44px; padding: 3px; border-radius: 20px; border: var(--edge) }
+.switch i { width: 18px; height: 18px; background: var(--muted); border-radius: 50%; transition: transform .17s }
+.switch[aria-checked=true] { background: var(--accent) }
+.switch[aria-checked=true] i { background: var(--on-accent); transform: translateX(18px) }
+.surface .filters { align-items: stretch; gap: 7px }
+.filters > span { margin-top: 7px; color: var(--muted); font-size: 12px; font-weight: 560 }
+.surface .filters select { padding: 8px; font-size: 12px }
+.surface .filters .soft { margin-top: 10px }
+.surface .downloads-count { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums }
+.surface .detail-head { gap: 16px; padding: 7px 0 }
+.detail-head .block-icon { width: 64px; height: 64px }
+.surface.page .stack .box p { user-select: text }
+.surface .console { height: clamp(200px, 45vh, 720px) }
+:root[data-mode=light] .console { background: var(--panel); color: var(--ink) }
+:root[data-mode=light] .console [data-level=warn] { color: #905104 }
+:root[data-mode=light] .console [data-level=error], :root[data-mode=light] .console [data-level=fatal] { color: var(--warning) }
+:root[data-mode=light] .console [data-level=debug] { color: var(--muted) }
+@media (max-height: 600px) { .surface .filters { position: static } }
+@media (max-width: 960px) {
+  .settings-layout, .discovery { grid-template-columns: 170px minmax(0, 1fr); gap: 14px }
+  .surface .downloads-count { display: none }
+  .surface .project { gap: 10px; padding: 12px }
+  .surface .display-preferences { padding: 16px }
+  .display-preferences .pair { gap: 10px }
+}
+
+@media (max-height: 610px) {
+  .surface.popup { max-height: calc(100vh - 28px) }
+  .surface.popup .inside { padding: 16px 20px; gap: 8px }
+  .surface.popup .stack { gap: 9px }
+}
