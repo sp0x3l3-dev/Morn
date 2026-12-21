@@ -24,3 +24,17 @@ it("starts with a vanilla profile and no user-supplied code",()=>{
   const i=defaults()
   expect([i.loader,i.pre,i.post,i.jvm,i.java,i.env]).toEqual(["Vanilla","","","","",""])
 })
+
+it("installs a pack with an empty library and no target loader",async()=>{
+  vi.mocked(invoke).mockResolvedValueOnce("new-id").mockResolvedValueOnce({instances:[]})
+  const args={project:"1KVo5zza",version:"K0lc692U"}
+  expect(await run("installPack","",args)).toBe("new-id")
+  expect(invoke).toHaveBeenCalledWith("operate",{request:{action:"installPack",id:"",args}})
+})
+
+it("requests an explicit OptiFine loader build without exposing a local path",async()=>{
+  vi.mocked(invoke).mockResolvedValueOnce("new-id").mockResolvedValueOnce({instances:[]})
+  const args={version:"1.21.11",loader:"Forge" as const,loaderVersion:"61.0.8"}
+  expect(await run("importOptifine","",args)).toBe("new-id")
+  expect(invoke).toHaveBeenCalledWith("operate",{request:{action:"importOptifine",id:"",args}})
+})
