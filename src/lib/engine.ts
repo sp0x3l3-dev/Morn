@@ -32,6 +32,7 @@ export type DemoPreview = {
 }
 export type Dashboard = {
   instances: Instance[]
+  archived: Pick<Instance, "id" | "name" | "loader" | "version">[]
   root: string
   settings: Config
   queue: [string, string][]
@@ -78,6 +79,7 @@ type Empty = Record<string, never>
 type OnePath = { path: string }
 type Queries = {
   dashboard: [Empty, Dashboard]
+  artwork: [{ kind: "sunset" | "grove" | "grass" | "dirt" }, string]
   versions: [Empty, { id: string; type: string }[]]
   loaders: [{ loader: string; version: string }, string[]]
   search: [
@@ -103,6 +105,8 @@ type Queries = {
 type Results = Queries & {
   create: [Instance, string]
   edit: [Instance, string]
+  archive: [Empty, null]
+  unarchive: [Empty, null]
   delete: [Empty, null]
   clone: [Empty, string]
   icon: [Empty, null]
@@ -179,6 +183,18 @@ export function useRead<K extends keyof Queries>(
     refetchInterval:
       action === "dashboard" ? (q) => ((q.state.data as Dashboard | undefined)?.job ? 1800 : 30000) : false,
   })
+}
+export function useArtwork(kind: Queries["artwork"][0]["kind"], enabled = true) {
+  return useQuery({
+    queryKey: ["minecraft-artwork", kind],
+    queryFn: () => call("artwork", "", { kind }),
+    staleTime: Infinity,
+    gcTime: 30 * 60 * 1000,
+    networkMode: "always",
+    enabled,
+    retry: false,
+    refetchOnWindowFocus: false,
+  }).data
 }
 export function useDashboard() {
   return useRead("dashboard", "", {})
