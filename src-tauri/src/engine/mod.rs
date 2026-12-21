@@ -1,6 +1,8 @@
+mod artwork;
 mod content;
 mod extras;
 mod game;
+mod library;
 mod loaders;
 mod net;
 mod packs;
@@ -109,7 +111,7 @@ fn pick(app: &AppHandle, extensions: &[&str]) -> Result<PathBuf> {
     Ok(path)
 }
 
-#[derive(Clone, Deserialize, Serialize, Default)]
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize, Default)]
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 struct Instance {
     id: String,
@@ -313,6 +315,7 @@ fn database(app: &AppHandle) -> Result<Connection> {
     let db = appearance::open(app).map_err(anyhow::Error::msg)?;
     db.execute_batch(
         "CREATE TABLE IF NOT EXISTS instances(id TEXT PRIMARY KEY, body TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS archived_instances(id TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS web_cache(url TEXT PRIMARY KEY, stamp INTEGER,bytes BLOB);
     CREATE TABLE IF NOT EXISTS history(stamp INTEGER,label TEXT, result TEXT);
     CREATE TABLE IF NOT EXISTS skins(id TEXT PRIMARY KEY,body TEXT);
@@ -333,7 +336,7 @@ fn settings(db: &Connection) -> Result<Settings> {
         .unwrap_or_default())
 }
 fn all(db: &Connection) -> Result<Vec<Instance>> {
-    let mut stmt = db.prepare("SELECT body FROM instances ORDER BY rowid")?;
+    let mut stmt = db.prepare("SELECT body FROM instances WHERE id NOT IN (SELECT id FROM archived_instances) ORDER BY rowid")?;
     let rows = stmt.query_map([], |r| r.get::<_, String>(0))?;
     let mut list: Vec<Instance> = rows
         .map(|r| Ok(serde_json::from_str(&r?)?))
@@ -350,6 +353,7 @@ impl Context {
         } else {
             PathBuf::from(&config.root)
         })?;
+        library::migrate(&db, &root)?;
         let http = net::client(&config.proxy)?;
         Ok(Self {
             app,
@@ -364,7 +368,7 @@ impl Context {
         Uuid::parse_str(id)?;
         let s: String = self
             .db
-            .query_row("SELECT body FROM instances WHERE id=?1", [id], |r| r.get(0))
+            .query_row("SELECT body FROM instances WHERE id=?1 AND id NOT IN (SELECT id FROM archived_instances)", [id], |r| r.get(0))
             .context("Select an instance first")?;
         let instance: Instance = serde_json::from_str(&s)?;
         ensure!(instance.id == id, "Invalid instance record");
@@ -435,7 +439,7 @@ impl Context {
             .as_ref()
             .map(|j| (j.key.clone(), j.metrics.lock().unwrap().clone()));
         Ok(
-            json!({"instances":entries,"settings":self.config,"root":self.root,"history":history,"queue":queue,"job":metrics,"discordConfigured":option_env!("MORN_DISCORD_ID").is_some(),"support":option_env!("MORN_REPOSITORY").is_some(),"launcherVersion":env!("CARGO_PKG_VERSION"),"updater":updates::enabled()}),
+            json!({"instances":entries,"archived":library::archived(&self.db)?,"settings":self.config,"root":self.root,"history":history,"queue":queue,"job":metrics,"discordConfigured":option_env!("MORN_DISCORD_ID").is_some(),"support":option_env!("MORN_REPOSITORY").is_some(),"launcherVersion":env!("CARGO_PKG_VERSION"),"updater":updates::enabled()}),
         )
     }
 }
@@ -443,6 +447,9 @@ impl Context {
 #[serde(rename_all = "camelCase")]
 pub enum Action {
     Dashboard,
+    Artwork,
+    Archive,
+    Unarchive,
     Versions,
     Loaders,
     Create,
@@ -501,6 +508,10 @@ impl Context {
         let a = &r.args;
         match r.action {
             Dashboard => return self.dashboard(),
+            Artwork => return artwork::get(self, string(a, "kind")?),
+            Archive | Unarchive => {
+                library::set_archived(&self.db, &r.id, matches!(r.action, Archive))?
+            }
             Versions => return game::versions(self),
             Loaders => return loaders::versions(self, string(a, "loader")?, string(a, "version")?),
             Settings => self.configure(serde_json::from_value(a.clone())?)?,
@@ -616,6 +627,7 @@ pub async fn operate(app: AppHandle, request: Request) -> Result<Value, String> 
     let fast = matches!(
         request.action,
         Dashboard
+            | Artwork
             | Versions
             | Loaders
             | Search
@@ -801,6 +813,9 @@ mod contracts {
     fn endpoint_names_are_accepted() {
         for op in [
             "dashboard",
+            "artwork",
+            "archive",
+            "unarchive",
             "versions",
             "loaders",
             "create",
