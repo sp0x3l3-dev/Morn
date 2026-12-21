@@ -66,6 +66,9 @@ describe("3D wardrobe", () => {
       const mesh = raisedLayer(sleeve,pixels)
       expect(mesh.getAttribute("position").count).toBe(20)
       expect(mesh.getAttribute("normal").array.every(Number.isFinite)).toBe(true)
+      pixels[4*(64*36+45)+3]=255
+      // Two touching voxels have two top faces and six exposed edges.
+      expect(raisedLayer(sleeve,pixels).getAttribute("position").count).toBe(32)
     }
   })
 })
