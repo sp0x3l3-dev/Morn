@@ -2,6 +2,10 @@ name: Verify Morn installers
 on:
   workflow_dispatch:
     inputs:
+      use_intel_mac:
+        description: Use an Intel Mac runner if Apple silicon runners are busy
+        type: boolean
+        default: false
       release_tag:
         description: Published Morn release tag to test
         type: string
@@ -21,7 +25,7 @@ jobs:
             asset: windows-x64.exe
           - runner: ubuntu-24.04
             asset: linux-x64.deb
-          - runner: macos-15
+          - runner: ${{ inputs.use_intel_mac && 'macos-15-intel' || 'macos-15' }}
             asset: macos-universal.dmg
     steps:
       - name: Download release and validate checksum
