@@ -77,6 +77,7 @@ type FileList = { files: { path: string; project: string | null; locked: boolean
 type Worlds = { worlds: string[]; backups: { key: string; world: string; time: number }[] }
 type Empty = Record<string, never>
 type OnePath = { path: string }
+export type Finding = { title: string; line: string; fix: string }
 type Queries = {
   dashboard: [Empty, Dashboard]
   artwork: [{ kind: "sunset" | "grove" | "grass" | "dirt" }, string]
@@ -98,8 +99,12 @@ type Queries = {
   content: [Empty, FileList]
   worlds: [Empty, Worlds]
   updates: [Empty, string[][]]
-  logs: [Empty, { log: string; crash: string; hints: string[] }]
+  logs: [Empty, { log: string; crash: string; hints: Finding[] }]
   skins: [Empty, Skin[]]
+  skinTexture: [
+    { kind: "skin" | "cape"; texture: string; revision: string },
+    { image: string; variant: Skin["variant"] | null },
+  ]
   ping: [{ server: string }, { ms: number; online: number; max: number; motd: string }]
 }
 type Results = Queries & {
@@ -231,6 +236,7 @@ export function useEvents() {
   }, [data, selected])
   useEffect(() => {
     const subscriptions = [
+      listen("morn-notes-unavailable", () => useUi.getState().notify("Ctrl+Shift+N is busy. Open Notes from the game progress bar.")),
       listen<string>("morn-backup-error", ({ payload }) => useUi.getState().notify(payload)),
       listen("morn-state", () => {
         void client.invalidateQueries({ queryKey: ["morn"] })
