@@ -264,9 +264,81 @@ fn inventory(dir: &Path, map: &Index) -> Result<Value> {
     }
     Ok(json!({"files":list,"warnings":warnings}))
 }
+// A universal release may list dependencies for all its loaders together.
+// Exclude only edges demonstrably meant for another supported loader. An
+// absent game build, a conflicting pin, or unknown metadata is not an exemption.
+fn loader_dependencies(
+    v: &mut Value,
+    targets: &[String],
+    mut metadata: impl FnMut(&str) -> Result<Value>,
+) -> Result<()> {
+    let supported: HashSet<String> = ids(&v["loaders"])
+        .filter(|l| matches!(*l, "fabric" | "quilt" | "forge" | "neoforge"))
+        .map(str::to_owned)
+        .collect();
+    if !targets.iter().any(|l| supported.contains(l))
+        || supported.iter().all(|l| targets.contains(l))
+    {
+        return Ok(());
+    }
+    let Some(deps) = v.get_mut("dependencies").and_then(Value::as_array_mut) else {
+        return Ok(());
+    };
+    let mut keep = Vec::with_capacity(deps.len());
+    for mut dep in std::mem::take(deps) {
+        if dep["dependency_type"] == "required" || dep["dependency_type"] == "incompatible" {
+            if dep["project_id"].as_str().is_none() {
+                if let Some(pin) = dep["version_id"].as_str() {
+                    let pinned = metadata(&format!("version/{}", identifier(pin)?))?;
+                    ensure!(
+                        pinned["id"] == pin,
+                        "Dependency version changed. Retry the sync."
+                    );
+                    dep["project_id"] = json!(string(&pinned, "project_id")?);
+                }
+            }
+            if let Some(id) = dep["project_id"].as_str() {
+                let project = metadata(&format!("project/{}", identifier(id)?))?;
+                ensure!(
+                    project["id"] == id,
+                    "Dependency project changed. Retry the sync."
+                );
+                let mut matches_target = false;
+                let mut matches_other = false;
+                for loader in ids(&project["loaders"]) {
+                    if targets.iter().any(|t| t == loader) {
+                        matches_target = true;
+                    } else if supported.contains(loader) {
+                        matches_other = true;
+                    }
+                }
+                if matches_other && !matches_target {
+                    continue;
+                }
+            }
+        }
+        keep.push(dep);
+    }
+    *deps = keep;
+    Ok(())
+}
+
 fn release(c: &Context, i: &Instance, project: &str, pin: &str, kind: &str) -> Result<Value> {
-    let v = if pin.is_empty() {
-        best(&matching(c, i, project, kind)?)?.clone()
+    let mut v = if pin.is_empty() {
+        let choices = matching(c, i, project, kind)?;
+        if items(&choices).is_empty() {
+            let name = c
+                .json(&format!("{API}/project/{project}"), 600)
+                .ok()
+                .and_then(|p| p["title"].as_str().map(str::to_owned))
+                .unwrap_or_else(|| project.to_owned());
+            bail!(
+                "{name} has no matching release for {} {}",
+                i.loader,
+                i.version
+            );
+        }
+        best(&choices)?.clone()
     } else {
         c.json(&format!("{API}/version/{}", identifier(pin)?), 600)?
     };
@@ -276,6 +348,14 @@ fn release(c: &Context, i: &Instance, project: &str, pin: &str, kind: &str) -> R
             && (targets.is_empty() || ids(&v["loaders"]).any(|l| targets.iter().any(|t| t == l))),
         "Incompatible game or loader for {project}"
     );
+    if kind == "mod" {
+        let name = v["name"].as_str().unwrap_or(project).to_owned();
+        loader_dependencies(&mut v, &targets, |path| {
+            c.job.check()?;
+            c.json(&format!("{API}/{path}"), 600)
+        })
+        .with_context(|| format!("Could not check loader dependencies for {name}"))?;
+    }
     Ok(v)
 }
 type Plan = (String, String, String);
@@ -602,6 +682,91 @@ pub fn run(c: &Context, i: &mut Instance, r: &Request) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn universal_jar_only_requires_libraries_for_the_selected_loader() -> Result<()> {
+        // Zoomify 2.17.2 for 26.3 declares both Kotlin libraries on one release.
+        let zoom = json!({"loaders":["fabric","neoforge"], "dependencies":[
+            {"project_id":"1vrSzlao","dependency_type":"required"},
+            {"project_id":"Ha28R6CL","dependency_type":"required"},
+            {"project_id":"1eAoo2KR","dependency_type":"required"},
+            {"project_id":"mOgUt4GM","dependency_type":"optional"},
+            {"project_id":"P7dR8mSH","dependency_type":"required"}
+        ]});
+        for (target, expected) in [
+            ("Fabric", vec!["Ha28R6CL", "1eAoo2KR", "P7dR8mSH"]),
+            ("Quilt", vec!["Ha28R6CL", "1eAoo2KR", "P7dR8mSH"]),
+            ("NeoForge", vec!["1vrSzlao", "1eAoo2KR"]),
+        ] {
+            let instance = Instance {
+                loader: target.into(),
+                ..Default::default()
+            };
+            let mut v = zoom.clone();
+            loader_dependencies(&mut v, &compatible(&instance, "mod"), |path| {
+                let id = path.strip_prefix("project/").unwrap();
+                let loaders = match id {
+                    "1vrSzlao" => vec!["forge", "neoforge"],
+                    "Ha28R6CL" | "P7dR8mSH" => vec!["fabric"],
+                    "1eAoo2KR" => vec!["neoforge", "fabric", "quilt", "forge"],
+                    _ => panic!("Optional projects do not need a lookup"),
+                };
+                Ok(json!({"id":id,"loaders":loaders}))
+            })?;
+            let required: Vec<_> = items(&v["dependencies"])
+                .iter()
+                .filter(|d| d["dependency_type"] == "required")
+                .map(|d| d["project_id"].as_str().unwrap())
+                .collect();
+            assert_eq!(required, expected);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn unknown_or_unrelated_loader_metadata_does_not_drop_a_requirement() -> Result<()> {
+        let base = json!({"loaders":["fabric","neoforge"],"dependencies":[
+            {"project_id":"unknown","dependency_type":"required"},
+            {"project_id":"other","dependency_type":"required"},
+            {"project_id":"common","version_id":"pinned","dependency_type":"required"}
+        ]});
+        let mut v = base.clone();
+        loader_dependencies(&mut v, &["fabric".into()], |path| match path {
+            "project/unknown" => Ok(json!({"id":"unknown"})),
+            "project/other" => Ok(json!({"id":"other","loaders":["forge"]})),
+            "project/common" => Ok(json!({"id":"common","loaders":["fabric","neoforge"]})),
+            _ => bail!("Unexpected metadata lookup"),
+        })?;
+        assert_eq!(v, base);
+        assert!(loader_dependencies(&mut v, &["fabric".into()], |_| bail!("offline")).is_err());
+        let mut single = base.clone();
+        single["loaders"] = json!(["fabric"]);
+        loader_dependencies(&mut single, &["fabric".into()], |_| {
+            bail!("unnecessary lookup")
+        })?;
+        assert_eq!(single["dependencies"], base["dependencies"]);
+        Ok(())
+    }
+
+    #[test]
+    fn version_only_dependencies_are_scoped_without_losing_pins() -> Result<()> {
+        let mut v = json!({"loaders":["fabric","neoforge"],"dependencies":[
+            {"version_id":"pinned","dependency_type":"required"},
+            {"project_id":"other","dependency_type":"incompatible"}
+        ]});
+        loader_dependencies(&mut v, &["fabric".into()], |path| match path {
+            "version/pinned" => Ok(json!({"id":"pinned","project_id":"library"})),
+            "project/library" => Ok(json!({"id":"library","loaders":["fabric"]})),
+            "project/other" => Ok(json!({"id":"other","loaders":["neoforge"]})),
+            _ => bail!("Unexpected metadata lookup"),
+        })?;
+        assert_eq!(
+            v["dependencies"],
+            json!([
+                {"version_id":"pinned","project_id":"library","dependency_type":"required"}
+            ])
+        );
+        Ok(())
+    }
     #[test]
     fn pack_install_checks_project_extension_origin_and_hash() {
         let p = json!({"id":"1KVo5zza","project_type":"modpack"});
