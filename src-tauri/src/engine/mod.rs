@@ -539,9 +539,16 @@ impl Context {
                     i.icon.clear()
                 } else {
                     let old = self.instance(&r.id)?;
-                    i.id = old.id;
+                    i.id.clone_from(&old.id);
                     i.last_played = old.last_played;
-                    i.icon = old.icon;
+                    i.icon.clone_from(&old.icon);
+                    if old.version != i.version
+                        || old.loader != i.loader
+                        || old.loader_version != i.loader_version
+                    {
+                        content::retarget::sync(self, &old, &i)?;
+                        return Ok(json!(i.id));
+                    }
                 }
                 self.save(&i)?;
                 return Ok(json!(i.id));
