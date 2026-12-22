@@ -204,7 +204,11 @@ fn plan(
                 if needs {
                     entry.requires.push(project.clone());
                     if !disabled {
-                        if !build.is_empty() {
+                        let use_locked_sodium = target.loader == "Fabric"
+                            && id == sodium::IRIS
+                            && project == sodium::SODIUM
+                            && locks.contains_key(&project);
+                        if !build.is_empty() && !use_locked_sodium {
                             pin(&mut required, &project, identifier(build)?)?;
                         }
                         queue.push_back(project);
@@ -365,7 +369,6 @@ pub(in crate::engine) fn sync(c: &Context, old: &Instance, target: &Instance) ->
     let mut managed = original.clone();
     managed.retain(|_, e| !e.path.starts_with("mods/"));
     let mut downloads = Vec::new();
-    let mut after = Hashes::new();
     for (id, e) in mods {
         c.job.check()?;
         ensure!(
@@ -382,14 +385,19 @@ pub(in crate::engine) fn sync(c: &Context, old: &Instance, target: &Instance) ->
         } else {
             downloads.push(FileSpec::new(&e.url, path, &e.hash, 0)?);
         }
-        after.insert(e.path.clone(), e.hash.clone());
         managed.insert(id, e);
     }
     inspect(&managed)?;
-    write(stage, &managed)?;
     if !downloads.is_empty() {
         c.download("Verifying compatible mods", downloads)?;
     }
+    sodium::reconcile(c, target, &dir, stage, &mut managed, false)?;
+    let after = managed
+        .values()
+        .filter(|e| e.kind == "mod")
+        .map(|e| (e.path.clone(), e.hash.clone()))
+        .collect();
+    write(stage, &managed)?;
     c.job.phase("Applying mod versions");
     c.job.check()?;
     ensure!(
