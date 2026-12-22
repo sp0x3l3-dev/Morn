@@ -1,8 +1,12 @@
-## Morn 0.9.5 · Performance and Skins
+## Morn 0.9.6 · Switch Minecraft versions with your mods
 
-- Open an instance and choose **Content → Performance** to preview the optional **FPS boost**. It can reduce render distance and particles, and turn off clouds and entity shadows. Use **Restore settings** in the same panel to undo it. Your later in-game edits take priority. Updating alone leaves your video settings unchanged.
-- Repeat launches reuse verification results for unchanged Minecraft sounds and textures for up to four hours while Morn is open. **Prepare** forces a fresh check. The launcher also reads large asset indexes more efficiently and groups log messages.
-- The Skins stage has a solid, angular Morn logo with a floating cube. It draws fewer hidden faces and pauses animations when the window loses focus.
+Open your instance, go to **Options**, choose the Minecraft version and loader, then click **Save & sync mods**. Morn looks for matching Modrinth builds even when you switch to an older version. Disabled mods stay disabled. Required dependencies are checked too.
+
+- Morn checks local JARs and ZIPs by sending their SHA-512 hashes to Modrinth. Your files stay on your device.
+- If a mod is unknown, unavailable, locked to an incompatible build or in conflict, Morn stops before replacing the set. Resolve the named issue and retry. It never silently drops mods.
+- To reverse the switch before making another content change, use **Content → Undo last change**. This restores the previous mods and game and loader versions together.
+
+Back up worlds first. Changing mods does not convert worlds. Opening a newer save in an older game can damage it. Modrinth lists compatibility by Minecraft version and loader family. Individual loader builds or mod combinations may still need testing.
 
 ## Update your current installation
 
