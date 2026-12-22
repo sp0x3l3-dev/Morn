@@ -1,12 +1,12 @@
-## Morn 0.9.6 · Switch Minecraft versions with your mods
+## Morn 0.9.7 · Fix for universal mods on Fabric and NeoForge
 
-Open your instance, go to **Options**, choose the Minecraft version and loader, then click **Save & sync mods**. Morn looks for matching Modrinth builds even when you switch to an older version. Disabled mods stay disabled. Required dependencies are checked too.
+If switching to Fabric 26.3 stopped at KotlinLangForge (1vrSzlao), update Morn and retry **Options → Save & sync mods**. You can keep Zoomify installed.
 
-- Morn checks local JARs and ZIPs by sending their SHA-512 hashes to Modrinth. Your files stay on your device.
-- If a mod is unknown, unavailable, locked to an incompatible build or in conflict, Morn stops before replacing the set. Resolve the named issue and retry. It never silently drops mods.
-- To reverse the switch before making another content change, use **Content → Undo last change**. This restores the previous mods and game and loader versions together.
+- Some universal mods list required libraries for several loaders in one release. Morn now checks which libraries apply to your loader when installing, updating or switching Minecraft versions.
+- Zoomify on Fabric 26.3 keeps Fabric Language Kotlin, Fabric API and the Fabric build of YACL. On NeoForge, Morn selects KotlinLangForge and the NeoForge build of YACL.
+- If a required library has no compatible build, the error identifies the requesting mod and shows the library name when available. Version locks and missing builds still protect your current setup.
 
-Back up worlds first. Changing mods does not convert worlds. Opening a newer save in an older game can damage it. Modrinth lists compatibility by Minecraft version and loader family. Individual loader builds or mod combinations may still need testing.
+Back up your worlds before switching Minecraft versions. Opening newer worlds in older versions can damage them.
 
 ## Update your current installation
 
