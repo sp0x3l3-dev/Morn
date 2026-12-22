@@ -1,3 +1,4 @@
+pub(super) mod retarget;
 use super::*;
 use std::collections::{BTreeMap, HashSet, VecDeque};
 const API: &str = "https://api.modrinth.com/v2";
@@ -142,7 +143,7 @@ fn primary(v: &Value) -> Result<&Value> {
         .or_else(|| files.first())
         .context("Version has no downloadable file")
 }
-#[derive(Default, Serialize, Deserialize, Clone)]
+#[derive(Default, Serialize, Deserialize, Clone, PartialEq)]
 pub struct Entry {
     pub project: String,
     pub version: String,
@@ -437,7 +438,11 @@ pub fn run(c: &Context, i: &mut Instance, r: &Request) -> Result<Value> {
         Action::Content => return inventory(&dir, &map),
         Action::Updates => return Ok(json!(changes(c, i, &map)?)),
         Action::Rollback => {
-            let rollback = c.root.join("rollback").join(&i.id);
+            let rollback = safe(&c.root, &format!("rollback/{}", i.id))?;
+            if rollback.join("sync.json").exists() {
+                retarget::undo(c, i, &rollback)?;
+                return Ok(Value::Null);
+            }
             ensure!(
                 rollback.join(".morn-content.json").exists(),
                 "No saved changes to undo"
