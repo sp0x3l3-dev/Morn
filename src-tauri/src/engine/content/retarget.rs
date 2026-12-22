@@ -136,12 +136,18 @@ fn plan(
             if let std::collections::btree_map::Entry::Vacant(slot) = cache.entry(key.clone()) {
                 let v = fetch(&id, &wanted).with_context(|| {
                     let hint = if locked {
-                        " This mod is locked. Unlock it in Content to allow another build."
+                        ". Unlock this mod in Content to allow another build"
                     } else {
                         ""
                     };
+                    if let Some(parent) = next
+                        .values()
+                        .find(|e| !e.path.ends_with(".disabled") && e.requires.contains(&id))
+                    {
+                        return format!("Cannot sync a dependency of {}{hint}", parent.path);
+                    }
                     format!(
-                        "Cannot sync {label} for {} {}.{hint}",
+                        "Cannot sync {label} for {} {}{hint}",
                         target.loader, target.version
                     )
                 })?;
@@ -534,6 +540,28 @@ mod tests {
         .err()
         .unwrap();
         assert!(err.to_string().contains("mods/a.jar"));
+    }
+
+    #[test]
+    fn missing_dependency_names_the_requesting_jar() {
+        let roots = Index::from([("screen".into(), root("screen", "old"))]);
+        let error = plan(
+            &game("26.3"),
+            &roots,
+            |id, _| {
+                if id == "missing" {
+                    bail!("Example library has no matching release for Fabric 26.3");
+                }
+                let mut v = build(id, "new", "26.3");
+                v["dependencies"] = json!([{"project_id":"missing","dependency_type":"required"}]);
+                Ok(v)
+            },
+            by_project,
+        )
+        .err()
+        .unwrap();
+        let message = format!("{error:#}");
+        assert!(message.contains("mods/screen-new.jar") && message.contains("Example library"));
     }
 
     #[test]
