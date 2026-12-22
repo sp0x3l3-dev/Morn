@@ -132,7 +132,7 @@ type Results = Queries & {
   toggle: [OnePath, null]
   lock: [OnePath, null]
   remove: [OnePath, null]
-  update: [Empty, number]
+  update: [{ syncMods?: boolean }, number]
   rollback: [Empty, null]
   performance: [{ mode: string }, number]
   tuneGraphics: [GraphicsPlan, number]

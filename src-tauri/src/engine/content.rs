@@ -1,4 +1,5 @@
 pub(super) mod retarget;
+mod sodium;
 use super::*;
 use std::collections::{BTreeMap, HashSet, VecDeque};
 const API: &str = "https://api.modrinth.com/v2";
@@ -438,6 +439,17 @@ fn resolve(
             };
             if required {
                 next.requires.push(id.clone());
+                // Iris publishes a recommended Sodium build as a pin. When
+                // Sodium is already selected, check Iris's actual Fabric
+                // requirement against the staged set before replacing files.
+                if i.loader == "Fabric"
+                    && project == sodium::IRIS
+                    && id == sodium::SODIUM
+                    && (map.get(&id).is_some_and(|e| !e.path.ends_with(".disabled"))
+                        || queue.iter().any(|q| q.0 == id))
+                {
+                    continue;
+                }
                 if !map.get(&id).is_some_and(|e| {
                     !e.path.ends_with(".disabled") && (pin.is_empty() || e.version == pin)
                 }) || !pin.is_empty()
@@ -517,6 +529,13 @@ pub fn run(c: &Context, i: &mut Instance, r: &Request) -> Result<Value> {
     match r.action {
         Action::Content => return inventory(&dir, &map),
         Action::Updates => return Ok(json!(changes(c, i, &map)?)),
+        Action::Update if a["syncMods"] == true => {
+            retarget::sync(c, i, i)?;
+            return Ok(json!(index(&dir)?
+                .values()
+                .filter(|e| e.kind == "mod")
+                .count()));
+        }
         Action::Rollback => {
             let rollback = safe(&c.root, &format!("rollback/{}", i.id))?;
             if rollback.join("sync.json").exists() {
@@ -638,6 +657,16 @@ pub fn run(c: &Context, i: &mut Instance, r: &Request) -> Result<Value> {
     let files = resolve(c, i, plan.into(), &mut map, stage.path(), &world)?;
     let count = files.len();
     c.download("Installing content", files)?;
+    if map
+        .values()
+        .any(|e| e.kind == "mod" && stage.path().join(&e.path).is_file())
+    {
+        let explicit = matches!(r.action, Action::Install)
+            && matches!(a["project"].as_str(), Some(sodium::SODIUM | "sodium"))
+            && a["version"].as_str().is_some_and(|v| !v.is_empty());
+        sodium::reconcile(c, i, &dir, stage.path(), &mut map, explicit)?;
+    }
+    c.job.check()?;
     let rollback = checkpoint(c, &dir, &i.id)?;
     let commit = (|| -> Result<()> {
         for (id, e) in &old {
