@@ -202,6 +202,8 @@ function OptiFineImport() {
 export function Editor({ current }: { current?: Instance }) {
   const [i, set] = useState(current ?? defaults())
   const [saving, busy] = useState(false)
+  const [syncError, setSyncError] = useState("")
+  const syncMods = current && (current.version !== i.version || current.loader !== i.loader || current.loaderVersion !== i.loaderVersion)
   const { open, notify, go } = useUi()
   const [source, switchSource] = useState("Custom")
   function patch(value: Partial<Instance>) {
@@ -220,12 +222,15 @@ export function Editor({ current }: { current?: Instance }) {
           ))
         )
           return
+        setSyncError("")
         busy(true)
         const id = current ? await run("edit", current.id, i) : await run("create", "", i)
         busy(false)
         if (id) {
           goInstance(id)
-          notify("Instance saved.")
+          notify(syncMods ? "Instance saved. Mods synced for " + i.loader + " " + i.version + "." : "Instance saved.")
+        } else if (syncMods) {
+          setSyncError(useUi.getState().notice)
         }
       }}
     >
@@ -233,7 +238,19 @@ export function Editor({ current }: { current?: Instance }) {
         Name
         <input required maxLength={60} value={i.name} onChange={(e) => patch({ name: e.target.value })} />
       </label>
-      <Version item={i} set={set} />
+      <Version item={i} set={next => { setSyncError(""); set(next) }} />
+      {syncMods && (
+        <div className="stack" aria-live="polite">
+          <strong>Sync mods for {i.loader} {i.version}</strong>
+          <small>
+            Morn checks enabled and disabled mods on Modrinth, including older builds.
+            It sends file hashes to identify local mods. If any mod has no match or a lock blocks the change,
+            Morn keeps the current setup.
+          </small>
+          <small>Back up worlds before switching versions. Opening a newer world in an older game can damage it.</small>
+          {syncError && <p className="warning" role="alert">{syncError}</p>}
+        </div>
+      )}
       <label>
         Group
         <input value={i.group} onChange={(e) => patch({ group: e.target.value })} />
@@ -310,7 +327,7 @@ export function Editor({ current }: { current?: Instance }) {
         </>
       )}
       <button disabled={saving || !i.name.trim()} className="primary">
-        {current ? "Save changes" : "Create instance"}
+        {syncMods ? (saving ? "Syncing mods…" : "Save & sync mods") : current ? "Save changes" : "Create instance"}
       </button>
     </form>
   )
@@ -642,7 +659,7 @@ export function Detail({ i }: { i: Instance }) {
               <CopyText value={code} />
             </div>
           )}
-          <Editor current={i} />
+          <Editor key={JSON.stringify([i.id, i.version, i.loader, i.loaderVersion])} current={i} />
         </>
       )}
     </>
