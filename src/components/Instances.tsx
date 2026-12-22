@@ -412,6 +412,8 @@ export function Importer() {
 function Content({ i }: { i: Instance }) {
   const query = useRead("content", i.id, {})
   const [checking, check] = useState(false)
+  const [syncing, setSyncing] = useState(false)
+  const [syncError, setSyncError] = useState("")
   const [performance, showPerformance] = useState(false)
   const updates = useRead("updates", i.id, {}, checking)
   const go = useUi((s) => s.go)
@@ -431,6 +433,25 @@ function Content({ i }: { i: Instance }) {
         >
           Check updates
         </button>
+        {i.loader !== "Vanilla" && query.data?.files.some(file => file.path.startsWith("mods/")) && (
+          <button className="soft" disabled={syncing} onClick={async () => {
+            if (!window.confirm(
+              "Sync every mod for " + i.loader + " " + i.version + "? Morn checks file hashes with Modrinth and may upgrade or downgrade mods. Your worlds stay untouched. You can undo this change from Content.",
+            )) return
+            setSyncing(true)
+            setSyncError("")
+            check(false)
+            try {
+              const count = await run("update", i.id, { syncMods: true })
+              if (count === undefined) setSyncError(useUi.getState().notice)
+              else useUi.getState().notify("Synced " + count + (count === 1 ? " mod" : " mods") + " for " + i.loader + " " + i.version + ".")
+            } finally {
+              setSyncing(false)
+            }
+          }}>
+            {syncing ? "Syncing mods…" : "Sync mods"}
+          </button>
+        )}
         <button className="soft" onClick={() => showPerformance(true)}>
           <Gauge />
           Performance
@@ -441,12 +462,13 @@ function Content({ i }: { i: Instance }) {
         </button>
       </div>
       {performance && <Performance instance={i} close={() => showPerformance(false)} />}
+      {syncError && <p className="warning" role="alert">{syncError}</p>}
       {checking && (
         <>
           <Status query={updates} />
           {updates.data &&
             (updates.data.length ? (
-              <button className="primary" onClick={() => void run("update", i.id)}>
+              <button className="primary" onClick={() => void run("update", i.id, {})}>
                 Update all ({updates.data.length})
               </button>
             ) : (
