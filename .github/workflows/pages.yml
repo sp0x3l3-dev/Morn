@@ -25,6 +25,8 @@ jobs:
         with:
           node-version: 24
       - uses: actions/configure-pages@v6.0.0
+      - name: Install locked renderer dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Generate Morn Pages site
         env:
           MORN_CONTACT: ${{ vars.MORN_CONTACT }}
