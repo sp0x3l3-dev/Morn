@@ -279,7 +279,7 @@ export function settingsMatches(input: string) {
     Display: "theme dark light brightness night yellow warm eye comfort tint color colour",
     Minecraft: "game defaults ram memory mb java executable temurin extra jvm arguments flags backups world instance",
     Launcher: "archive archived restore instances folder files location directory proxy downloads network language date formatting reduce reduced motion animations desktop notifications system tray closing discord presence",
-    About: "app version software update updates check download support report bug github official mojang microsoft",
+    About: "app version software update updates check download support report bug github official mojang microsoft copyright made by sp0x3l youtube channel sp0x3lmc",
   }
   return Object.entries(keywords).filter(([key, words]) =>
     input.trim().toLowerCase().split(/\s+/).every(word => (key.toLowerCase() + " " + words).includes(word))
@@ -438,6 +438,12 @@ export function Settings({ data }: { data: Dashboard }) {
           </button>}
           {showing.includes("About") && <div className="box stack">
             <LauncherUpdate data={data} />
+            <section className="creator">
+              <div><b>Made by sp0x3l</b><small>© 2026 sp0x3l · Morn · GPL-3.0</small></div>
+              <button className="soft" onClick={() => void invoke("open_channel").catch(e => notify(String(e)))}>
+                <Play fill="currentColor"/>YouTube · @sp0x3lMC
+              </button>
+            </section>
             {data.support && (
               <button
                 className="soft"
@@ -459,7 +465,7 @@ export function Palette() {
   const [query, search] = useState("")
   const list = useDashboard().data?.instances ?? []
   const cmds = (
-    ["Home", "Instances", "Discover", "Skins", "Friends", "Music", "Settings", "Servers", "Downloads"] as const
+    ["Home", "Instances", "Discover", "Activity", "Skins", "Friends", "Music", "Settings", "Servers", "Downloads"] as const
   ).map((page) => ({ label: String(page), action: () => go(page) }))
   cmds.push(
     { label: "Game notes", action: () => { open(null); void showNotes() } },
