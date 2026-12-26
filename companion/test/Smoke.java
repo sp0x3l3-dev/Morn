@@ -10,7 +10,7 @@ public class Smoke{
  for(String field:new String[]{"ALL","ITEMS"}){
     var f=catalog.getDeclaredField(field);f.setAccessible(true);
     int count=java.lang.reflect.Array.getLength(f.get(null));
-    System.out.println(field+"="+count); if(count!=(field.equals("ALL")?176:39))throw new AssertionError();
+    System.out.println(field+"="+count); if(count!=(field.equals("ALL")?176:40))throw new AssertionError();
  }
  var taggedType=Class.forName("net.minecraft.network.chat.Component",true,cl);
  var tag=catalog.getMethod("tagged",taggedType);
