@@ -1,0 +1,42 @@
+package app.morn.client;
+
+// Eight two-pixel strips. Each spring follows the strip above it. The first
+// vertex stays at the shoulders, and no segment ever stretches.
+final class CapeMotion {
+    static final int N=8;
+    static final float DEPTH=.60f;
+    private final float[] pitch=new float[N], speed=new float[N];
+    private float last=Float.NaN;
+    private int player=-1;
+    record Mesh(float[] y,float[] z) {}
+    Mesh sample(int id,float time,float lean,float flap){
+        float dt=time-last;
+        float target=Math.clamp(.13f+(lean+.52f*flap)*.01745f,.095f,1.18f);
+        if(id!=player||!Float.isFinite(dt)||dt<0||dt>5){
+            java.util.Arrays.fill(pitch,target);
+            java.util.Arrays.fill(speed,0);
+            player=id;
+        }else if(dt>0){
+            int steps=(int)Math.ceil(dt*8);
+            float step=dt/steps;
+            for(int n=1;n<=steps;n++){
+                float t=last+n*step;
+                for(int i=0;i<N;i++){
+                    float u=i/(float)(N-1);
+                    float wave=(.009f+.023f*u)*(float)Math.sin(t*.17f-u*3.2f);
+                    float desired=(i==0?target:.62f*pitch[i-1]+.38f*target)+wave-.019f*u;
+                    speed[i]+=step*((desired-pitch[i])*2.7f-speed[i]*2.8f);
+                    pitch[i]=Math.clamp(pitch[i]+speed[i]*step,.055f,1.25f);
+                }
+            }
+        }
+        last=time;
+        float[] y=new float[N+1],z=new float[N+1];
+        z[0]=2.86f;
+        for(int i=0;i<N;i++){
+            y[i+1]=y[i]-2*(float)Math.cos(pitch[i]);
+            z[i+1]=z[i]+2*(float)Math.sin(pitch[i]);
+        }
+        return new Mesh(y,z);
+    }
+}
