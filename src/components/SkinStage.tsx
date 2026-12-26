@@ -8,7 +8,9 @@ import type { Motion } from "../lib/skinMotion"
 
 const poses = [["Idle", PersonStanding], ["Walk", Footprints], ["Wave", Hand], ["Dance", Music2]] as const
 
-export function SkinStage({ clothes, title, preview, turn, children }: {
+export function SkinStage({ clothes, title, preview, turn, children, emote, stopEmote }: {
+  emote: number
+  stopEmote: () => void
   clothes: ModelClothes | null
   title: string
   preview: boolean
@@ -25,6 +27,10 @@ export function SkinStage({ clothes, title, preview, turn, children }: {
   const [paused, pause] = useState(reduced)
   const [layers, raise] = useState(true)
   const [spin, rotate] = useState(false)
+  useEffect(() => {
+    if (emote >= 0) { animate(emote); pause(reduced) }
+    else animate(last => typeof last === "number" ? "Idle" : last)
+  }, [emote, reduced])
   useEffect(() => { pause(reduced); rotate(false) }, [reduced])
   useEffect(() => {
     let gone = false
@@ -68,9 +74,9 @@ export function SkinStage({ clothes, title, preview, turn, children }: {
       </div>
       <div className="skin-controls" role="group" aria-label="Animation">
         {poses.map(([name, Icon]) => <button key={name} aria-pressed={name === motion} disabled={unavailable}
-          onClick={() => { animate(name); if (!reduced) pause(false) }}><Icon size={16} />{name}</button>)}
+          onClick={() => { stopEmote(); animate(name); if (!reduced) pause(false) }}><Icon size={16} />{name}</button>)}
         <div className="push" />
-        <button disabled={unavailable} onClick={() => { face(false); animate("Idle"); pause(reduced) }}
+        <button disabled={unavailable} onClick={() => { stopEmote(); face(false); animate("Idle"); pause(reduced) }}
           title="Reset pose" aria-label="Reset pose"><RotateCcw size={16}/></button>
         <button disabled={unavailable} onClick={() => pause(!paused)}
           title={paused ? "Play animation" : "Pause animation"} aria-label={paused ? "Play animation" : "Pause animation"}>
