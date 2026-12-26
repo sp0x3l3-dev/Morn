@@ -1,32 +1,15 @@
 import { useEffect, useRef, useState } from "react"
-import { invoke } from "@tauri-apps/api/core"
 import { useQuery } from "@tanstack/react-query"
 import { Archive, Box, Clock3, Cpu, Database, FolderOpen, HardDrive, Monitor, Play, Plus, RotateCw, Send, Server, Square, Users } from "lucide-react"
 import { useDashboard, useRead, usePlay } from "../lib/engine"
 import { useUi } from "../lib/store"
 import { CopyText, Dialog, stamp, Status } from "./Shared"
 
-const blank = {
-  name:"My local server", software:"Vanilla", version:"", port:25565, ram:2048, players:10,
-  difficulty:"normal", mode:"survival", motd:"A Morn server", seed:"", pvp:true, whitelist:false,
-  flight:false, view:10, simulation:8, spawnProtection:16, backup:true, interval:0,
-  task:"save-all", message:"", accepted:false,
-}
-type Config = typeof blank
-type Stats = { state:string; heap:number; disk:number; players:string[]; lines:string[]; started:number; next:number }
-type Host = { id:string; config:Config; stats:Stats }
-type World = { instance:string; name:string; label:string }
-type Hit = { project_id:string; title:string; description:string; author:string }
-type Data = {
-  list:Host[]; create:string; worlds:World[]; backups:string[]; files:string[]; read:string; search:Hit[]; install:number
-  start:null; stop:null; restart:null; command:null; save:null; eula:null; folder:null; archive:null; restore:null
-  reset:null; backup:null; import:null; toggle:null; write:null
-}
-type Action = keyof Data
-type Input = Partial<{config:Config; line:string; instance:string; name:string; backup:string; path:string; text:string; project:string; query:string}>
-function call<K extends Action>(id:string, op:K, args:Input={}) {
-  return invoke<Data[K]>("operate",{request:{action:"host",id,args:{op,...args}}})
-}
+import {
+  blankServer as blank, callHost as call, type Host, type HostAction as Action,
+  type HostConfig as Config, type HostStats as Stats, type HostInput as Input,
+} from "../lib/engine"
+
 function usePanel<K extends Action>(id:string,op:K,args:Input={},enabled=true){
   return useQuery({queryKey:["local-host",id,op,args],queryFn:()=>call(id,op,args),enabled,
     refetchInterval:op==="list"?1800:false,refetchIntervalInBackground:false,retry:false})
