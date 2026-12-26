@@ -46,3 +46,34 @@ abstract class TextureMixin {
         Attachments.capture(texture.texturePath(),image);
     }
 }
+
+@Mixin(value=net.minecraft.client.model.player.PlayerModel.class,remap=false)
+abstract class JointsMixin {
+    @Inject(method="setupAnim(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;)V",at=@At("TAIL"))
+    private void morn$rig(net.minecraft.client.renderer.entity.state.AvatarRenderState state,
+                          org.spongepowered.asm.mixin.injection.callback.CallbackInfo cb){
+        Attachments.rig((net.minecraft.client.model.player.PlayerModel)(Object)this,state);
+    }
+}
+@Mixin(value=net.minecraft.client.renderer.entity.EntityRenderer.class,remap=false)
+abstract class TagMixin {
+    @Inject(method="getNameTag",at=@At("RETURN"),cancellable=true)
+    private void morn$tag(net.minecraft.world.entity.Entity entity,CallbackInfoReturnable<net.minecraft.network.chat.Component> result){
+        if(entity instanceof AbstractClientPlayer && result.getReturnValue()!=null)
+            result.setReturnValue(app.morn.client.Catalog.tagged(result.getReturnValue()));
+    }
+}
+@Mixin(value=net.minecraft.client.gui.components.PlayerTabOverlay.class,remap=false)
+abstract class TabMixin {
+    @Inject(method="getNameForDisplay",at=@At("RETURN"),cancellable=true)
+    private void morn$list(PlayerInfo info,CallbackInfoReturnable<net.minecraft.network.chat.Component> result){
+        if(result.getReturnValue()!=null)result.setReturnValue(app.morn.client.Catalog.tagged(result.getReturnValue()));
+    }
+}
+@Mixin(value=net.minecraft.client.gui.Gui.class,remap=false)
+abstract class WheelMixin {
+    @org.spongepowered.asm.mixin.injection.ModifyVariable(method="setScreen",at=@At("HEAD"),argsOnly=true)
+    private net.minecraft.client.gui.screens.Screen morn$wheel(net.minecraft.client.gui.screens.Screen requested){
+        return app.morn.client.Wardrobe.intercept(requested);
+    }
+}
