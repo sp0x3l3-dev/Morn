@@ -51,7 +51,7 @@ pub fn run() {
             engine::updates::check_update,
             engine::shell::open_support,
             auth::auth_state,
-            auth::configure_client,
+            engine::shell::open_channel,
             auth::begin_login,
             auth::open_login_page,
             auth::cancel_login,
