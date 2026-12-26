@@ -1,8 +1,9 @@
+import { chooseItem, closet, emptyFit } from "../lib/locker"
 import { useMemo, useState } from "react"
 import { Check, Plus, RefreshCw, Search, Shirt, UserRound, X } from "lucide-react"
 import { authCall, describeError, useAccounts, type Player } from "../lib/auth"
 import { useUi } from "../lib/store"
-import { run, useRead, type Skin } from "../lib/engine"
+import { run, useRead, useDashboard, type Fit, type Skin } from "../lib/engine"
 import type { ModelClothes } from "../lib/skinStage"
 import { Status, Dialog } from "./Shared"
 import { Emotes } from "./Emotes"
@@ -70,13 +71,37 @@ function Wardrobe({ player }: { player: Player | undefined }) {
   const [emote, dance] = useState(-1)
   function switchPanel(value: typeof panel) {
     if (value === panel) return
-    if (outfit && !window.confirm("Leave without saving this outfit?")) return
     show(value)
     dance(-1)
-    previewOutfit("")
+    tryItem(-1)
     face({back:false})
   }
-  const [outfit, previewOutfit] = useState("")
+  const {data:dashboard}=useDashboard()
+  const selectedId=useUi(s=>s.selected.id)
+  const targets=dashboard?.instances.filter(i=>i.loader!=="Vanilla")??[]
+  const [instance,target]=useState(selectedId)
+  const item=targets.find(i=>i.id===instance)??targets.find(i=>i.loader==="Fabric"&&i.version==="26.3")??targets[0]
+  const eligible=item?.loader==="Fabric"&&item.version==="26.3"
+  const enabled=!!item&&!!dashboard?.companions?.includes(item.id)
+  const locker=useRead("locker",item?.id??"",{},eligible&&panel!=="skins")
+  const fit=locker.data??emptyFit
+  const [chosen,tryItem]=useState(-1)
+  function inspect(n:number){
+    tryItem(n)
+    face({back:closet[n]?.slot==="back"})
+  }
+  const blocked=!!dashboard?.job||!eligible||!locker.data||locker.isFetching
+  async function save(next:Fit){
+    if(!item||busy||blocked)return
+    wait(true)
+    try{
+      if(await run("saveLocker",item.id,next)){
+        await locker.refetch()
+        tryItem(-1)
+        notify("Locker saved for "+item.name+".")
+      }
+    }finally{wait(false)}
+  }
   const [adding, add] = useState(false)
   const [filter, search] = useState("")
   const [id, select] = useState("")
@@ -96,15 +121,15 @@ function Wardrobe({ player }: { player: Player | undefined }) {
   const cloth = useRead("skinTexture", account,
     { kind: "cape", texture: cape?.id ?? "", revision: cape?.url ?? "" }, !!cape)
   const skin = selected ?? (profile ? current.data : undefined)
-  const original = skin?.image
-  const image = (studio && outfit) || original
+  const image = skin?.image
+  const gear=useMemo(()=>panel==="skins"?[]:chosen<0||fit.gear.includes(chosen)?fit.gear:chooseItem(fit.gear,chosen),[panel,fit,chosen])
   const variant = skin?.variant ?? "classic"
   const capeImage = cape ? cloth.data?.image ?? null : null
-  const clothes = useMemo<ModelClothes | null>(() => image ? { image, variant, cape: capeImage } : null,
-    [image, variant, capeImage])
-  const preview = !!outfit || !!selected || capeId !== equipped
+  const clothes = useMemo<ModelClothes | null>(() => image ? { image, variant, gear, cape: capeImage } : null,
+    [image, variant, gear, capeImage])
+  const preview = chosen>=0 || !!selected || capeId !== equipped
   const matches = saved.data?.filter(s => (s.name + " " + s.tags).toLowerCase().includes(filter.trim().toLowerCase()))
-  function choose(next: string) { show("skins"); dance(-1); previewOutfit(""); select(next); face({ back: false }) }
+  function choose(next: string) { show("skins"); dance(-1); tryItem(-1); select(next); face({ back: false }) }
   function reset() { choose(""); tryCape(null) }
   async function equip(kind: "skin" | "cape") {
     if (!profile) return open("account")
@@ -127,7 +152,7 @@ function Wardrobe({ player }: { player: Player | undefined }) {
   }
   return <>
     <div className="row">
-      <h1 className="grow">Skins</h1>
+      <h1 className="grow">{panel==="skins"?"Skins":"Locker"}</h1>
       {profile && <button className="soft" disabled={busy || player.refreshing} onClick={async () => {
         wait(true)
         try { await authCall("refresh_account", { accountId: account }); reset() }
@@ -136,7 +161,7 @@ function Wardrobe({ player }: { player: Player | undefined }) {
       }}><RefreshCw/>Refresh profile</button>}
       <button className="primary" onClick={() => add(true)}><Plus/>Add skin</button>
     </div>
-    <div className="wardrobe">
+    <div className={panel==="skins"?"wardrobe":"wardrobe locker-page"}>
       <SkinStage emote={emote} stopEmote={() => dance(-1)} clothes={clothes} turn={turn} title={selected?.name ?? profile?.name ?? "Skin"} preview={preview}>
         {!image && <div className="skin-info" role="status">
           {profile ? current.error ? "Skin unavailable" : "Loading your skin…" :
@@ -153,22 +178,21 @@ function Wardrobe({ player }: { player: Player | undefined }) {
           <button aria-pressed={studio} onClick={() => switchPanel("cosmetics")}>Cosmetics</button>
           <button aria-pressed={panel==="emotes"} onClick={() => switchPanel("emotes")}>Emotes</button>
         </div>
-        {panel === "emotes" ? <Emotes active={emote} select={dance}/> : studio ? original ? <Cosmetics original={original} variant={variant} busy={busy} preview={previewOutfit}
-          saved={async next => {
-            await saved.refetch()
-            search("")
-            choose(next)
-            notify("Outfit saved. Your original is in Saved skins.")
-          }}/> : <div className="box stack">
-            <h3>Choose a base skin</h3><p>Import a skin or sign in to design your outfit.</p>
-            <button className="primary" onClick={() => add(true)}>Add skin</button>
-          </div> : <>
+        {panel!=="skins"&&item&&<select aria-label="Locker instance" value={item.id}
+          onChange={e=>{target(e.target.value);inspect(-1);dance(-1)}} disabled={busy}>
+          {targets.map(i=><option key={i.id} value={i.id}>{i.name} · {i.loader} {i.version}</option>)}
+        </select>}
+        {panel!=="skins"&&eligible&&locker.error&&<Status query={locker}/>}
+        {panel==="emotes"?<Emotes instance={item?.id??""} active={emote} select={dance}
+          fit={fit} save={save} saving={busy||blocked}/> : studio ?
+          <Cosmetics key={item?.id} fit={fit} chosen={chosen} choose={inspect}
+           save={()=>void save({...fit,gear:chooseItem(fit.gear,chosen)})} blocked={busy||blocked} enabled={enabled&&eligible}/> : <>
         {profile && <section className="box stack">
           <div className="row"><h3 className="grow">Now wearing</h3>
             {preview && <button className="back" onClick={reset}>Reset preview</button>}
           </div>
           <button className="skin-row" aria-pressed={!preview} onClick={reset}>
-            <UserRound size={19}/><span><b>{profile.name}</b>
+            <UserRound size={19}/><span><b className="player-badge">{profile.name}</b>
               <small>{(worn?.variant ?? current.data?.variant ?? "classic").toLowerCase() === "slim" ? "Slim" : "Classic"} · {capes.find(c => c.active)?.alias || (equipped ? "Cape" : "No cape")}</small>
             </span>{!preview && <Check size={16}/>}
           </button>
