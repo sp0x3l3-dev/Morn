@@ -42,8 +42,10 @@ function ProjectPage({ hit, back }: { hit: ProjectRef; back: () => void }) {
   const [busy, set] = useState(false)
   const q = useRead("project", target, { project: hit.project_id })
   const p = q.data
-  const v = p?.releases.find((v) => v.id === release) ??
-    p?.releases.find((v) => v.version_type === "release") ?? p?.releases[0]
+  const recommended = p?.releases.find((v) => v.version_type === "release") ?? p?.releases[0]
+  const chosen = p?.releases.find((v) => v.id === release)
+  const v = chosen ?? recommended
+  const version = chosen?.id ?? (p?.project_type === "mod" ? "" : v?.id ?? "")
   const worlds = useRead("worlds", i.id, {}, !!i.id && p?.project_type === "datapack")
   async function install() {
     if (!p || !v) return
@@ -59,7 +61,7 @@ function ProjectPage({ hit, back }: { hit: ProjectRef; back: () => void }) {
         return
       const result = pack
         ? await run("installPack", "", { project: p.id, version: v.id })
-        : await run("install", target, { project: p.id, version: v.id, world })
+        : await run("install", target, { project: p.id, version, world })
       if (typeof result === "string") goInstance(result)
       if (typeof result === "number") notify("Installed " + result + " files into " + i.name + ".")
     } finally {
@@ -95,10 +97,11 @@ function ProjectPage({ hit, back }: { hit: ProjectRef; back: () => void }) {
             {v ? (
               <label>
                 {pack ? "Pack release" : "Compatible release"}
-                <select value={v.id} onChange={(e) => choose(e.target.value)}>
+                <select value={version} onChange={(e) => choose(e.target.value)}>
+                  {p.project_type === "mod" && <option value="">Auto · {recommended?.version_number} · {i.loader} {i.version}</option>}
                   {p.releases.map((item) => (
                     <option key={item.id} value={item.id}>
-                      {item.name}{pack ? " · " + item.game_versions.join(", ") + " · " + item.loaders.join(", ") : ""}
+                      {item.name}{!pack && !item.name.includes(item.version_number) ? " · " + item.version_number : ""}{pack ? " · " + item.game_versions.join(", ") + " · " + item.loaders.join(", ") : ""}
                     </option>
                   ))}
                 </select>
@@ -192,7 +195,7 @@ export function Discover() {
     !hit,
   )
   useEffect(() => {
-    document.querySelector("main")?.scrollTo(0, 0)
+    document.querySelector("main:not([hidden])")?.scrollTo(0, 0)
   }, [hit, offset])
   if (hit) return <ProjectPage key={hit.project_id} hit={hit} back={() => go("Discover", undefined, kind)} />
   return (
