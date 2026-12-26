@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react"
 import { ChevronLeft, ChevronRight, ArrowRight, Box, Clock3, Compass, FolderOpen, Layers3, Pin, Play, Plus } from "lucide-react"
-import { useArtwork, useDashboard, usePlay, useRead } from "../lib/engine"
+import { useDashboard, usePlay, useRead } from "../lib/engine"
 import { greeting, type Instance } from "../lib/home"
 import { useUi } from "../lib/store"
+import { Scenery } from "./Scenery"
 import { InstanceIcon } from "./InstanceIcon"
 import { ActivitySummary } from "./Activity"
 import { useAccounts } from "../lib/auth"
@@ -68,8 +69,6 @@ function Recommendations() {
 
 export function Home() {
   const title = useGreeting()
-  const sunset = useArtwork("sunset")
-  const grove = useArtwork("grove")
   const { open, go } = useUi()
   const play = usePlay()
   const list = useDashboard().data?.instances ?? []
@@ -90,10 +89,7 @@ export function Home() {
         <button className="soft" onClick={() => open("create")}><Plus />Create instance</button>
       </div>
       <section className="landscape" aria-labelledby="hero-title">
-        {grove && <img alt="" className="panorama trees" src={grove} draggable={false} />}
-        {sunset && <img alt="" className="panorama sunset" src={sunset} draggable={false} />}
-        <div className="sun-flecks" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <i key={i}
-          style={{ left: (35 + (i * 31 % 65)) + "%", bottom: (6 + i * 17 % 56) + "%", animationDelay: -i * .46 + "s" }}/>)}</div>
+        <Scenery/>
         <div className="hero-copy" key={last?.id} aria-live="polite">
           <span className="eyebrow">{last?.lastPlayed ? <><Clock3 />{index === 0 ? "Last played" : "Recently played"}</> : <><Box />Minecraft: Java Edition</>}</span>
           <h2 id="hero-title" title={last?.name}>{last?.name ?? "Welcome to Morn"}</h2>
