@@ -83,7 +83,7 @@ function Verification({ prompt, openPage }: { prompt: Prompt; openPage: () => vo
         Open Microsoft sign-in <ArrowUpRight size={16} />
       </button>
       <p className="device-safety">
-        Check that Microsoft names the app you registered. Never share the code or enter a code sent by
+        Check that Microsoft shows Morn. Never share the code or enter a code sent by
         someone else.
       </p>
     </>
@@ -177,12 +177,10 @@ export function Accounts() {
   const [pending, setPending] = useState(false)
   const [issue, setIssue] = useState("")
   const notice = useUi((state) => state.notice)
-  const [editing, setEditing] = useState(false)
-  const [clientId, setClientId] = useState("")
   const [confirm, setConfirm] = useState<Confirmation | null>(null)
   const data = query.data
   const progress = data?.progress
-  const needsSetup = Boolean(data && (!data.clientId || editing))
+  const unavailable = Boolean(data && !data.clientId)
 
   useEffect(() => {
     const node = dialog.current
@@ -220,8 +218,8 @@ export function Accounts() {
 
   const title = confirm
     ? "Sign out"
-    : needsSetup
-      ? "Connect Morn"
+    : unavailable
+      ? "Microsoft sign-in unavailable"
       : progress
         ? "Microsoft sign-in"
         : "Accounts"
@@ -293,41 +291,8 @@ export function Accounts() {
               Cancel
             </button>
           </>
-        ) : needsSetup ? (
-          <form
-            onSubmit={(event) => {
-              event.preventDefault()
-              void run(async () => {
-                await authCall("configure_client", { clientId: clientId.trim() })
-                setClientId("")
-                setEditing(false)
-              })
-            }}
-          >
-            <p>
-              Set up this build with the public ID of your Microsoft Entra app registration. Never enter a
-              password, client secret or token.
-            </p>
-            <label htmlFor="client-id">Application (client) ID</label>
-            <input
-              type="text"
-              id="client-id"
-              autoComplete="off"
-              spellCheck={false}
-              value={clientId}
-              required
-              maxLength={40}
-              onChange={(e) => setClientId(e.target.value)}
-            />
-            <button className="account-primary" disabled={pending || !clientId.trim()}>
-              Save client ID
-            </button>
-            {editing && (
-              <button type="button" className="account-secondary" onClick={() => setEditing(false)}>
-                Cancel
-              </button>
-            )}
-          </form>
+        ) : unavailable ? (
+          <p>This build is missing its sign-in configuration. Get a configured update from Morn’s publisher. You can still manage your instances locally.</p>
         ) : progress ? (
           <>
             <div className="auth-stage" role="status">
@@ -375,7 +340,7 @@ export function Accounts() {
               disabled={pending}
               onClick={() => run(() => authCall("begin_login", {}))}
             >
-              <Plus size={16} /> Add a Microsoft account
+              <Plus size={16} /> {data.accounts.length ? "Add a Microsoft account" : "Sign in with Microsoft"}
             </button>
             {data.accounts.length > 1 && (
               <button
@@ -384,17 +349,6 @@ export function Accounts() {
                 onClick={() => setConfirm({ all: true })}
               >
                 Sign out all
-              </button>
-            )}
-            {!data.fixedClient && data.accounts.length === 0 && (
-              <button
-                className="account-secondary"
-                onClick={() => {
-                  setEditing(true)
-                  setClientId(data.clientId ?? "")
-                }}
-              >
-                Edit client ID
               </button>
             )}
           </>
