@@ -60,7 +60,7 @@ export function SkinStage({ clothes, title, preview, turn, children, emote, stop
           onPointerDown={() => rotate(false)} />
         {clothes && <div className="skin-caption">
           <span>{preview ? "Preview" : "Now wearing"}</span>
-          <strong>{title}</strong>
+          <strong className="player-badge">{title}</strong>
         </div>}
         {error ? <div className="skin-info" role="alert">{error}
           <button className="soft" onClick={() => { problem(""); ready(undefined); restart(n => n + 1) }}>Retry</button>
