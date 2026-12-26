@@ -18,7 +18,7 @@ import zlib
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-VERSION = "0.9.10"
+VERSION = "0.9.11"
 PINNED = {
     "https://maven.fabricmc.net/org/ow2/asm/asm/9.10.1/asm-9.10.1.jar": "ed825d10ab1399c8c0cb669e688cf0c8c82629b4c8399b58352b68e92ca10fcb",
     "https://maven.fabricmc.net/net/fabricmc/sponge-mixin/0.17.5+mixin.0.8.7/sponge-mixin-0.17.5+mixin.0.8.7.jar": "03f0065023bfc3045d71bfb99872451d9ad5a0800a5a0dac34ab8c7d5c134f5d",
