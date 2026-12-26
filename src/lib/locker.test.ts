@@ -1,7 +1,8 @@
 import { describe, it, expect } from "vitest"
 import { PlayerObject } from "skinview3d/libs/model.js"
 import { Vector3, Mesh } from "three"
-import { assignSlot, routines, closet, categories, wheelPages, emptyFit, chooseItem, instruments } from "./locker"
+import music from "./emoteMusic.json"
+import { equipSlot, resolvedSlots, displayedGear, equipItem, ownsBanner, bannerIndex, routines, closet, categories, wheelPages, emptyFit, chooseItem, instruments } from "./locker"
 import { samplePose,posePlayer } from "./skinMotion"
 import { articulate, buildLook } from "./studioStage"
 
@@ -72,12 +73,45 @@ describe("Morn Locker",()=>{
     expect(hits).toBeGreaterThan(100)
   })
   it("swaps existing favourites without overwriting either entry",()=>{
-    expect(assignSlot(emptyFit.wheel,4,96)).toEqual([0,1,2,3,96,5,4,88])
-    expect(assignSlot(emptyFit.wheel,7,175)).toEqual([0,1,2,3,4,5,96,175])
+    expect(equipSlot(emptyFit,4,96).wheel).toEqual([0,1,2,3,96,5,4,88])
+    expect(equipSlot(emptyFit,7,175).wheel).toEqual([0,1,2,3,4,5,96,175])
     expect(emptyFit.wheel).toEqual([0,1,2,3,4,5,96,88])
   })
+  it("shows all 176 Morn emotes plus partial pages of installed emotes and pins by UUID",()=>{
+    const installed=Array.from({length:11},(_,i)=>({name:"Imported",id:String(i)}))
+    const fit={...emptyFit,installed}
+    expect(wheelPages(fit,"All emotes").flat()).toEqual(Array.from({length:187},(_,i)=>i))
+    expect(wheelPages(fit,"Emotecraft").map(page=>page.length)).toEqual([8,3])
+    expect(wheelPages(emptyFit,"Emotecraft")).toEqual([[]])
+    const updated=equipSlot(fit,1,186)
+    expect(resolvedSlots(updated)[1]).toBe(186)
+    expect(resolvedSlots({...updated,installed:installed.slice().reverse()})[1]).toBe(176)
+    expect(resolvedSlots({...updated,installed:[]})[1]).toBe(1)
+    expect(resolvedSlots(equipSlot(updated,3,186)).slice(1,4)).toEqual([3,2,186])
+    expect(resolvedSlots(equipSlot(updated,1,42))[1]).toBe(42)
+  })
+  it("has music only for dance and instrument routines",()=>{
+    expect(music.tracks).toHaveLength(routines.length)
+    expect(music.tracks.filter(Boolean)).toHaveLength(64)
+    for(const [i,r] of routines.entries()){
+      if(r.group==="Dance")expect(["pulse","groove"]).toContain(music.tracks[i])
+      else expect(music.tracks[i]).toBe(r.group==="Instruments"?r.prop:null)
+    }
+    for(const track of Object.values(music.audio))expect(atob(track).slice(0,4)).toBe("OggS")
+  })
+  it("keeps the owner banner separate from the instance back slot",()=>{
+    expect(ownsBanner("ee9f25a8-443d-46ab-893e-7906168659fe")).toBe(true)
+    expect(ownsBanner("_sp0x3l_")).toBe(false)
+    const normal={...emptyFit,gear:[1,14]}
+    expect(equipItem(normal,bannerIndex,false)).toBe(normal)
+    const owner=equipItem(normal,bannerIndex,true)
+    expect(displayedGear(owner,true)).toEqual([14,bannerIndex])
+    expect(displayedGear(owner,false)).toEqual(normal.gear)
+    expect(displayedGear(equipItem(owner,bannerIndex,true),true)).toEqual(normal.gear)
+    expect(displayedGear(equipItem(owner,31,true),true)).toEqual([14,31])
+  })
   it("replaces only matching slots and keeps both props out of the selectable catalog",()=>{
-    expect(closet).toHaveLength(37)
+    expect(closet).toHaveLength(38)
     const fit=[0,14,22,32,33,36]
     expect(chooseItem(fit,31)).toEqual([14,22,32,33,36,31])
     expect(chooseItem(fit,32)).toEqual([0,14,22,33,36])
