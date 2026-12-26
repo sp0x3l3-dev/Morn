@@ -1,6 +1,9 @@
 mod fabric;
 pub(super) mod retarget;
 mod sodium;
+pub(super) fn fabric_manifest(path: &Path) -> Result<Option<Value>> {
+    sodium::manifest(path)
+}
 use super::*;
 use std::collections::{BTreeMap, HashSet, VecDeque};
 const API: &str = "https://api.modrinth.com/v2";
