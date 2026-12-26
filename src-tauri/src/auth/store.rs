@@ -120,6 +120,7 @@ impl Store {
             .transpose()
     }
 
+    #[cfg(test)]
     pub fn configure(&mut self, raw: &str) -> Result<()> {
         let id = client_id(raw)?;
         if self.fixed.is_some() || self.login.is_some() || !self.ids()?.is_empty() {

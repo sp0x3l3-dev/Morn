@@ -567,6 +567,7 @@ pub(super) fn start(c: &Context, i: &mut Instance, mode: Mode, a: &Value) -> Res
         .stderr(Stdio::piped())
         .spawn()
         .context("Java could not start. Check your Java executable and memory settings")?;
+    let session_clock = std::time::Instant::now();
     drop(command);
     drop(game_args);
     drop(vars);
@@ -652,15 +653,22 @@ pub(super) fn start(c: &Context, i: &mut Instance, mode: Mode, a: &Value) -> Res
     let _ = writer.flush();
     drop(notes);
     let status = exited.unwrap();
-    if !isolated && !c.job.stop.load(Ordering::Relaxed) {
+    let duration = session_clock.elapsed().as_secs();
+    let stopped = c.job.stop.load(Ordering::Relaxed);
+    let mut outcome = if stopped { "stopped" } else { "closed" };
+    if !isolated && !stopped {
         let report = extras::report(&game, &log, started);
         if !status.success()
             || report["crash"]
                 .as_str()
                 .is_some_and(|text| !text.is_empty())
         {
+            outcome = "crash";
             let _=c.app.emit("morn-crash",json!({"name":i.name,"id":i.id,"status":status.to_string(),"hints":report["hints"]}));
         }
+    }
+    if !isolated && activity::record(&c.db, i, duration, outcome).is_err() {
+        let _ = c.app.emit("morn-session-error", ());
     }
     hook(&i.post, &game)?;
     ensure!(

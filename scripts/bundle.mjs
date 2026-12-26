@@ -20,20 +20,30 @@ const stable = env.GITHUB_REF_TYPE === "tag"
 const updaterKey = (await readFile("src-tauri/update-public-key.txt", "utf8")).trim()
 if (!updaterKey || !env.MORN_REPOSITORY) throw Error("Missing update key or GitHub repository")
 env.MORN_UPDATE_CHANNEL = stable ? "stable" : "preview"
+const override = env.MORN_MICROSOFT_CLIENT_ID?.trim()
 const appId =
-  env.MORN_MICROSOFT_CLIENT_ID?.trim() ||
+  (override === "YOUR_CLIENT_ID" ? "" : override) ||
   (await readFile("src-tauri/microsoft-client-id.txt", "utf8")).trim()
-if (stable) {
-  if (env.GITHUB_REF_NAME !== "v" + version) throw Error("Tag must match all app versions")
-  if (!/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(appId))
+if (stable || env.MORN_PUBLISH === "true") {
+  if (stable && env.GITHUB_REF_NAME !== "v" + version) throw Error("Tag must match all app versions")
+  if (!/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(appId) || /^(0{32}|f{32})$/i.test(appId.replaceAll("-", "")))
     throw Error("Set the registered Microsoft public client ID")
 }
 if (!env.MORN_DISCORD_ID) delete env.MORN_DISCORD_ID
-if (!env.MORN_MICROSOFT_CLIENT_ID) delete env.MORN_MICROSOFT_CLIENT_ID
+if (appId) env.MORN_MICROSOFT_CLIENT_ID = appId
 const bundle = {
   targets: { windows: ["nsis", "msi"], macos: ["app", "dmg"], linux: ["deb", "appimage"] }[os],
   // Signing runs in the publish job, after the platform builds finish.
   createUpdaterArtifacts: false,
+}
+if (os === "windows" && env.MORN_CERT_THUMBPRINT) {
+  if (!/^[A-F0-9]{40}$/i.test(env.MORN_CERT_THUMBPRINT)) throw Error("Invalid certificate thumbprint")
+  bundle.windows = {
+    ...config.bundle.windows,
+    certificateThumbprint: env.MORN_CERT_THUMBPRINT,
+    digestAlgorithm: "sha256",
+    timestampUrl: "http://timestamp.digicert.com",
+  }
 }
 const plugins = {
   updater: {

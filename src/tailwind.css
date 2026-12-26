@@ -5,6 +5,7 @@
 @import "./workspace.css";
 @import "./skins.css";
 @import "./display.css";
+@import "./refresh.css";
 
 @theme {
   --font-sans: "Sora Variable", "Segoe UI", sans-serif;
@@ -15,16 +16,16 @@
   font-family: var(--font-sans);
   text-rendering: geometricPrecision;
   font-synthesis: none;
-  --base: #151519;
-  --bar: #101014;
-  --panel: #202026;
-  --tile: #2d2d35;
-  --soft: #282830;
+  --base: #101015;
+  --bar: #0c0c11;
+  --panel: #1a1a22;
+  --tile: #2b2b36;
+  --soft: #23232e;
   --hover: #34343d;
-  --field: #19191f;
+  --field: #14141c;
   --line: #ffffff14;
   --ink: #f5f4f8;
-  --muted: #a9a9b9;
+  --muted: #acacbf;
   --accent: #ff4285;
   --brand: #ff2d78;
   --on-accent: #2b0615;

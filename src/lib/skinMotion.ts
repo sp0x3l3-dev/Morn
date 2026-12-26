@@ -1,12 +1,27 @@
+import catalog from "../../src-tauri/emotes.json"
 import type { PlayerObject } from "skinview3d"
 import { BufferGeometry, Vector3, Float32BufferAttribute, BoxGeometry, type Mesh } from "three"
 
 export const motions = ["Idle", "Walk", "Wave", "Dance"] as const
-export type Motion = typeof motions[number]
+export type Motion = typeof motions[number] | number
 export type Pose = ReturnType<typeof samplePose>
 
 export function samplePose(mode: Motion, t: number) {
   const { sin, cos, abs } = Math
+  if (typeof mode === "number" && catalog[mode]) {
+    const frames = catalog[mode].poses
+    const tick = t * 20 % frames.at(-1)![0]!
+    const next = frames.findIndex(frame => frame[0]! > tick)
+    const a = frames[next-1]!, b = frames[next]!
+    const blend = (tick-a[0]!)/(b[0]!-a[0]!)
+    const q = blend < .5 ? 2*blend*blend : 1 - 2*(1-blend)**2
+    const angle = (n:number) => (a[n]! + (b[n]!-a[n]!)*q) * Math.PI/180
+    return {
+      yaw:0, roll:0, x:0, y:0, headX:-angle(5), headY:-angle(6), armX:0,
+      rightLift:angle(2), leftLift:angle(4), rightReach:angle(1), leftReach:angle(3),
+      legX:0, rightStep:angle(7), leftStep:angle(8), legZ:0, cape:.26 + .07*sin(5*t),
+    }
+  }
   const stride = mode === "Walk" ? sin(5.4 * t) : 0
   const wave = mode === "Wave" ? 1 : 0
   const dancing = mode === "Dance" ? 1 : 0
@@ -26,7 +41,7 @@ export function samplePose(mode: Motion, t: number) {
     leftLift: dancing * (1.12 - 0.87 * sway) + rest,
     rightReach: wave * -0.45 - dancing * (0.54 + 0.34 * cos(beat)),
     leftReach: -dancing * (0.54 - 0.34 * cos(beat)),
-    legX: 0.59 * stride,
+    rightStep: 0, leftStep: 0, legX: 0.59 * stride,
     legZ: 0.12 * sway,
     cape: 0.2 + 0.052 * sin(t * 2.3) + (mode === "Walk" ? 0.37 : 0) + 0.15 * abs(stride) + 0.34 * bounce,
   }
@@ -40,8 +55,8 @@ export function posePlayer(player: PlayerObject, p: Pose, yaw: number) {
   skin.head.rotation.set(p.headX, p.headY, -p.roll)
   skin.rightArm.rotation.set(p.armX + p.rightReach, 0, p.rightLift, "ZXY")
   skin.leftArm.rotation.set(-p.armX + p.leftReach, 0, p.leftLift, "ZXY")
-  skin.rightLeg.rotation.set(-p.legX, 0, p.legZ - 0.025)
-  skin.leftLeg.rotation.set(p.legX, 0, p.legZ + 0.025)
+  skin.rightLeg.rotation.set(p.rightStep || -p.legX, 0, p.legZ - 0.025)
+  skin.leftLeg.rotation.set(p.leftStep || p.legX, 0, p.legZ + 0.025)
   cape.rotation.x = p.cape
 }
 

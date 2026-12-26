@@ -4,7 +4,7 @@ import { defaults, type Instance } from "./home"
 import type { ProjectRef } from "./engine"
 
 type Modal = "account" | "create" | "palette" | "import" | null
-export type Page = "Home" | "Instances" | "Discover" | "Skins" | "Settings" | "Detail" | "Downloads" | "Servers" | "Friends" | "Music"
+export type Page = "Activity" | "Home" | "Instances" | "Discover" | "Skins" | "Settings" | "Detail" | "Downloads" | "Servers" | "Friends" | "Music"
 export type Category = "mod" | "modpack" | "resourcepack" | "shader" | "datapack"
 type Route = { page: Page; detail: string; category: Category; project: ProjectRef | null }
 type Ui = Route & {

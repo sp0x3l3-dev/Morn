@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react"
-import { ArrowRight, Box, Clock3, Compass, FolderOpen, Layers3, Pin, Play, Plus } from "lucide-react"
+import { ChevronLeft, ChevronRight, ArrowRight, Box, Clock3, Compass, FolderOpen, Layers3, Pin, Play, Plus } from "lucide-react"
 import { useArtwork, useDashboard, usePlay, useRead } from "../lib/engine"
 import { greeting, type Instance } from "../lib/home"
 import { useUi } from "../lib/store"
 import { InstanceIcon } from "./InstanceIcon"
+import { ActivitySummary } from "./Activity"
+import { useAccounts } from "../lib/auth"
+import { duration } from "../lib/activity"
 import { ProjectIcon } from "./Discover"
 
 function useGreeting() {
@@ -71,20 +74,30 @@ export function Home() {
   const play = usePlay()
   const list = useDashboard().data?.instances ?? []
   const recent = [...list].sort((a, b) => b.lastPlayed - a.lastPlayed)
-  const last = recent[0]
+  const [focus, feature] = useState("")
+  const index = Math.max(0, recent.findIndex(i => i.id === focus))
+  const last = recent[index]
+  const profile = useAccounts().data?.accounts.find(p => p.active && p.signedIn)?.profile
+  const played = useRead("activity", "", {}).data?.sessions
+    .reduce((total, s) => total + (s.instance === last?.id ? s.seconds : 0), 0)
+  function move(offset: number) {
+    feature(recent[(index + recent.length + offset) % recent.length]?.id ?? "")
+  }
   return (
     <>
       <div className="section-line heading">
-        <h1>{title}</h1>
+        <h1>{title}{profile ? ", " + profile.name : ""}</h1>
         <button className="soft" onClick={() => open("create")}><Plus />Create instance</button>
       </div>
       <section className="landscape" aria-labelledby="hero-title">
         {grove && <img alt="" className="panorama trees" src={grove} draggable={false} />}
         {sunset && <img alt="" className="panorama sunset" src={sunset} draggable={false} />}
-        <div className="hero-copy">
-          <span className="eyebrow">{last?.lastPlayed ? <><Clock3 />Last played</> : <><Box />Minecraft: Java Edition</>}</span>
+        <div className="sun-flecks" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <i key={i}
+          style={{ left: (35 + (i * 31 % 65)) + "%", bottom: (6 + i * 17 % 56) + "%", animationDelay: -i * .46 + "s" }}/>)}</div>
+        <div className="hero-copy" key={last?.id} aria-live="polite">
+          <span className="eyebrow">{last?.lastPlayed ? <><Clock3 />{index === 0 ? "Last played" : "Recently played"}</> : <><Box />Minecraft: Java Edition</>}</span>
           <h2 id="hero-title" title={last?.name}>{last?.name ?? "Welcome to Morn"}</h2>
-          {last ? <p><Layers3 />{last.loader} {last.version}<i />{last.modCount} {last.modCount === 1 ? "mod" : "mods"}</p> :
+          {last ? <p><Layers3 />{last.loader} {last.version}<i />{last.modCount} {last.modCount === 1 ? "mod" : "mods"}{!!played && <><i />{duration(played)} played</>}</p> :
             <p>Start fresh or import an existing instance.</p>}
           <div className="hero-controls">
             {last ? <>
@@ -96,6 +109,11 @@ export function Home() {
             </>}
           </div>
         </div>
+        {list.length > 1 && <div className="hero-switch">
+          <button aria-label="Previous instance" onClick={() => move(-1)}><ChevronLeft/></button>
+          <span>{index + 1} / {list.length}</span>
+          <button aria-label="Next instance" onClick={() => move(1)}><ChevronRight/></button>
+        </div>}
       </section>
       {!!list.length && <section className="shelf">
         <div className="section-line">
@@ -104,6 +122,7 @@ export function Home() {
         </div>
         <div className="instance-grid">{list.slice(0, 8).map((item) => <InstanceCard key={item.id} instance={item} />)}</div>
       </section>}
+      <ActivitySummary />
       <Recommendations />
       <button className="explore-link" onClick={() => go("Discover")}><Compass size={17} />Browse mods, shaders and resource packs<ArrowRight size={16} /></button>
     </>

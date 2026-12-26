@@ -6,7 +6,7 @@ use super::*;
 pub(super) const SODIUM: &str = "AANobbMI";
 pub(super) const IRIS: &str = "YL57xq9U";
 
-fn manifest(path: &Path) -> Result<Option<Value>> {
+pub(super) fn manifest(path: &Path) -> Result<Option<Value>> {
     let mut jar = zip::ZipArchive::new(fs::File::open(path)?)?;
     let file = match jar.by_name("fabric.mod.json") {
         Ok(file) => file,
@@ -33,7 +33,7 @@ fn accepts_atom(atom: &str, version: &str) -> Option<bool> {
     if matches!(atom, "*" | "x" | "X") {
         return Some(true);
     }
-    let op = [">=", "<=", ">", "<", "="]
+    let op = [">=", "<=", ">", "<", "=", "^", "~"]
         .into_iter()
         .find(|op| atom.starts_with(op))
         .unwrap_or("");
@@ -42,7 +42,11 @@ fn accepts_atom(atom: &str, version: &str) -> Option<bool> {
         return Some(!matches!(op, ">" | "<"));
     }
     if op.is_empty() || op == "=" {
-        if let Some(prefix) = rhs.strip_suffix(".x").or_else(|| rhs.strip_suffix(".*")) {
+        if let Some(prefix) = rhs
+            .strip_suffix(".x")
+            .or_else(|| rhs.strip_suffix(".X"))
+            .or_else(|| rhs.strip_suffix(".*"))
+        {
             return Some(
                 version
                     .strip_prefix(prefix)
@@ -56,12 +60,18 @@ fn accepts_atom(atom: &str, version: &str) -> Option<bool> {
         if rhs.contains('+') || rhs.contains('-') {
             return Some(false);
         }
-        return Some(version.split('+').next()? == rhs);
+        let current = version.split('+').next()?;
+        if let (Some(actual), Some(expected)) = (components(current), components(rhs)) {
+            return Some(actual == expected);
+        }
+        return Some(current == rhs);
     }
     let current = components(version.split('+').next()?)?;
     let lower = rhs.split('+').next()?;
     let bound = components(lower.strip_suffix('-').unwrap_or(lower))?;
     Some(match op {
+        "^" => current >= bound && current[0] == bound[0],
+        "~" => current >= bound && current[..2] == bound[..2],
         ">=" => current >= bound,
         "<=" => current < bound || (current == bound && !lower.ends_with('-')),
         ">" => current > bound || (current == bound && lower.ends_with('-')),
@@ -70,7 +80,7 @@ fn accepts_atom(atom: &str, version: &str) -> Option<bool> {
     })
 }
 
-fn accepts(rule: &Value, version: &str) -> Option<bool> {
+pub(super) fn accepts(rule: &Value, version: &str) -> Option<bool> {
     if let Some(list) = rule.as_array() {
         let mut result = Some(false);
         for entry in list {
@@ -106,7 +116,7 @@ impl Rule {
     }
 }
 
-fn installed(dir: &Path, stage: &Path, entry: &Entry) -> Result<PathBuf> {
+pub(super) fn installed(dir: &Path, stage: &Path, entry: &Entry) -> Result<PathBuf> {
     let path = safe(stage, &entry.path)?;
     if path.is_file() {
         Ok(path)
@@ -293,6 +303,16 @@ mod tests {
             loader: "Fabric".into(),
             ..Default::default()
         }
+    }
+    #[test]
+    fn understands_common_fabric_ranges_without_guessing_snapshots() {
+        assert_eq!(accepts(&json!("~1.21.3"), "1.21.11"), Some(true));
+        assert_eq!(accepts(&json!("~1.21.3"), "1.22.0"), Some(false));
+        assert_eq!(accepts(&json!("^0.14.0"), "0.18.3"), Some(true));
+        assert_eq!(accepts(&json!("^1.2.3"), "2.0"), Some(false));
+        assert_eq!(accepts(&json!("1.21.X"), "1.21.11"), Some(true));
+        assert_eq!(accepts(&json!("26.3"), "26.3.0"), Some(true));
+        assert_eq!(accepts(&json!("^1.21.3"), "25w12a"), None);
     }
     #[test]
     fn exact_sodium_extra_requirement_and_iris_minimum_are_both_enforced() {

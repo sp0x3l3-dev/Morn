@@ -16,7 +16,7 @@
 .skin-set {
   position: relative;
   isolation: isolate;
-  height: clamp(320px, min(100vh - 232px, 59vw), 680px);
+  height: clamp(290px, min(100vh - 274px, 59vw), 680px);
   overflow: hidden;
   background:
     radial-gradient(ellipse 43% 16% at 50% 91%, #ff499444, transparent),

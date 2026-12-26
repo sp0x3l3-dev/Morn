@@ -73,7 +73,7 @@ export type Project = {
   }[]
 }
 export type Skin = { id: string; name: string; image: string; variant: "slim" | "classic"; tags: string }
-type FileList = { files: { path: string; project: string | null; locked: boolean }[]; warnings: string[] }
+type FileList = { files: { path: string; project: string | null; version: string | null; locked: boolean }[]; warnings: string[] }
 type Worlds = { worlds: string[]; backups: { key: string; world: string; time: number }[] }
 type Empty = Record<string, never>
 type OnePath = { path: string }
@@ -83,6 +83,7 @@ export type GraphicsPlan = {
   changes: { key: "particles" | "renderDistance" | "entityShadows" | "renderClouds"; from: string; to: string }[]
 }
 type Queries = {
+  activity: [Empty, { enabled: boolean; sessions: import("./activity").Session[] }]
   graphics: [Empty, GraphicsPlan]
   dashboard: [Empty, Dashboard]
   artwork: [{ kind: "sunset" | "grove" | "grass" | "dirt" }, string]
@@ -113,6 +114,7 @@ type Queries = {
   ping: [{ server: string }, { ms: number; online: number; max: number; motd: string }]
 }
 type Results = Queries & {
+  setActivity: [{ enabled: boolean } | { clear: true }, null]
   create: [Instance, string]
   edit: [Instance, string]
   archive: [Empty, null]
@@ -142,6 +144,8 @@ type Results = Queries & {
   receive: [{ code: string }, string]
   backup: [{ world: string }, null]
   restore: [{ key: string }, null]
+  installEmotes: [Empty, number]
+  skinDesign: [{ name: string; image: string; original: string; variant: Skin["variant"]; extended: boolean }, string]
   skinFile: [{ name: string; tags: string; variant: string }, string]
   skinFind: [{ name: string; tags: string }, string]
   skinApply: [{ skin: string; account: string }, null]
@@ -246,6 +250,7 @@ export function useEvents() {
   }, [data, selected])
   useEffect(() => {
     const subscriptions = [
+      listen("morn-session-error", () => useUi.getState().notify("Couldn’t save this session. Check the free space on your drive.")),
       listen("morn-notes-unavailable", () => useUi.getState().notify("Ctrl+Shift+N is busy. Open Notes from the game progress bar.")),
       listen<string>("morn-backup-error", ({ payload }) => useUi.getState().notify(payload)),
       listen("morn-activity", () => {

@@ -1,5 +1,7 @@
+mod activity;
 mod artwork;
 mod content;
+mod emotes;
 mod extras;
 mod game;
 mod graphics;
@@ -328,6 +330,7 @@ fn database(app: &AppHandle) -> Result<Connection> {
     CREATE TABLE IF NOT EXISTS skins(id TEXT PRIMARY KEY,body TEXT);
     CREATE TABLE IF NOT EXISTS logs(instance TEXT,line TEXT);",
     )?;
+    db.execute_batch(activity::SCHEMA)?;
     Ok(db)
 }
 fn settings(db: &Connection) -> Result<Settings> {
@@ -452,6 +455,8 @@ impl Context {
 #[serde(rename_all = "camelCase")]
 pub enum Action {
     Dashboard,
+    Activity,
+    SetActivity,
     Artwork,
     Archive,
     Unarchive,
@@ -496,6 +501,8 @@ pub enum Action {
     Skins,
     SkinTexture,
     SkinFile,
+    SkinDesign,
+    InstallEmotes,
     SkinFind,
     SkinApply,
     SkinDelete,
@@ -516,6 +523,8 @@ impl Context {
         let a = &r.args;
         match r.action {
             Dashboard => return self.dashboard(),
+            Activity => return activity::read(&self.db),
+            SetActivity => activity::configure(&self.db, a)?,
             Artwork => return artwork::get(self, string(a, "kind")?),
             Archive | Unarchive => {
                 library::set_archived(&self.db, &r.id, matches!(r.action, Archive))?
@@ -526,8 +535,8 @@ impl Context {
             MoveFolder => return extras::move_root(self),
             Ping => return extras::ping(string(a, "server")?),
             Search | Project => return content::discover(self, r),
-            Skins | SkinTexture | SkinFile | SkinFind | SkinApply | SkinDelete | Cape
-            | SaveSkin => return skins::run(self, r),
+            Skins | SkinTexture | SkinFile | SkinDesign | SkinFind | SkinApply | SkinDelete
+            | Cape | SaveSkin => return skins::run(self, r),
             InstallPack => return content::install_pack(self, a),
             ImportOptifine => return packs::optifine(self, a),
             Import | Receive => return packs::import(self, r),
@@ -584,6 +593,7 @@ impl Context {
                         i.icon = skins::icon(&pick(&self.app, &["png"])?)?;
                         self.save(&i)?;
                     }
+                    InstallEmotes => return emotes::install(self, &mut i),
                     Folder => open::that(dir)?,
                     Graphics => return graphics::preview(&dir),
                     TuneGraphics => return graphics::apply(&dir, a),
@@ -643,6 +653,7 @@ pub async fn operate(app: AppHandle, request: Request) -> Result<Value, String> 
     let fast = matches!(
         request.action,
         Dashboard
+            | Activity
             | Artwork
             | Versions
             | Loaders
@@ -831,6 +842,10 @@ mod contracts {
     fn endpoint_names_are_accepted() {
         for op in [
             "dashboard",
+            "activity",
+            "setActivity",
+            "skinDesign",
+            "installEmotes",
             "artwork",
             "archive",
             "unarchive",

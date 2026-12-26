@@ -122,11 +122,68 @@ fn preview(c: &Context, r: &Request) -> Result<Value> {
     )
 }
 
+fn skin_from_uri(value: &str, square: bool) -> Result<String> {
+    ensure!(value.len() < 3 << 20, "Skin PNG is too large");
+    let png = STANDARD.decode(
+        value
+            .strip_prefix("data:image/png;base64,")
+            .context("Invalid skin")?,
+    )?;
+    ensure!(png.starts_with(b"\x89PNG\r\n\x1a\n"), "Select a PNG skin");
+    let valid = image(&png, true)?;
+    if square {
+        ensure!(
+            png.get(16..24) == Some(&[0, 0, 0, 64, 0, 0, 0, 64]),
+            "Designs must be 64 by 64 pixels"
+        );
+    }
+    Ok(valid)
+}
+
+fn save_design(db: &Connection, args: &Value) -> Result<Value> {
+    let name = string(args, "name")?.trim();
+    ensure!(
+        !name.is_empty() && name.len() <= 60,
+        "Use a shorter, non-empty outfit name"
+    );
+    let variant = string(args, "variant")?;
+    ensure!(
+        matches!(variant, "classic" | "slim"),
+        "Select the arm model"
+    );
+    let original = skin_from_uri(string(args, "original")?, false)?;
+    let updated = skin_from_uri(string(args, "image")?, true)?;
+    let id = Uuid::new_v4().to_string();
+    let tx = db.unchecked_transaction()?;
+    let exists:bool=tx.query_row("SELECT EXISTS(SELECT 1 FROM skins WHERE json_extract(body,'$.image')=?1 AND json_extract(body,'$.variant')=?2)", params![original,variant], |row| row.get(0))?;
+    if !exists {
+        let key = Uuid::new_v4().to_string();
+        let copy = json!({"id":key,"name":"Original skin","tags":"original, backup","image":original,"variant":variant});
+        tx.execute(
+            "INSERT INTO skins(id,body) VALUES(?1,?2)",
+            params![key, copy.to_string()],
+        )?;
+    }
+    let tags = if args["extended"] == true {
+        "outfit, ears"
+    } else {
+        "outfit"
+    };
+    let outfit = json!({"id":id,"name":name,"tags":tags,"image":updated,"variant":variant});
+    tx.execute(
+        "INSERT INTO skins(id,body) VALUES(?1,?2)",
+        params![id, outfit.to_string()],
+    )?;
+    tx.commit()?;
+    Ok(json!(id))
+}
+
 pub fn run(c: &Context, r: &Request) -> Result<Value> {
     use Action::*;
     let a = &r.args;
     match r.action {
         SkinTexture => return preview(c, r),
+        SkinDesign => return save_design(&c.db, a),
         Skins => {
             let mut stmt = c.db.prepare("SELECT body FROM skins ORDER BY rowid DESC")?;
             let list = stmt
@@ -235,6 +292,30 @@ mod tests {
                 .unwrap();
         }
         png
+    }
+    #[test]
+    fn designs_keep_one_original_and_reject_invalid_images() -> Result<()> {
+        let db = Connection::open_in_memory()?;
+        db.execute_batch("CREATE TABLE skins(id TEXT PRIMARY KEY,body TEXT)")?;
+        let mut args = json!({"variant":"slim","name":"Sunset","extended":true,
+            "original":image(&texture(64,32),true)?, "image":image(&texture(64,64),true)?});
+        let key = save_design(&db, &args)?;
+        let raw: String = db.query_row(
+            "SELECT body FROM skins WHERE id=?1",
+            [key.as_str().unwrap()],
+            |r| r.get(0),
+        )?;
+        let value: Value = serde_json::from_str(&raw)?;
+        assert_eq!(value["variant"], "slim");
+        assert_eq!(value["tags"], "outfit, ears");
+        save_design(&db, &args)?;
+        args["image"] = args["original"].clone();
+        assert!(save_design(&db, &args).is_err());
+        args["image"] = json!("data:image/png;base64,AAAA");
+        assert!(save_design(&db, &args).is_err());
+        let n: i64 = db.query_row("SELECT COUNT(*) FROM skins", [], |r| r.get(0))?;
+        assert_eq!(n, 3);
+        Ok(())
     }
     #[test]
     fn minecraft_variants_are_normalized() {

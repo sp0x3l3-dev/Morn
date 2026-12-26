@@ -112,6 +112,12 @@ pub(super) fn presence(config: &Settings, name: &str) -> Option<DiscordIpcClient
     Some(ipc)
 }
 #[tauri::command]
+pub fn open_channel() -> Result<(), String> {
+    open::that("https://www.youtube.com/@sp0x3lMC")
+        .map_err(|_| "Could not open the channel in your browser.".into())
+}
+
+#[tauri::command]
 pub fn open_support() -> Result<(), String> {
     let repo = option_env!("MORN_REPOSITORY")
         .ok_or("This build is not connected to a GitHub repository.")?;

@@ -5,9 +5,9 @@ import { listen } from "@tauri-apps/api/event"
 import { nativeWindow } from "./desktop"
 
 export const problems = {
-  configuration: "Enter your Entra Application (client) ID. It must be a valid UUID.",
+  configuration: "Microsoft sign-in is unavailable in this build. Check for a Morn update.",
   lockedClient:
-    "Sign out all accounts and finish any pending removal before changing the client ID. A built-in ID cannot be changed here.",
+    "Finish signing out before switching accounts.",
   busy: "A sign-in is already in progress.",
   storage: "Morn could not read or save account settings. Check your local data folder and free space.",
   vault:
@@ -17,9 +17,9 @@ export const problems = {
   rateLimited: "The service is limiting requests. Wait a few minutes before trying again.",
   invalidResponse: "The sign-in service returned an unexpected response. Check for a Morn update.",
   unauthorizedClient:
-    "Check the Application (client) ID, personal account support and Allow public client flows in Microsoft Entra.",
+    "Microsoft declined sign-in for this build. Use a personal Microsoft account. If it still fails, check for a Morn update or contact support.",
   scope:
-    "Microsoft did not grant the required access. Check XboxLive.signin and offline_access, then sign in again.",
+    "Microsoft did not grant the permissions needed for Xbox sign-in. Start sign-in again and review the permissions.",
   denied: "Microsoft sign-in was declined. Start again when you are ready.",
   expired: "This code has expired. Start sign-in again for a new code.",
   reauthenticate: "The saved session has expired or was revoked. Sign in again.",
@@ -31,8 +31,8 @@ export const problems = {
   suspended: "Xbox reports an enforcement restriction. Check your Xbox enforcement history.",
   xbox: "Xbox declined the account exchange. Check the Xbox profile and service status.",
   registration:
-    "Minecraft rejected this app registration. Confirm the client ID and the Java Edition API review with Mojang.",
-  minecraft: "Minecraft services declined access. Check the service status, account and app registration.",
+    "Minecraft rejected this build’s registration. Contact Morn support or check for an update.",
+  minecraft: "Minecraft services declined access. Check your account and the service status, then retry.",
   ownership:
     "Minecraft did not confirm Java Edition access. Check the account that owns Java Edition and any subscription in the official launcher.",
   profile:
@@ -89,7 +89,6 @@ export type AuthState = {
 
 type AuthCommands = {
   auth_state: [Record<string, never>, AuthState]
-  configure_client: [{ clientId: string }, void]
   begin_login: [Record<string, never>, void]
   cancel_login: [Record<string, never>, void]
   open_login_page: [Record<string, never>, void]

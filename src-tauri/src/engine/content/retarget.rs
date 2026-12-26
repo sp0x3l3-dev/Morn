@@ -101,7 +101,7 @@ fn pin(pins: &mut BTreeMap<String, String>, project: &str, version: &str) -> Res
 
 // Pins can be discovered after their project. Recompute from the roots until
 // both dependencies and pins agree, dropping dependencies of discarded builds.
-fn plan(
+pub(super) fn plan(
     target: &Instance,
     roots: &Index,
     mut fetch: impl FnMut(&str, &str) -> Result<Value>,
@@ -183,6 +183,7 @@ fn plan(
             let mut entry = Entry {
                 project: id.clone(),
                 version,
+                number: v["version_number"].as_str().unwrap_or_default().into(),
                 path,
                 kind: "mod".into(),
                 url: url.into(),
@@ -203,16 +204,28 @@ fn plan(
                 };
                 if needs {
                     entry.requires.push(project.clone());
-                    if !disabled {
-                        let use_locked_sodium = target.loader == "Fabric"
-                            && id == sodium::IRIS
-                            && project == sodium::SODIUM
-                            && locks.contains_key(&project);
-                        if !build.is_empty() && !use_locked_sodium {
-                            pin(&mut required, &project, identifier(build)?)?;
+                    // Iris may advertise a recommended Sodium release while
+                    // allowing several builds in the shipped Fabric manifest.
+                    // Respect exact requirements from other dependents first.
+                    let recommendation = target.loader == "Fabric"
+                        && id == sodium::IRIS
+                        && project == sodium::SODIUM;
+                    if !build.is_empty() && !recommendation {
+                        let build = identifier(build)?;
+                        entry.pins.insert(project.clone(), build.to_owned());
+                        if !disabled {
+                            pin(&mut required, &project, build)?;
                         }
+                    }
+                    if !disabled {
                         queue.push_back(project);
                     }
+                } else if !build.is_empty() {
+                    entry
+                        .excluded_versions
+                        .entry(project)
+                        .or_default()
+                        .push(identifier(build)?.to_owned());
                 } else {
                     entry.excludes.push(project);
                 }
@@ -392,6 +405,7 @@ pub(in crate::engine) fn sync(c: &Context, old: &Instance, target: &Instance) ->
         c.download("Verifying compatible mods", downloads)?;
     }
     sodium::reconcile(c, target, &dir, stage, &mut managed, false)?;
+    fabric::reconcile(c, target, &dir, stage, &mut managed, None, true)?;
     let after = managed
         .values()
         .filter(|e| e.kind == "mod")
@@ -602,6 +616,67 @@ mod tests {
         )
         .unwrap();
         assert!(locked["a"].locked && locked["a"].version == "old");
+    }
+
+    #[test]
+    fn direct_install_replans_late_dependencies_and_respects_manual_choices() -> Result<()> {
+        let mc = game("1.21");
+        let direct =
+            |selected: &str| VecDeque::from([("top".into(), selected.into(), "mod".into())]);
+        let fetch = |id: &str, pin: &str| {
+            let mut v = build(id, if pin.is_empty() { "latest" } else { pin }, "1.21");
+            v["dependencies"] = match id {
+                "top" => json!([
+                    {"project_id":"lib","dependency_type":"required"},
+                    {"project_id":"addon","dependency_type":"required"}
+                ]),
+                "lib" => {
+                    json!([{"project_id":if pin=="older" {"needed"} else {"unused"},"dependency_type":"required"}])
+                }
+                "addon" => {
+                    json!([{"project_id":"lib","version_id":"older","dependency_type":"required"}])
+                }
+                _ => json!([]),
+            };
+            Ok(v)
+        };
+        let mut installed = Index::from([("lib".into(), root("lib", "latest"))]);
+        let result = add_mods(&mc, direct("choice"), &installed, fetch, by_project)?;
+        assert_eq!(result["top"].version, "choice");
+        assert!(!result["top"].locked);
+        assert_eq!(result["lib"].version, "older");
+        assert!(result.contains_key("needed") && !result.contains_key("unused"));
+        assert_eq!(installed["lib"].version, "latest");
+        installed.get_mut("lib").unwrap().locked = true;
+        assert!(add_mods(&mc, direct(""), &installed, fetch, by_project).is_err());
+        installed.get_mut("lib").unwrap().locked = false;
+        installed.get_mut("lib").unwrap().path.push_str(".disabled");
+        assert!(add_mods(&mc, direct(""), &installed, fetch, by_project).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn a_conflict_with_one_release_does_not_ban_the_entire_project() -> Result<()> {
+        let roots = Index::from([
+            ("a".into(), root("a", "old")),
+            ("b".into(), root("b", "old")),
+        ]);
+        for ver in ["old", "new"] {
+            let outcome = plan(
+                &game("1.21"),
+                &roots,
+                |id, _| {
+                    let mut v = build(id, ver, "1.21");
+                    if id == "a" {
+                        v["dependencies"] = json!([{"project_id":"b","version_id":"old","dependency_type":"incompatible"}]);
+                    }
+                    Ok(v)
+                },
+                by_project,
+            );
+            assert_eq!(outcome.is_ok(), ver == "new");
+        }
+        Ok(())
     }
 
     #[test]

@@ -1,4 +1,5 @@
 import * as THREE from "three"
+import { dressStage } from "./accessoryStage"
 import { createStageLogo } from "./stageLogo"
 import { PlayerObject } from "skinview3d"
 import { loadCapeToCanvas, loadSkinToCanvas } from "skinview-utils"
@@ -89,7 +90,7 @@ function buildPodium(scene: THREE.Scene) {
 
 function addLights(scene: THREE.Scene) {
   scene.add(new THREE.HemisphereLight(0xfffaff, 0xc3b9d8, 1.8))
-  const key = new THREE.SpotLight(0xfff5ed, 3350, 98, Math.PI / 6.5, 0.68, 1.75)
+  const key = new THREE.SpotLight(0xfff5ed, 2100, 98, Math.PI / 6.5, 0.68, 1.75)
   key.position.set(-7, 35, 27)
   key.target.position.set(0, -5, 0)
   scene.add(key, key.target)
@@ -143,9 +144,11 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
   camera.lookAt(0, -1.65, 0)
   addLights(scene)
   const logo = createStageLogo()
+  logo.mesh.material.color.setHex(0xbb8da5)
   const { arcs, shadow } = buildPodium(scene)
   const dust = makeDust(scene)
   const player = new PlayerObject()
+  const pieces = dressStage(player,resize)
   const waveCape = tailorCape(player.cape.cape)
   player.backEquipment = null
   player.visible = false
@@ -178,6 +181,7 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
     else yaw += (target - yaw) * (1 - Math.exp(-delta * 10))
     posePlayer(player, pose, yaw)
     if (player.cape.visible) waveCape(clock, pose.cape)
+    pieces.animate(clock, options.motion === "Walk" || options.motion === "Dance")
     logo.pose(clock)
     arcs.rotation.y = -clock * 0.32
     dust.rotation.y = clock * 0.036
@@ -194,7 +198,7 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
     const w = canvas.clientWidth, h = canvas.clientHeight
     if (!w || !h) return
     camera.aspect = w / h
-    camera.zoom = Math.min(1, camera.aspect / 0.72)
+    camera.zoom = pieces.extended ? Math.min(.84, camera.aspect / 1.02) : Math.min(1, camera.aspect / 0.72)
     camera.updateProjectionMatrix()
     logo.fit(camera, h)
     renderer.setSize(w, h, false)
@@ -228,6 +232,7 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
     if (key !== skinKey) {
       skinKey = key
       const ticket = ++skinVersion
+      pieces.clear()
       player.visible = false
       player.skin.map?.dispose()
       player.skin.map = null
@@ -237,8 +242,11 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
         player.skin.map = texture
         player.skin.modelType = clothes?.variant === "slim" ? "slim" : "default"
         updateLayers()
+        void pieces.load(texture.image as HTMLCanvasElement).catch(() => {
+          if (!dead && ticket === skinVersion) problem("This accessory texture could not be read.")
+        })
         player.visible = true
-        request()
+        resize()
       }).catch(() => {
         if (!dead && ticket === skinVersion) problem("The skin could not be displayed. Try refreshing the profile.")
       })
@@ -305,8 +313,9 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
   return {
     mount,
     set(next: StageOptions) {
+      if (options.motion !== next.motion && typeof next.motion === "number") clock = 0
       if (next.paused && (options.motion !== next.motion || next.reduced && !options.reduced)) {
-        Object.assign(pose, samplePose(next.motion, 0))
+        Object.assign(pose, samplePose(next.motion, typeof next.motion === "number" ? .55 : 0))
       }
       const changed = next.layers !== options.layers
       options = next
@@ -320,6 +329,7 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
     },
     dispose() {
       dead = true
+      pieces.clear()
       cancelAnimationFrame(frame)
       listeners.abort()
       size.disconnect()

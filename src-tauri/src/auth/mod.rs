@@ -22,6 +22,17 @@ use types::*;
 #[derive(Default)]
 pub struct Accounts(Mutex<Option<Store>>);
 
+fn bundled_client() -> Option<&'static str> {
+    [
+        option_env!("MORN_MICROSOFT_CLIENT_ID"),
+        Some(include_str!("../../microsoft-client-id.txt")),
+    ]
+    .into_iter()
+    .flatten()
+    .map(str::trim)
+    .find(|v| !v.is_empty() && *v != "YOUR_CLIENT_ID")
+}
+
 // All filesystem and credential-manager access happens on the blocking pool.
 // Network waits do not hold this lock, so cancellation and logout stay available.
 async fn with_store<T: Send + 'static>(
@@ -37,12 +48,7 @@ async fn with_store<T: Send + 'static>(
             *lock = Some(Store::new(
                 db,
                 Box::new(vault::SystemVault),
-                option_env!("MORN_MICROSOFT_CLIENT_ID")
-                    .filter(|v| !v.trim().is_empty() && v.trim() != "YOUR_CLIENT_ID")
-                    .or_else(|| {
-                        Some(include_str!("../../microsoft-client-id.txt").trim())
-                            .filter(|v| !v.is_empty() && *v != "YOUR_CLIENT_ID")
-                    }),
+                bundled_client(),
             )?);
         }
         action(lock.as_mut().ok_or(Issue::Storage)?)
@@ -58,13 +64,6 @@ fn changed(app: &AppHandle) {
 #[tauri::command]
 pub async fn auth_state(app: AppHandle) -> Result<View> {
     with_store(&app, |s| s.view()).await
-}
-
-#[tauri::command]
-pub async fn configure_client(app: AppHandle, client_id: String) -> Result<()> {
-    with_store(&app, move |s| s.configure(&client_id)).await?;
-    changed(&app);
-    Ok(())
 }
 
 fn report(app: &AppHandle, progress: &Mutex<Progress>, stage: Stage, prompt: Option<Prompt>) {

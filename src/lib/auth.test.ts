@@ -61,7 +61,6 @@ describe("Desktop account contract", () => {
     }
     vi.mocked(invoke).mockResolvedValueOnce(view)
     expect(await authCall("auth_state", {})).toEqual(view)
-    await authCall("configure_client", { clientId })
     await authCall("begin_login", {})
     await authCall("open_login_page", {})
     await authCall("cancel_login", {})

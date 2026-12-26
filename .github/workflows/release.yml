@@ -57,12 +57,48 @@ jobs:
       - run: npm run check
       - run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
       - run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D warnings
+      - name: Load Windows publisher certificate on the temporary runner
+        if: matrix.os == 'windows' && (github.ref_type == 'tag' || (inputs.publish_preview && github.ref == 'refs/heads/main'))
+        shell: pwsh
+        env:
+          CERT: ${{ secrets.MORN_WINDOWS_PFX_BASE64 }}
+          PASSWORD: ${{ secrets.MORN_WINDOWS_PFX_PASSWORD }}
+        run: |
+          if (-not $env:CERT -and -not $env:PASSWORD) {
+            Write-Warning "No Windows publisher certificate set. Windows may show Unknown publisher."
+            exit 0
+          }
+          if (-not $env:CERT -or -not $env:PASSWORD) { throw "Incomplete publisher signing configuration" }
+          $path = Join-Path $env:RUNNER_TEMP "publisher.pfx"
+          try {
+            [IO.File]::WriteAllBytes($path, [Convert]::FromBase64String($env:CERT))
+            $pass = ConvertTo-SecureString -String $env:PASSWORD -AsPlainText -Force
+            $loaded = Import-PfxCertificate -CertStoreLocation Cert:\CurrentUser\My -FilePath $path -Password $pass
+            $cert = @($loaded | Where-Object { $_.HasPrivateKey -and $_.NotAfter -gt (Get-Date) })
+            if ($cert.Count -ne 1) { throw "Expected one valid publisher certificate." }
+            "MORN_CERT_THUMBPRINT=$($cert[0].Thumbprint)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          } finally {
+            Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+          }
       - name: Create native bundles
         env:
           MORN_REPOSITORY: ${{ github.repository }}
-          MORN_MICROSOFT_CLIENT_ID: ${{ vars.MORN_MICROSOFT_CLIENT_ID }}
+          MORN_MICROSOFT_CLIENT_ID: ${{ vars.MORN_MICROSOFT_CLIENT_ID || secrets.MORN_MICROSOFT_CLIENT_ID }}
+          MORN_PUBLISH: ${{ github.ref_type == 'tag' || (inputs.publish_preview && github.ref == 'refs/heads/main') }}
           MORN_DISCORD_ID: ${{ vars.MORN_DISCORD_ID }}
         run: node scripts/bundle.mjs ${{ matrix.os }}
+      - name: Verify Windows publisher signatures
+        if: matrix.os == 'windows' && env.MORN_CERT_THUMBPRINT != ''
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem release-assets -File)
+          $files += Get-Item src-tauri/target/x86_64-pc-windows-msvc/release/morn.exe
+          foreach ($file in $files) {
+            $sig = Get-AuthenticodeSignature -FilePath $file.FullName
+            if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Thumbprint -ne $env:MORN_CERT_THUMBPRINT) {
+              throw "Invalid Windows publisher signature on $($file.Name)"
+            }
+          }
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: installer-${{ matrix.os }}
