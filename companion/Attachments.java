@@ -249,7 +249,13 @@ final class Locker {
                 b.face(5,y[j],z[j]-half,0,0,depth,0,dy,dz,1,0,0,side,0,0,1,1);
             }
         });
-        c.submitCustomGeometry(s,RenderTypes.entityCutout(Catalog.PRINTS[id]),(pose,v)->{
+        printCape(s,c,light,id,half,y,z,frame,count);
+        if(id==16)printCape(s,c,0xf000f0,17,half+.012f,y,z,frame,count);
+    }
+    private static void printCape(PoseStack s,SubmitNodeCollector c,int light,int id,float half,
+                                  float[] y,float[] z,float frame,int count){
+        var layer=id==17?RenderTypes.entityTranslucentEmissive(Catalog.PRINTS[id]):RenderTypes.entityCutout(Catalog.PRINTS[id]);
+        c.submitCustomGeometry(s,layer,(pose,v)->{
             Blocks b=new Blocks(pose,v,light);
             float strip=64f/(count*CapeMotion.N);
             for(int j=1;j<=CapeMotion.N;j++){
