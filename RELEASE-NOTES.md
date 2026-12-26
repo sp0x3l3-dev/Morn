@@ -1,9 +1,9 @@
-## Morn 0.9.13 · Locker controls and capes
+## Morn 0.9.14 · Emote wheel, music and Crown banner
 
-- Fixed mouse clicks in the wheel and Locker on Minecraft 26.3. Click an emote or use **1–8**. The arrow keys change pages and categories again.
-- Choose **B → Settings** to hide the inventory button or switch off showing and sharing Morn name badges. You can still open Settings from the wheel. **Settings → Display** controls the badge in the launcher.
-- Remote names start unmarked. The in-game pink M appears for players announcing Morn through a compatible server. The optional Morn Presence relay is needed on dedicated servers. The badge is cosmetic and cannot verify identity.
-- Cloaks have thicker edges, a fixed shoulder seam and eight flexible sections. The hem trails gently as you move.
-- Home, Hosting and Display shuffle seven Minecraft panoramas every ten seconds. Missing artwork is downloaded from the Minecraft resource server and cached locally.
+- Press **B** with Morn Companion. Click the category above the wheel to switch between Favourites, All emotes, Emotecraft and individual styles. Browse pages with the scroll wheel or arrows. Click a wedge or press **1–8**.
+- **All emotes** includes all 176 Morn routines and extra emotes loaded by Emotecraft. In **Equip Emotes**, search by name and save an imported emote to a favourite slot. If the file goes missing, the slot shows a Morn routine until the emote returns.
+- In the launcher, select your instance in **Locker → Emotes**. After opening the in-game wheel, choose **Emotecraft** and refresh. Imported entries can be assigned here and played in Minecraft.
+- Four original instrumental loops accompany 48 dances and 16 drum and keyboard routines. The other 112 routines and imported selections on Morn’s wheel are quiet. The launcher and game have separate music toggles.
+- **Crown banner** adds a glowing yellow crown on a flexible lavender cloak to the owner profile. Find it under **Locker → Cosmetics → Cloaks**. Unequipping it restores the previous back item. Like other Locker items, it renders locally.
 
-Restart Minecraft after updating Morn. If you already use the companion, it updates at launch. Otherwise select a **Fabric 26.3** instance in **Skins → Emotes** and click **Install emotes + companion**.
+Restart Minecraft after updating Morn. An enabled companion updates automatically on the next launch. To enable it, select a **Fabric 26.3** instance in **Locker → Emotes** and choose **Install emotes + companion**. The separate basic Emotecraft pack still includes eight classics.
