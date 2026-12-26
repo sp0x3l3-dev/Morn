@@ -1,0 +1,35 @@
+<div class="bar"><div><h1><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 14 10-11a2.2 2.2 0 0 1 3 3L10 16M3 21c2-2 0-6 4-7 5-1 6 7-4 7Z"/></svg>Cape Studio</h1><p class="sub">Draw a cape or import a picture. Your design stays on this device.</p></div>
+<button id="export" class="primary"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Download pack (.zip)</button></div>
+<div class="quick"><button data-jump="tools">Tools</button><button data-jump="canvas">Canvas</button><button data-jump="preview">Preview</button><button data-jump="install">Install</button></div>
+<div class="grid">
+<section id="tools" class="box"><div class="cap"><h2>Design tools</h2></div>
+<div class="seg">
+<button class="stretch" id="choose"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.4"/><path d="m4 18 5-5 3 3 4-5 5 6"/></svg>Import image</button>
+<input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden>
+<div class="twos"><button id="blank">Start blank</button><button id="logo">Morn design</button></div>
+<div id="position" hidden><div class="line"><label for="zoom">Image size</label><button id="centre">Centre</button></div><input id="zoom" type="range" min="10" max="400" value="100"><p class="mini">Drag your image on the canvas. Choose Draw when it’s in place.</p></div>
+</div>
+<div class="seg"><div class="line"><label for="colour">Colour</label><div class="tools"><span id="hex">#FF4388</span><input type="color" id="colour" value="#ff4388"></div></div>
+<div class="swatches" id="swatches"></div>
+<div class="twos"><button id="pen" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="m4 16 12-12 4 4-12 12-5 1zM14 6l4 4"/></svg>Draw</button><button id="erase" aria-pressed="false">Erase</button><button id="pick" aria-pressed="false">Pick colour</button><button id="fill">Fill canvas</button></div>
+<div class="line"><label for="size">Brush size</label><small id="px">3 px</small></div><input type="range" min="1" max="20" value="3" id="size">
+</div>
+<div class="seg">
+<label for="effect">Animation</label><select id="effect"><option value="none">Still</option><option value="stars">Twinkling stars</option><option value="snow">Snowfall</option><option value="shine">Light sweep</option></select>
+<label for="name">Pack name</label><input type="text" id="name" maxlength="42" value="My Morn Cape">
+</div>
+</section>
+<section class="box stack" id="canvas"><div class="cap"><h2>Canvas</h2><div class="tools"><button id="undo" title="Undo (Ctrl+Z)" disabled><svg viewBox="0 0 24 24"><path d="m8 4-5 5 5 5M3 9h12a6 6 0 0 1 0 12h-3"/></svg>Undo</button><button id="redo" title="Redo (Ctrl+Y)" disabled>Redo</button></div></div>
+<div id="stage"><canvas id="design" aria-label="Draw your cape here" width="80" height="128"></canvas></div>
+<div class="foot"><small>80 × 128 pixels</small><button id="png">Save PNG</button></div></section>
+<section class="box stack" id="preview"><div class="cap"><h2>Live preview</h2><span class="chip">Fabric 26.3</span></div>
+<div id="view"><canvas id="model" aria-label="Back of a model wearing your design. Drag to rotate." width="800" height="980"></canvas></div>
+<div class="foot"><small>Drag to rotate</small><button id="reset">Back view</button></div></section>
+</div>
+<output id="msg" aria-live="polite"></output>
+<section id="install" class="box"><div class="line"><h2>Wear it in Minecraft</h2><small><a href="download">Get Morn 0.9.12+ →</a></small></div>
+<ol><li>In Morn, open <b>Skins → Emotes</b> and select your Fabric 26.3 instance. Choose <b>Install emotes + companion</b> if needed, then launch Minecraft.</li>
+<li>Open <b>Options → Resource Packs</b>. Drag in the downloaded ZIP, confirm, move it to <b>Selected</b> and click <b>Done</b>. Keep the ZIP intact.</li>
+<li>Open your inventory. Choose <b>Morn Client → Locker → Cloaks</b> and equip <b>2021 Fireworks cloak</b>. Press <b>F5</b> to see the back of your player.</li></ol>
+</section>
+<p class="mini">This pack replaces the 2021 Fireworks cloak on your device only. The launcher keeps its original thumbnail. Disable the pack to restore Fireworks. Save your design as a PNG before closing this page if you want to edit it later.</p>
