@@ -1,3 +1,4 @@
+import { Hosting } from "./Hosting"
 import { useState, useEffect, useRef } from "react"
 import { invoke } from "@tauri-apps/api/core"
 import { listen } from "@tauri-apps/api/event"
@@ -250,6 +251,8 @@ export function Servers({ s }: { s: Config }) {
   return (
     <>
       <h1>Servers</h1>
+      <Hosting />
+      <h2>Join a server</h2>
       <section className="box pair">
         <label>
           Join with
