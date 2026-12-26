@@ -218,6 +218,52 @@ pub(super) fn reconcile(
 mod tests {
     use super::*;
     #[test]
+    fn alternate_current_allows_emotecraft_on_base_26_3() -> Result<()> {
+        let mut game = Instance {
+            version: "26.3".into(),
+            loader: "Fabric".into(),
+            loader_version: "0.20.1".into(),
+            ..Default::default()
+        };
+        let mut mods = Mods::new();
+        let dir = tempfile::tempdir()?;
+        for (file, meta) in [
+            (
+                "alternate-current-mc26.3-1.9.0.jar",
+                json!({
+                    "id": "alternate-current", "version": "1.9.0",
+                    "depends": {"minecraft": "26.3.x"}
+                }),
+            ),
+            (
+                "emotecraft.jar",
+                json!({
+                    "id": "emotecraft", "version": "3.6.0-b.build.182",
+                    "depends": {"minecraft": ">=26.1", "fabricloader": ">=0.19.5"}
+                }),
+            ),
+        ] {
+            let path = dir.path().join(file);
+            let mut archive = zip::ZipWriter::new(fs::File::create(&path)?);
+            archive.start_file("fabric.mod.json", zip::write::SimpleFileOptions::default())?;
+            serde_json::to_writer(&mut archive, &meta)?;
+            archive.finish()?;
+            add(&mut mods, None, file, &path)?;
+        }
+        assert!(problem(&mods, &game)?.is_none());
+        game.version = "26.4".into();
+        let error = problem(&mods, &game).unwrap_err().to_string();
+        assert!(error.contains("alternate-current") && error.contains("26.3.x"));
+        game.version = "26.3".into();
+        mods.get_mut("emotecraft").unwrap().meta["breaks"] = json!({"minecraft":"26.3.*"});
+        assert!(problem(&mods, &game)
+            .unwrap_err()
+            .to_string()
+            .contains("conflicts with"));
+        Ok(())
+    }
+
+    #[test]
     fn verifies_addons_version_ranges_and_breaks_for_any_mod() -> Result<()> {
         let mut mods = Mods::new();
         let game = Instance {

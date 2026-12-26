@@ -29,6 +29,36 @@ fn components(text: &str) -> Option<[u32; 3]> {
     parts.next().is_none().then_some(result)
 }
 
+// Fabric X-ranges compare numeric components. Omitted components count as
+// zero, so 26.3.x includes 26.3 itself, but never 26.30 or 26.4.
+fn accepts_wildcard(range: &str, version: &str) -> Option<bool> {
+    let mut prefix = range;
+    while let Some((rest, "x" | "X" | "*")) = prefix.rsplit_once('.') {
+        prefix = rest;
+    }
+    let number = |s: &str| s.parse::<i32>().ok().filter(|&n| n >= 0);
+    let core = version.split('+').next()?;
+    let core = if let Some((core, pre)) = core.split_once('-') {
+        if !pre.is_empty()
+            && pre.split('.').any(|part| {
+                part.is_empty() || !part.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+            })
+        {
+            return Some(false);
+        }
+        core
+    } else {
+        core
+    };
+    let mut actual = core.split('.');
+    let mut matches = true;
+    for component in prefix.split('.') {
+        let expected = number(component)?;
+        matches &= number(actual.next().unwrap_or("0")) == Some(expected);
+    }
+    Some(matches && actual.all(|part| number(part).is_some()))
+}
+
 fn accepts_atom(atom: &str, version: &str) -> Option<bool> {
     if matches!(atom, "*" | "x" | "X") {
         return Some(true);
@@ -42,16 +72,8 @@ fn accepts_atom(atom: &str, version: &str) -> Option<bool> {
         return Some(!matches!(op, ">" | "<"));
     }
     if op.is_empty() || op == "=" {
-        if let Some(prefix) = rhs
-            .strip_suffix(".x")
-            .or_else(|| rhs.strip_suffix(".X"))
-            .or_else(|| rhs.strip_suffix(".*"))
-        {
-            return Some(
-                version
-                    .strip_prefix(prefix)
-                    .is_some_and(|s| s.starts_with('.')),
-            );
+        if matches!(rhs.rsplit_once('.'), Some((_, "x" | "X" | "*"))) {
+            return accepts_wildcard(rhs, version);
         }
         let start = rhs.as_bytes().first()?;
         if !start.is_ascii_digit() {
@@ -313,6 +335,34 @@ mod tests {
         assert_eq!(accepts(&json!("1.21.X"), "1.21.11"), Some(true));
         assert_eq!(accepts(&json!("26.3"), "26.3.0"), Some(true));
         assert_eq!(accepts(&json!("^1.21.3"), "25w12a"), None);
+    }
+
+    #[test]
+    fn fabric_wildcards_accept_base_versions_and_respect_component_boundaries() {
+        for rule in ["26.3.x", "26.3.X", "26.3.*", "=26.3.x", "26.3.x.*"] {
+            let rule = json!(rule);
+            for version in [
+                "26.3",
+                "26.3.0",
+                "26.3.12",
+                "26.3.2.4",
+                "26.03",
+                "26.3-rc.1",
+                "26.3+build.2",
+            ] {
+                assert_eq!(accepts(&rule, version), Some(true), "{rule} vs {version}");
+            }
+            for version in ["26", "26.2.9", "26.4", "26.30.1", "27.3", "26.3.bad"] {
+                assert_eq!(accepts(&rule, version), Some(false), "{rule} vs {version}");
+            }
+        }
+        assert_eq!(accepts(&json!("26.x"), "26"), Some(true));
+        assert_eq!(accepts(&json!("26.0.x"), "26"), Some(true));
+        assert_eq!(accepts(&json!("1.21.x"), "1.21"), Some(true));
+        assert_eq!(accepts(&json!(["26.3.x", "26.4.x"]), "26.4"), Some(true));
+        assert_eq!(accepts(&json!("26.3.x >=26.3.1"), "26.3"), Some(false));
+        assert_eq!(accepts(&json!("26.x.3.*"), "26.3"), None);
+        assert_eq!(accepts(&json!("beta.x"), "26.3"), None);
     }
     #[test]
     fn exact_sodium_extra_requirement_and_iris_minimum_are_both_enforced() {
