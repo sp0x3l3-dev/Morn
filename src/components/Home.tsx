@@ -86,7 +86,7 @@ export function Home() {
   return (
     <>
       <div className="section-line heading">
-        <h1>{title}{profile ? ", " + profile.name : ""}</h1>
+        <h1>{title}{profile && <>, <span className="player-badge">{profile.name}</span></>}</h1>
         <button className="soft" onClick={() => open("create")}><Plus />Create instance</button>
       </div>
       <section className="landscape" aria-labelledby="hero-title">
