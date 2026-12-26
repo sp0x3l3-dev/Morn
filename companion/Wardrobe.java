@@ -14,13 +14,14 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import static app.morn.client.Catalog.*;
 import static java.lang.Math.*;
+import static com.mojang.blaze3d.platform.InputConstants.*;
 
 public final class Wardrobe extends Screen {
     private static final String[] TABS={"All items","Cloaks","Headwear","Bodywear","Pets","Emotes"};
     private static final int FG=0xfffafbff,LOW=0xffbac0d1,ACTIVE=0xff42d8ed,BG=0xff191b24;
     private static final Identifier[] RINGS=new Identifier[9];
     static { for(int i=0;i<9;i++) RINGS[i]=Identifier.fromNamespaceAndPath("morn","textures/ring"+i+".png"); }
-    private record Target(int x,int y,int w,int h,Runnable fn){
+    record Target(int x,int y,int w,int h,Runnable fn){
         boolean inside(double a,double b){return a>=x&&a<x+w&&b>=y&&b<y+h;}
     }
     private final List<Target> hits=new ArrayList<>();
@@ -108,25 +109,44 @@ public final class Wardrobe extends Screen {
             if(Catalog.commit(fit.toggle(chosen)))selection=removing?-1:chosen;
         }
     }
-    private int hovered(double x,double y){
+    private int hovered(double x,double y){return sector(x,y,cx,cy,radius);}
+    static int sector(double x,double y,int cx,int cy,int radius){
+        if(radius<=0)return -1;
         double dist=hypot(x-cx,y-cy);
         if(dist<radius*.39||dist>radius)return -1;
         return floorMod((int)floor(atan2(x-cx,cy-y)*4/PI+.5),8);
     }
-    @Override public boolean mouseClicked(MouseButtonEvent e,boolean twice){
-        if(e.button()==0){
-            for(Target t:hits)if(t.inside(e.x(),e.y())){t.fn.run();return true;}
-            if(radial){playSlot(hovered(e.x(),e.y()));return true;}
+    static boolean click(MouseButtonEvent event,List<Target> actions,Runnable blur,boolean radial,
+                         int cx,int cy,int radius,java.util.function.IntConsumer play){
+        if(event.button()!=MOUSE_BUTTON_LEFT)return false;
+        for(Target target:actions)if(target.inside(event.x(),event.y())){
+            blur.run();
+            target.fn.run();
+            return true;
         }
-        return super.mouseClicked(e,twice);
+        if(!radial)return false;
+        int slot=sector(event.x(),event.y(),cx,cy,radius);
+        if(slot>=0)play.accept(slot);
+        return true;
+    }
+    @Override public boolean mouseClicked(MouseButtonEvent e,boolean twice){
+        return click(e,hits,this::clearFocus,radial,cx,cy,radius,this::playSlot)||super.mouseClicked(e,twice);
     }
     @Override public boolean mouseScrolled(double x,double y,double dx,double dy){
         if(dy!=0)advance(dy>0?-1:1);return true;
     }
+    static int number(KeyEvent event){
+        int key=event.key();
+        return key>=KEY_1 && key<=KEY_8 ? key-KEY_1 : -1;
+    }
+    static int arrow(KeyEvent event){
+        return event.key()==KEY_LEFT ? -1 : event.key()==KEY_RIGHT ? 1 : 0;
+    }
     @Override public boolean keyPressed(KeyEvent e){
-        if(!radial&&emotes()&&!filter.isFocused()&&e.key()>=49&&e.key()<=56){slot=e.key()-49;return true;}
-        if(radial && e.key()>=49 && e.key()<=56){playSlot(e.key()-49);return true;}
-        if(radial && (e.key()==263||e.key()==262)){advance(e.key()==263?-1:1);return true;}
+        int index=number(e);
+        if(!radial&&emotes()&&!filter.isFocused()&&index>=0){slot=index;return true;}
+        if(radial && index>=0){playSlot(index);return true;}
+        if(radial && arrow(e)!=0){advance(arrow(e));return true;}
         return super.keyPressed(e);
     }
     private void title(String text,int x,int y,int w,int color){
@@ -204,9 +224,41 @@ public final class Wardrobe extends Screen {
         title(GROUPS[group]+(list.size()>8?"  "+(page+1)+"/"+((list.size()+7)/8):""),cx-65,top+4,130,FG);
         btn(">",cx+69,top,18,16,false,()->advance(1));
         title(!Morn.notice.isEmpty()?Morn.notice:active<0||page*8+active>=list.size()?"Click or press 1–8":ALL[list.get(page*8+active)].name(),0,y,width,FG);
+        btn("Settings",4,4,48,16,false,this::settings);
         btn("Equip Emotes",cx-50,y+12,100,18,true,()->open(5));
         btn(Morn.wallet.mute?"Muted":"Sound",cx+54,y+12,46,18,false,()->{Morn.wallet.mute=!Morn.wallet.mute;Morn.persist();});
         if(original!=null)btn("Native",cx-100,y+12,46,18,false,this::nativeMenu);
+    }
+    private void settings(){
+        minecraft.gui.setScreen(new Preferences(this));
+    }
+    private static final class Preferences extends Screen {
+        private final Wardrobe owner;
+        Preferences(Wardrobe owner){super(Component.literal("Morn display"));this.owner=owner;}
+        @Override public boolean isPauseScreen(){return false;}
+        @Override public void onClose(){minecraft.gui.setScreen(owner);}
+        private void option(String label,int y,Runnable task){
+            addRenderableWidget(net.minecraft.client.gui.components.Button.builder(
+                Component.literal(label),b->task.run()).bounds(width/2-115,height/2+y,230,20).build());
+        }
+        @Override protected void init(){
+            var w=Morn.wallet;
+            option("Inventory button: "+(w.hideInventory?"Off":"On"),-39,()->{
+                w.hideInventory=!w.hideInventory;Morn.persist();rebuildWidgets();
+            });
+            option("Show and share Morn badges: "+(w.hideBadge?"Off":"On"),-14,()->{
+                w.hideBadge=!w.hideBadge;Morn.persist();Badges.tick(minecraft);rebuildWidgets();
+            });
+            option("Done",48,this::onClose);
+        }
+        @Override public void extractRenderState(GuiGraphicsExtractor gui,int mx,int my,float dt){
+            int x=width/2,y=height/2;
+            gui.fill(x-130,y-72,x+130,y+78,BG);
+            gui.centeredText(font,"Morn display",x,y-59,FG);
+            gui.centeredText(font,"Badges need a compatible server.",x,y+12,LOW);
+            gui.centeredText(font,"Open the wheel to return here.",x,y+25,LOW);
+            super.extractRenderState(gui,mx,my,dt);
+        }
     }
     private void locker(){
         int x=(width-panel())/2,y=top(),w=panel(),h=height-2*y,l=sidebar(),r=stage();
@@ -218,6 +270,7 @@ public final class Wardrobe extends Screen {
             int index=i;btn(TABS[i],x+4,y+26+18*i,l-8,16,i==tab,()->open(index));
         }
         btn("Skins",x+4,y+134,l-8,16,false,()->minecraft.gui.setScreen(new Studio(this)));
+        btn("Settings",x+4,y+152,l-8,16,false,this::settings);
         btn("Wheel",x+4,y+h-24,l-8,19,true,this::wheel);
         btn(sort?"Reset":"A-Z",end-34,y+4,30,18,sort,()->{sort=!sort;page=0;});
         if(emotes())btn(section==0?"All emotes  ›":GROUPS[section]+"  ›",mid+3,y+25,area-6,15,true,()->{
@@ -249,7 +302,7 @@ public final class Wardrobe extends Screen {
         title((page+1)+"/"+max(1,(list.size()+8)/9),mid+26,y+h-16,area-52,LOW);
         btn(">",end-25,y+h-20,22,16,false,()->advance(1));
         btn("×",x+w-21,y+4,17,16,false,this::onClose);
-        var tag=Catalog.tagged(Component.literal(font.plainSubstrByWidth(minecraft.getUser().getName(),r-42)));
+        var tag=Catalog.display(minecraft.getUser().getProfileId(),Component.literal(font.plainSubstrByWidth(minecraft.getUser().getName(),r-42)));
         g.text(font,tag,end+6,y+8,FG,false);
         int panelEnd=y+h-(emotes()?74:56);
         g.fillGradient(end+5,y+24,x+w-5,panelEnd,0xff232430,0xff303342);
