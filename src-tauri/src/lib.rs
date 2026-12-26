@@ -60,6 +60,11 @@ pub fn run() {
             auth::logout_account,
             auth::logout_all
         ])
-        .run(tauri::generate_context!())
-        .expect("Morn could not start its desktop window");
+        .build(tauri::generate_context!())
+        .expect("Morn could not start its desktop window")
+        .run(|app, event| {
+            if matches!(event, tauri::RunEvent::Exit) {
+                engine::shutdown(&app.state::<engine::Work>());
+            }
+        });
 }
