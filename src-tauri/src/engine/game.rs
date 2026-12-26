@@ -34,7 +34,7 @@ pub fn versions(c: &Context) -> Result<Value> {
     ensure!(!list.is_empty(), "No game versions available");
     Ok(json!(list))
 }
-fn metadata(c: &Context, version: &str) -> Result<Value> {
+pub(super) fn metadata(c: &Context, version: &str) -> Result<Value> {
     let manifest = c.json(MANIFEST, 900)?;
     let v = items(&manifest["versions"])
         .iter()
@@ -214,7 +214,12 @@ fn runtime_folder(root: &Path, major: u64) -> PathBuf {
     root.join("runtime")
         .join(format!("temurin-{major}-{os}-{arch}"))
 }
-fn runtime(c: &Context, i: &Instance, major: u64, managed_only: bool) -> Result<PathBuf> {
+pub(super) fn runtime(
+    c: &Context,
+    i: &Instance,
+    major: u64,
+    managed_only: bool,
+) -> Result<PathBuf> {
     let configured = if i.java.is_empty() {
         &c.config.java
     } else {

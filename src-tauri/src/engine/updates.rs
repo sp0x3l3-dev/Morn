@@ -165,6 +165,10 @@ async fn perform(app: &AppHandle, expected: Option<&str>) -> Result<String> {
         work.waiting.lock().unwrap().is_empty(),
         "Wait for the download queue to finish first."
     );
+    ensure!(
+        !work.hosts.busy(),
+        "Stop your local servers before updating Morn."
+    );
     update.timeout = Some(Duration::from_secs(600));
     let mut received = 0u64;
     let mut last = std::time::Instant::now();

@@ -83,6 +83,28 @@ export type GraphicsPlan = {
   restore: boolean
   changes: { key: "particles" | "renderDistance" | "entityShadows" | "renderClouds"; from: string; to: string }[]
 }
+export const blankServer = {
+  name:"My local server", software:"Vanilla", version:"", port:25565, ram:2048, players:10,
+  difficulty:"normal", mode:"survival", motd:"A Morn server", seed:"", pvp:true, whitelist:false,
+  flight:false, view:10, simulation:8, spawnProtection:16, backup:true, interval:0,
+  task:"save-all", message:"", accepted:false,
+}
+export type HostConfig = typeof blankServer
+export type HostStats = { state:string; heap:number; disk:number; players:string[]; lines:string[]; started:number; next:number }
+export type Host = { id:string; config:HostConfig; stats:HostStats }
+export type HostWorld = { instance:string; name:string; label:string }
+export type HostHit = { project_id:string; title:string; description:string; author:string }
+export type HostData = {
+  list:Host[]; create:string; worlds:HostWorld[]; backups:string[]; files:string[]; read:string; search:HostHit[]; install:number
+  start:null; stop:null; restart:null; command:null; save:null; eula:null; folder:null; archive:null; restore:null
+  reset:null; backup:null; import:null; toggle:null; write:null
+}
+export type HostAction = keyof HostData
+export type HostInput = Partial<{config:HostConfig; line:string; instance:string; name:string; backup:string; path:string; text:string; project:string; query:string}>
+export function callHost<K extends HostAction>(id:string, op:K, args:HostInput={}) {
+  return call("host",id,{op,...args}) as Promise<HostData[K]>
+}
+
 type Queries = {
   activity: [Empty, { enabled: boolean; sessions: import("./activity").Session[] }]
   graphics: [Empty, GraphicsPlan]
@@ -115,6 +137,7 @@ type Queries = {
   ping: [{ server: string }, { ms: number; online: number; max: number; motd: string }]
 }
 type Results = Queries & {
+  host: [HostInput & { op: HostAction }, HostData[HostAction]]
   setActivity: [{ enabled: boolean } | { clear: true }, null]
   create: [Instance, string]
   edit: [Instance, string]

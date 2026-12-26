@@ -1,23 +1,24 @@
-## Morn 0.9.10 · Inventory wardrobe and Spotify sign-in
+## Morn 0.9.11 · Local servers and the in-game Locker
 
-### Try Morn Companion on Fabric 26.3
+### Host a server on your PC
 
-1. Close Minecraft. In **Skins → Emotes**, select a Fabric 26.3 instance and choose **Install emotes + companion**. Use loader 0.19.5 or later. The standard eight-emote pack is still available separately.
-2. Start that instance and open your inventory. Select **Morn** at the bottom right to browse skins, play emotes or spend Morn Coins.
-3. Press **B** for Emotecraft. Morn fills an empty wheel page when possible and preserves occupied slots. Walk while emoting. Sneak or attack to stop. The ten Morn emotes have local sound effects and a mute option. Servers and other mods can still interrupt an animation.
-4. Open **Coins** to unlock Solar Sweep, Cross Step, Gilded Horns or Aurora Wings. Each player starts with 50 coins per instance and earns 25 for every five minutes of focused play. Coins stay on this device and have no cash value. The creator profile _sp0x3l_ gets both bonus emotes automatically.
+1. Open **Servers → Host locally → New server**. Select Vanilla, Fabric or Paper and a Minecraft release with matching server software. Review the Minecraft EULA yourself before creating a server.
+2. Click **Start**. Morn prepares Java and the server, then shows the live console. When it reads **Online**, pick a compatible instance and click **Join**. Keep Morn open.
+3. Use **Players** for access controls, **Worlds** for backups and imports, and **Settings** for memory, game rules and scheduled tasks. Stop the server before changing files or installing add-ons. Only install trusted code.
 
-### Skins and accessories
+Hosting is local to this computer. It uses 127.0.0.1 and requires online Minecraft authentication. Other computers cannot join. Scheduled backups stop and restart the server. Keep separate copies of valuable worlds.
 
-Save outfits in **Skins → Cosmetics** before starting Minecraft. Horns and ears follow your head. Sculpted wings hinge at your shoulders. The companion shares up to 64 recent saved skins with the game and its mods at launch. Choose a skin in the inventory menu and confirm to upload it to your Minecraft profile. Other players may need to refresh or reconnect. **Refresh nearby skins** checks you and up to three nearby players through Mojang.
+### Dress up in Minecraft
 
-Other players need compatible mods for 3D accessories and emotes. The coin shop’s equipped accessories are local. Ears renders its own simpler attachments where installed. Use **Skins → Emotes → Disable companion** to turn off the inventory features for that instance. The emotes, installed mods and saved coins stay in place.
+On Fabric 26.3 with loader 0.19.5 or newer, enable **Skins → Emotes → Install emotes + companion**. If it is already enabled, relaunch Minecraft after updating. Click the white **Morn Client** mark at the bottom right of your inventory, then open **Locker**.
 
-### Spotify
+Try animated dragon or frost wings, glasses, a halo, horns, a tabby on your head or a sleigh carrying a little version of your player. Choose **Paint** to draw a 10 × 16 cape, then select **Use design**. Your outfit stays local to this instance. A Morn cape changes your local view only. Your official account cape is unchanged.
 
-Choose **Music → Sign in with Spotify** to use your browser. Choose Google, email or another option offered by Spotify. No developer ID is needed. Browser playback stays in Spotify and the embedded player can be limited to previews.
+The creator profile gets all Morn coin items free. Coins and designs stay local and have no cash value. This preview still needs live gameplay and multiplayer testing.
 
-This is a preview. The companion targets Fabric API 0.170.x, Emotecraft 3.6.x and Player Animation Library 1.3.x. Live multiplayer and account changes still need in-game testing.
+### Downloads
+
+The new download page highlights your desktop platform, checks versions and shows installer checksums.
 
 ### Update your current installation
 

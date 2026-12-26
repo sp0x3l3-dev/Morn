@@ -59,6 +59,14 @@ Open **Activity** for a seven-day or thirty-day chart, instance rankings and loc
 
 Open **Skins → Cosmetics** to design an outer layer. Save a copy and confirm **Equip** separately. The optional [Ears mod](https://modrinth.com/mod/ears) renders extended features for compatible players. Open **Skins → Emotes** for eight original animations. Choose a modded instance, add the pack and assign slots in [Emotecraft](https://modrinth.com/mod/emotecraft). You can change the default B key under **Options → Controls → Key Binds → Open Emote Wheel**. Morn stores the pack under the instance's emotes folder and leaves custom files in place.
 
+## Local servers
+
+Open Servers and choose New server to run Vanilla, Fabric or Paper on 127.0.0.1. Use a supported release from Minecraft 1.18 onwards, review the EULA and leave Morn running. The console shows when it is ready to join. Internet access is needed to prepare files and authenticate players. Only install trusted plugins and mods. These can run code as the current user.
+
+Morn stores each server under local-servers in its local application data directory. The server is private to this computer. Scheduled backups stop the server, save the world and restart it. Morn keeps the latest five automatic backups. Restore preserves a copy of the current world. Back up valuable data separately before making changes.
+
+Enable Morn Companion on Fabric 26.3 in Skins → Emotes. In the inventory, select Morn Client → Locker. Paint a free cape, choose a pet or try on a layered outfit. These locker designs are visible locally and saved under config/morn in the instance. The creator's Java profile UUID unlocks all coin items without granting server permissions.
+
 ## Connect Microsoft
 
 Players select **Accounts → Sign in with Microsoft**. The public application ID is included. Only enter the temporary verification code on the Microsoft page. You do not need an Azure account or an application registration to use Morn.
