@@ -1,35 +1,51 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta
-      name="description"
-      content="Morn is an independent open-source desktop launcher for Minecraft Java Edition. Manage instances, mods, skins and backups."
-    />
-    <title>Morn · Launcher</title>
-    <link rel="icon" href="morn.svg" />
-    <link rel="stylesheet" href="style.css" />
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="theme-color" content="#100e17">
+    <meta name="description" content="{{description}}">
+    <meta property="og:title" content="{{title}}">
+    <meta property="og:description" content="{{description}}">
+    <title>{{title}}</title>
+    <link rel="icon" href="morn.svg">
+    <link rel="preload" href="sora.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="style.css">
     <script defer src="context.js"></script>
     <script defer src="site.js"></script>
+    {{extra}}
   </head>
-  <body data-page="index">
-    <header>
-      <a class="brand" href="./"><img src="morn.svg" width="38" height="38" alt="" />Morn</a>
-      <nav>
-        <a href="./#features">Features</a><a href="changelog.html">Changelog</a
-        ><a href="support.html">Support</a>
-      </nav>
-      <a class="button" href="download.html">Download</a>
-    </header>
-    <main><noscript>Enable JavaScript to view Morn and check GitHub releases.</noscript></main>
-    <footer>
-      <div>
-        <b>Morn</b><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a
-        ><a href="support.html">Support</a><a class="repo">Source code</a>
+  <body data-page="{{page}}">
+    <a class="skip" href="{{here}}#content">Skip to content</a>
+    <header class="mast">
+      <div class="wrap">
+        <a class="brand" href="./" aria-label="Morn home">{{logo}} Morn</a>
+        <nav id="pages" aria-label="Main">
+          <a data-nav="index" href="./">Home</a>
+          <a data-nav="cape-studio" href="cape-studio">Cape Studio</a>
+          <a data-nav="changelog" href="changelog">Changelog</a>
+          <a data-nav="support" href="support">Support</a>
+        </nav>
+        <div class="actions">
+          <a class="repo source" aria-label="View Morn on GitHub" title="GitHub">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .6A11.7 11.7 0 0 0 8.3 23.4c.6.1.8-.3.8-.6v-2.2c-3.3.7-3.9-1.4-3.9-1.4-.6-1.4-1.4-1.8-1.4-1.8-1.1-.7.1-.7.1-.7 1.1.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.4-2.3 1.2-3.2-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.9 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.9 1.2 1.9 1.2 3.2 0 4.5-2.7 5.5-5.3 5.8.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.7 11.7 0 0 0 12 .6"/></svg>
+          </a>
+          <a class="button primary" href="download" data-nav="download"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Download</a>
+          <button type="button" aria-label="Toggle menu" aria-expanded="false" aria-controls="pages" id="menu"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+        </div>
       </div>
-      <p>Made by sp0x3l · © 2026 sp0x3l · <a href="https://www.youtube.com/@sp0x3lMC" rel="noopener noreferrer">YouTube @sp0x3lMC</a></p>
-      <p>Not an official Minecraft product, not approved by or associated with Mojang or Microsoft.</p>
+    </header>
+    <main id="content" tabindex="-1">{{content}}</main>
+    <footer class="base">
+      <div class="wrap">
+        <div class="footnav">
+          <a class="brand" href="./">{{logo}} Morn</a>
+          <a href="download">Download</a><a href="cape-studio">Cape Studio</a><a href="changelog">Changelog</a>
+          <a href="support">Support</a><a href="privacy">Privacy</a><a href="terms">Terms</a><a class="repo">GitHub</a>
+        </div>
+        <p>Made by sp0x3l · © 2026 sp0x3l · <a href="https://www.youtube.com/@sp0x3lMC" rel="noopener noreferrer">YouTube @sp0x3lMC</a></p>
+        <p>Not an official Minecraft product, not approved by or associated with Mojang or Microsoft.</p>
+      </div>
     </footer>
   </body>
 </html>
