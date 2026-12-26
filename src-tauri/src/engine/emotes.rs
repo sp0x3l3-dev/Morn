@@ -391,11 +391,48 @@ mod tests {
             "app/morn/hooks/MotionMixin.class",
             "assets/morn/forms.bin",
             "assets/morn/bonus1.json",
+            "assets/morn/tracks.json",
+            "assets/morn/sounds.json",
+            "assets/morn/sounds/pulse.ogg",
+            "assets/morn/sounds/groove.ogg",
+            "assets/morn/sounds/drums.ogg",
+            "assets/morn/sounds/keys.ogg",
+            "assets/morn/textures/cloth16.png",
+            "assets/morn/textures/cloth17.png",
         ] {
             assert!(jar.by_name(file)?.size() > 0);
         }
         Ok(())
     }
+}
+
+// The companion snapshots the live registry. The index is a display cache,
+// never a source of paths, audio, animation code, or persistent slot numbers.
+fn installed_emotes(game: &Path) -> Result<Vec<Value>> {
+    #[derive(Deserialize)]
+    struct Entry {
+        id: String,
+        name: String,
+    }
+    let path = safe(game, "config/morn/installed-emotes.json")?;
+    let bytes = net::data(fs::File::open(path)?, 4 << 20)?;
+    let entries: Vec<Entry> = serde_json::from_slice(&bytes)?;
+    let mut seen = std::collections::HashSet::new();
+    let mut out = Vec::new();
+    for entry in entries {
+        let Ok(id) = Uuid::parse_str(&entry.id) else {
+            continue;
+        };
+        let name = entry.name.trim();
+        if !name.is_empty()
+            && name.chars().count() <= 72
+            && !name.chars().any(char::is_control)
+            && seen.insert(id)
+        {
+            out.push(json!({"id":id.to_string(),"name":name}));
+        }
+    }
+    Ok(out)
 }
 
 pub(super) fn locker(game: &Path, save: Option<&Value>) -> Result<Value> {
@@ -407,7 +444,8 @@ pub(super) fn locker(game: &Path, save: Option<&Value>) -> Result<Value> {
         file = serde_json::from_slice(&net::data(fs::File::open(&path)?, 4096)?)?;
         &file
     } else {
-        return Ok(json!({"gear": [],"wheel":[0,1,2,3,4,5,96,88]}));
+        file = json!({"gear": [],"wheel":[0,1,2,3,4,5,96,88]});
+        &file
     };
     let wheel: [usize; 8] = serde_json::from_value(fit["wheel"].clone())?;
     let gear: Vec<usize> = serde_json::from_value(fit["gear"].clone())?;
@@ -425,7 +463,19 @@ pub(super) fn locker(game: &Path, save: Option<&Value>) -> Result<Value> {
         };
         ensure!(occupied.insert(slot), "Pick one item per slot.");
     }
-    let clean = json!({"wheel":wheel,"gear":gear});
+    let pins: [Option<String>; 8] = if fit["pins"].is_null() {
+        Default::default()
+    } else {
+        serde_json::from_value(fit["pins"].clone())?
+    };
+    for id in pins.iter().flatten() {
+        ensure!(
+            Uuid::parse_str(id)?.to_string() == *id,
+            "Invalid Emotecraft slot."
+        );
+    }
+    let banner = fit["banner"].as_bool().unwrap_or(false);
+    let mut clean = json!({"wheel":wheel,"gear":gear,"pins":pins,"banner":banner});
     if save.is_some() {
         let dir = directory(safe(game, "config/morn")?)?;
         let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
@@ -433,7 +483,38 @@ pub(super) fn locker(game: &Path, save: Option<&Value>) -> Result<Value> {
         tmp.as_file().sync_all()?;
         tmp.persist(path)?;
     }
+    clean["installed"] = json!(installed_emotes(game).unwrap_or_default());
     Ok(clean)
+}
+
+#[test]
+fn installed_emotes_are_optional_and_local_to_the_instance() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let game = dir.path();
+    let cfg = directory(game.join("config/morn"))?;
+    let path = cfg.join("installed-emotes.json");
+    let id = Uuid::new_v4().to_string();
+    let imported = json!({"id":id,"name":"Turn"});
+    fs::write(
+        &path,
+        serde_json::to_vec(&json!([imported,imported,{"id":"bad","name":"ignore"}]))?,
+    )?;
+    let mut fit = locker(game, None)?;
+    assert_eq!(fit["installed"], json!([imported]));
+    fit["pins"][3] = json!(id);
+    fit["banner"] = json!(true);
+    locker(game, Some(&fit))?;
+    assert_eq!(locker(game, None)?, fit);
+    assert!(read_json(&cfg.join("studio.json"))?
+        .get("installed")
+        .is_none());
+    fs::write(path, b"incomplete")?;
+    let mut empty = locker(game, None)?;
+    assert_eq!(empty["installed"], json!([]));
+    assert_eq!(empty["pins"][3], id);
+    empty["pins"][3] = json!("invalid");
+    assert!(locker(game, Some(&empty)).is_err());
+    Ok(())
 }
 
 #[test]
