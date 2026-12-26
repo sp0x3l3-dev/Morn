@@ -507,6 +507,8 @@ pub enum Action {
     SkinFile,
     SkinDesign,
     InstallEmotes,
+    Locker,
+    SaveLocker,
     SkinFind,
     SkinApply,
     SkinDelete,
@@ -598,6 +600,9 @@ impl Context {
                         i.icon = skins::icon(&pick(&self.app, &["png"])?)?;
                         self.save(&i)?;
                     }
+                    Locker | SaveLocker => {
+                        return emotes::locker(&dir, matches!(r.action, SaveLocker).then_some(a))
+                    }
                     InstallEmotes => return emotes::install(self, &mut i, a),
                     Folder => open::that(dir)?,
                     Graphics => return graphics::preview(&dir),
@@ -675,6 +680,7 @@ pub async fn operate(app: AppHandle, request: Request) -> Result<Value, String> 
                 | Worlds
                 | Logs
                 | Ping
+                | Locker
                 | Skins
                 | SkinTexture
                 | Folder
@@ -857,6 +863,8 @@ mod contracts {
             "activity",
             "setActivity",
             "skinDesign",
+            "locker",
+            "saveLocker",
             "installEmotes",
             "artwork",
             "archive",
