@@ -113,7 +113,7 @@ function AccountRow({
           <PlayerHead profile={player.profile} />
         </div>
         <div className="player-info">
-          <strong className="player-badge">{name}</strong>
+          <strong className={player.active && player.signedIn ? "player-badge" : undefined}>{name}</strong>
           <span>{playerStatus(player)}</span>
         </div>
         {player.active ? (
