@@ -13,6 +13,7 @@ const art = {
   shoes: ["  2222        ","  2332W       ","  22223W      ","  12112222    ","  2222233332  ","  WWWWWWWWWW  ","  1111111111  "],
   ears: [" 11        11 "," 131      131 "," 1321    1231 "," 13W211112W31 "," 122333333221 ","  1211111121  "],
   halo: ["     WWWW     ","  W33    33W  "," 3          3 ","  233    332  ","     2222     ","              "],
+  horns: ["   3      3   ","  3        3  "," 23        32 ","  1W      W1  ","  231    132  ","   W21  12W   ","    12  21    "],
   ...wingArt,
 }
 
@@ -27,7 +28,7 @@ function PreviewIcon({ item, colour }: { item: keyof typeof art; colour: string 
 const options = [
   ["hat","headset","Headset"], ["hat","visor","Visor"], ["hat","crown","Crown"],
   ["collar","scarf","Scarf"], ["collar","pendant","Pendant"], ["shoes","shoes","Kicks"],
-  ["wings","dusk","Dusk wings"], ["wings","frost","Ice wings"], ["crest","ears","Cat ears"], ["crest","halo","Halo"],
+  ["wings","dusk","Dusk wings"], ["wings","frost","Ice wings"], ["crest","ears","Cat ears"], ["crest","halo","Halo"], ["crest","horns","Onyx horns"],
 ] as const
 const colours = ["#ff4285","#ff8752","#ffce54","#43dfab","#56cfff","#a58aff","#f9efff","#61647a"]
 
@@ -77,7 +78,7 @@ export function Cosmetics({ original, variant, preview, saved, busy }: {
         function pick<T>(items: readonly T[]) { return items[Math.floor(Math.random()*items.length)]! }
         change({ colour: pick(colours), hat: pick(["headset","visor","crown"] as const),
           collar: pick(["scarf","pendant"] as const), shoes: Math.random() < .65,
-          wings: pick(["frost","dusk"] as const), crest: pick(["halo","ears",""] as const) })
+          wings: pick(["frost","dusk"] as const), crest: pick(["halo","ears","horns",""] as const) })
       }}><Dices/></button>
       <button className="tool" disabled={saving || !changed} title="Reset outfit" aria-label="Reset outfit"
         onClick={() => change(clean)}><RotateCcw/></button>
@@ -98,7 +99,7 @@ export function Cosmetics({ original, variant, preview, saved, busy }: {
         { project_id:"mfzaZK3Z", project_type:"mod", title:"Ears" })}>Get Ears <ArrowUpRight/></button>
     </div>
     <div className="cosmetic-grid extras">{options.slice(6).map(tile)}</div>
-    <small>Animated wings, ears and halos are visible in-game to players with Ears installed. Save before leaving this page.</small>
+    <small>For the sculpted models, enable Morn Companion in Emotes on Fabric 26.3. Ears shows simpler wings, ears and halos. Horns need Morn Companion. Save and equip your outfit to share it.</small>
     <input value={name} onChange={e => label(e.target.value)} placeholder="Outfit name" aria-label="Outfit name" maxLength={50}/>
     <button className="primary" disabled={busy || saving || !valid || !changed} onClick={() => void save()}>
       <Save/>{saving ? "Saving outfit…" : "Save as new skin"}

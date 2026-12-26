@@ -81,7 +81,187 @@ fn commit_pack(pending: Pending) -> Result<usize> {
     Ok(added.len())
 }
 
-pub fn install(c: &Context, i: &mut Instance) -> Result<Value> {
+const API: &str = "P7dR8mSH";
+const ANIMATOR: &str = "ha1mEyJS";
+
+pub(super) fn enabled(db: &Connection) -> Result<Vec<String>> {
+    let mut query =
+        db.prepare("SELECT key FROM settings WHERE key GLOB 'morn-companion:*' AND value='1'")?;
+    let rows = query.query_map([], |row| row.get::<_, String>(0))?;
+    Ok(rows
+        .collect::<rusqlite::Result<Vec<_>>>()?
+        .into_iter()
+        .filter_map(|key| key.strip_prefix("morn-companion:").map(str::to_owned))
+        .collect())
+}
+
+fn supported(i: &Instance) -> bool {
+    if i.loader != "Fabric" || i.version != "26.3" {
+        return false;
+    }
+    let loader = i
+        .loader_version
+        .split('.')
+        .map(str::parse::<u32>)
+        .collect::<Result<Vec<_>, _>>();
+    i.loader_version.is_empty() || loader.is_ok_and(|v| v.as_slice() >= &[0, 19, 5])
+}
+
+// Look inside the JAR, including manually installed copies. Do not install a
+// second copy because a file has been renamed or is absent from the index.
+fn components(dir: &Path) -> Result<std::collections::HashMap<String, String>> {
+    let mut found = std::collections::HashMap::new();
+    for path in content::scan(dir)? {
+        if !path.starts_with("mods/") || !path.ends_with(".jar") {
+            continue;
+        }
+        let Some(meta) = content::fabric_manifest(&safe(dir, &path)?)
+            .with_context(|| format!("Cannot read {path}"))?
+        else {
+            continue;
+        };
+        let id = meta["id"].as_str().unwrap_or("");
+        if matches!(
+            id,
+            "fabric-api" | "emotecraft" | "player_animation_library" | "morn_companion"
+        ) {
+            ensure!(
+                found
+                    .insert(id.to_owned(), string(&meta, "version")?.to_owned())
+                    .is_none(),
+                "More than one {id} is enabled. Remove the duplicate in Content."
+            );
+        }
+    }
+    Ok(found)
+}
+
+fn compatible(mods: &std::collections::HashMap<String, String>) -> Result<()> {
+    ensure!(
+        !mods.contains_key("morn_companion"),
+        "Remove the extra Morn Companion JAR from mods first."
+    );
+    for (id, version) in [
+        ("fabric-api", "0.170."),
+        ("emotecraft", "3.6."),
+        ("player_animation_library", "1.3."),
+    ] {
+        let actual = mods.get(id).with_context(|| {
+            format!("Enable {id} in Content or disable Morn Companion in Skins → Emotes.")
+        })?;
+        ensure!(actual.starts_with(version), "Morn Companion needs {id} {version}x. Found {actual}. Disable the companion in Skins → Emotes to play without it.");
+    }
+    Ok(())
+}
+
+fn wardrobe(db: &Connection) -> Result<Vec<u8>> {
+    let mut rows = db.prepare(
+        "SELECT body FROM skins WHERE length(body)<3145728 ORDER BY rowid DESC LIMIT 64",
+    )?;
+    let mut output = vec![];
+    let mut total = 0;
+    for row in rows.query_map([], |row| row.get::<_, String>(0))? {
+        let Ok(skin) = serde_json::from_str::<Value>(&row?) else {
+            continue;
+        };
+        let Some(variant @ ("classic" | "slim")) = skin["variant"].as_str() else {
+            continue;
+        };
+        let Some(data) = skin["image"].as_str() else {
+            continue;
+        };
+        if total + data.len() > 16 << 20 {
+            continue;
+        }
+        let Ok(image) = skins::skin_from_uri(data, false) else {
+            continue;
+        };
+        total += image.len();
+        let name: String = skin["name"]
+            .as_str()
+            .unwrap_or("Skin")
+            .chars()
+            .take(64)
+            .collect();
+        output.push(json!({"name":name,"variant":variant,"image":image}));
+    }
+    Ok(serde_json::to_vec(&output)?)
+}
+
+fn stage(db: &Connection, temp: &Path, vm: &mut Vec<String>) -> Result<()> {
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    let jar = temp.join("morn-companion.jar");
+    let skins = temp.join("morn-skins.json");
+    let path = jar
+        .to_str()
+        .context("Choose a Unicode launcher path for Morn Companion")?;
+    let delimiter = if cfg!(windows) { ';' } else { ':' };
+    ensure!(
+        !path.contains(delimiter),
+        "Choose a launcher folder without {delimiter} for Fabric."
+    );
+    ensure!(
+        !vm.iter().any(|arg| arg.starts_with("-Dmorn.wardrobe=")),
+        "Remove the custom morn.wardrobe JVM option first."
+    );
+    let bytes = STANDARD.decode(
+        include_str!("../../companion.b64")
+            .split_whitespace()
+            .collect::<String>(),
+    )?;
+    fs::write(&jar, bytes)?;
+    fs::write(&skins, wardrobe(db)?)?;
+    if let Some(value) = vm
+        .iter_mut()
+        .rev()
+        .find(|v| v.starts_with("-Dfabric.addMods="))
+    {
+        if !value.ends_with('=') {
+            value.push(delimiter);
+        }
+        value.push_str(path);
+    } else {
+        vm.push(format!("-Dfabric.addMods={path}"));
+    }
+    vm.push(format!("-Dmorn.wardrobe={}", skins.display()));
+    Ok(())
+}
+
+pub(super) fn prepare_companion(
+    db: &Connection,
+    i: &Instance,
+    game: &Path,
+    temp: &Path,
+    vm: &mut Vec<String>,
+) -> Result<()> {
+    if !supported(i) || !enabled(db)?.contains(&i.id) {
+        return Ok(());
+    }
+    compatible(&components(game)?)?;
+    stage(db, temp, vm)
+}
+
+fn install_project(c: &Context, i: &mut Instance, project: &str) -> Result<()> {
+    let install = Request {
+        action: Action::Install,
+        id: i.id.clone(),
+        args: json!({"project":project,"version":"","world":""}),
+    };
+    content::run(c, i, &install)?;
+    Ok(())
+}
+
+pub fn install(c: &Context, i: &mut Instance, args: &Value) -> Result<Value> {
+    let key = format!("morn-companion:{}", i.id);
+    if args["disable"] == true {
+        c.db.execute("DELETE FROM settings WHERE key=?1", [key])?;
+        return Ok(json!(0));
+    }
+    let companion = args["companion"] == true;
+    ensure!(
+        !companion || supported(i),
+        "Choose Fabric 26.3 with loader 0.19.5 or later."
+    );
     ensure!(i.loader != "Vanilla", "Emotes need a modded instance.");
     let dir = c.dir(i)?;
     // Validate the whole pack before installing dependencies. Conflicting
@@ -106,15 +286,29 @@ pub fn install(c: &Context, i: &mut Instance) -> Result<Value> {
             !local,
             "A local Emotecraft file is already installed. Use Sync mods to identify it first."
         );
-        let install = Request {
-            action: Action::Install,
-            id: i.id.clone(),
-            args: json!({"project":PROJECT,"version":"","world":""}),
-        };
-        content::run(c, i, &install)?;
+        install_project(c, i, PROJECT)?;
+    }
+    if companion {
+        for (id, project) in [("fabric-api", API), ("player_animation_library", ANIMATOR)] {
+            if !components(&dir)?.contains_key(id) {
+                ensure!(
+                    !content::index(&dir)?.contains_key(project),
+                    "Enable or repair {id} in Content first."
+                );
+                install_project(c, i, project)?;
+            }
+        }
+        compatible(&components(&dir)?)?;
     }
     c.job.check()?;
-    Ok(json!(commit_pack(pending)?))
+    let count = commit_pack(pending)?;
+    if companion {
+        c.db.execute(
+            "INSERT OR REPLACE INTO settings(key,value) VALUES (?1,'1')",
+            [key],
+        )?;
+    }
+    Ok(json!(count))
 }
 
 #[cfg(test)]
@@ -148,6 +342,55 @@ mod tests {
         assert!(write_pack(dir.path()).is_err());
         assert!(!first.exists());
         assert_eq!(fs::read(edited)?, b"edited");
+        Ok(())
+    }
+
+    #[test]
+    fn companion_runs_only_for_opted_in_supported_games() -> Result<()> {
+        let db = Connection::open_in_memory()?;
+        db.execute_batch(
+            "CREATE TABLE settings(key TEXT PRIMARY KEY,value TEXT);
+        CREATE TABLE skins(id TEXT PRIMARY KEY,body TEXT);
+        INSERT INTO settings VALUES('morn-companion:chosen','1');
+        INSERT INTO skins VALUES('broken','{}');",
+        )?;
+        let mut i = Instance {
+            id: "other".into(),
+            loader: "Fabric".into(),
+            version: "26.3".into(),
+            ..Default::default()
+        };
+        let temp = tempfile::tempdir()?;
+        let dir = temp.path();
+        let mut vm = vec![];
+        prepare_companion(&db, &i, dir, dir, &mut vm)?;
+        i.id = "chosen".into();
+        i.version = "26.4".into();
+        prepare_companion(&db, &i, dir, dir, &mut vm)?;
+        i.version = "26.3".into();
+        i.loader = "Quilt".into();
+        prepare_companion(&db, &i, dir, dir, &mut vm)?;
+        assert!(vm.is_empty());
+        i.loader = "Fabric".into();
+        assert!(prepare_companion(&db, &i, dir, dir, &mut vm).is_err());
+        let mut vm = vec!["-Dfabric.addMods=another.jar".to_string()];
+        stage(&db, dir, &mut vm)?;
+        assert!(vm[0].starts_with("-Dfabric.addMods=another.jar"));
+        assert!(vm[0].ends_with("morn-companion.jar"));
+        assert_eq!(vm.len(), 2);
+        assert_eq!(fs::read(dir.join("morn-skins.json"))?, b"[]");
+        let mut jar = zip::ZipArchive::new(fs::File::open(dir.join("morn-companion.jar"))?)?;
+        let meta: Value = serde_json::from_reader(jar.by_name("fabric.mod.json")?)?;
+        assert_eq!(meta["id"], "morn_companion");
+        assert_eq!(meta["depends"]["minecraft"], "26.3");
+        for file in [
+            "app/morn/client/Morn.class",
+            "app/morn/hooks/MotionMixin.class",
+            "assets/morn/forms.bin",
+            "assets/morn/bonus1.json",
+        ] {
+            assert!(jar.by_name(file)?.size() > 0);
+        }
         Ok(())
     }
 }

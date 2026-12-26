@@ -37,6 +37,7 @@ export type Dashboard = {
   settings: Config
   queue: [string, string][]
   job: [string, Metrics] | null
+  companions?: string[]
   launcherVersion: string
   updater: boolean
   discordConfigured: boolean
@@ -144,7 +145,7 @@ type Results = Queries & {
   receive: [{ code: string }, string]
   backup: [{ world: string }, null]
   restore: [{ key: string }, null]
-  installEmotes: [Empty, number]
+  installEmotes: [{ companion?: boolean; disable?: boolean }, number]
   skinDesign: [{ name: string; image: string; original: string; variant: Skin["variant"]; extended: boolean }, string]
   skinFile: [{ name: string; tags: string; variant: string }, string]
   skinFind: [{ name: string; tags: string }, string]

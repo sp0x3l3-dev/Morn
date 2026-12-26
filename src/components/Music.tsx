@@ -5,7 +5,7 @@ import { useUi } from "../lib/store"
 
 type Song = { id: string; name: string; artist: string }
 type State = { configured: boolean; connected: boolean }
-type Commands = { connect: null; disconnect: null; status: State; search: Song[]; open: null; play: null; pause: null }
+type Commands = { browserLogin: null; connect: null; disconnect: null; status: State; search: Song[]; open: null; play: null; pause: null }
 function spotify<K extends keyof Commands>(action: K, value = "") {
   return invoke<Commands[K]>("spotify", { action, value })
 }
@@ -16,7 +16,6 @@ export function spotifyTrack(input: string) {
 
 function Spotify({ stopLocal, register }: { stopLocal: () => void; register: (fn: () => void) => void }) {
   const [state, update] = useState<State>({ configured: false, connected: false })
-  const [client, change] = useState("")
   const [value, type] = useState("")
   const [busy, wait] = useState(false)
   const [songs, set] = useState<Song[]>()
@@ -76,20 +75,19 @@ function Spotify({ stopLocal, register }: { stopLocal: () => void; register: (fn
       </div>
     </>}
     {!state.connected && <>
-      <p>Paste a track link to use the Spotify player. Some tracks only play a preview. Song searches open Spotify until you connect.</p>
-      <details><summary>Connect Spotify for in-app search</summary>
-        <div className="stack">
-          <p>Playback uses Spotify Premium and an active device. Open Spotify on your device first. Sign-in lasts for this session or until Spotify expires it.</p>
-          {!state.configured && <>
-            <p>Use a Spotify developer app with Web API access. Register this redirect address exactly.</p>
-            <code className="select-text break-all">http://127.0.0.1:43821/callback</code>
-            <label>Public Spotify client ID<input autoComplete="off" maxLength={32} value={client} onChange={e => change(e.target.value.trim())}/></label>
-          </>}
-          <button className="soft" disabled={busy || !state.configured && !/^[a-f\d]{32}$/i.test(client)} onClick={() =>
-            void perform(async () => { await spotify("connect", client); embed(""); update(await spotify("status")) })}>
-            {busy ? "Waiting for Spotify" : "Connect Spotify"}</button>
-        </div>
-      </details>
+      <button className="soft" disabled={busy} onClick={() => void perform(async () => {
+        if (state.configured) {
+          await spotify("connect")
+          embed("")
+          update(await spotify("status"))
+        } else {
+          await spotify("browserLogin")
+          tell("Finish signing in on Spotify. Searches open in that browser, where you can play the full track.")
+        }
+      })}>{busy ? "Opening Spotify" : "Sign in with Spotify"}</button>
+      <small>{state.configured
+        ? "Sign in on Spotify’s website. Playback controls require Premium and an active device."
+        : "Use Google, email or another option offered by Spotify. Sign-in stays in your browser. The embedded player may play previews."}</small>
     </>}
   </section>
 }

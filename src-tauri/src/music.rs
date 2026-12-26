@@ -22,6 +22,7 @@ pub struct Spotify(Mutex<Option<Arc<Zeroizing<String>>>>);
 #[derive(Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub enum Operation {
+    BrowserLogin,
     Connect,
     Disconnect,
     Search,
@@ -53,7 +54,7 @@ fn callback(line: &str, state: &str) -> Option<String> {
 fn login(client: &Client, id: &str) -> Result<String> {
     ensure!(
         id.len() == 32 && id.bytes().all(|x| x.is_ascii_hexdigit()),
-        "Enter a 32-character public Spotify client ID."
+        "Spotify controls are unavailable in this build. Use Spotify in your browser."
     );
     let socket = TcpListener::bind("127.0.0.1:43821")
         .context("Spotify sign-in is already in progress or the local port is busy.")?;
@@ -116,9 +117,7 @@ fn login(client: &Client, id: &str) -> Result<String> {
         .send()
         .and_then(|r| r.error_for_status())
         .and_then(|r| r.json())
-        .map_err(|_| {
-            anyhow!("Spotify could not connect. Check your client ID and redirect address.")
-        })?;
+        .map_err(|_| anyhow!("Spotify could not connect. Try again in your browser."))?;
     Ok(response["access_token"]
         .as_str()
         .context("Spotify did not return a session.")?
@@ -135,6 +134,13 @@ fn work(app: AppHandle, action: Operation, value: String) -> Result<Value> {
     };
     let configured = option_env!("MORN_SPOTIFY_CLIENT_ID").unwrap_or_default();
     ensure!(value.len() <= 400, "Use a shorter song or artist name.");
+    if action == Operation::BrowserLogin {
+        open::that(
+            "https://accounts.spotify.com/en/login?continue=https%3A%2F%2Fopen.spotify.com%2F",
+        )
+        .map_err(|_| anyhow!("Could not open Spotify sign-in in the default browser."))?;
+        return Ok(Value::Null);
+    }
     if action == Operation::Open {
         let mut url = Url::parse("https://open.spotify.com/")?;
         let mut path = url.path_segments_mut().unwrap();
@@ -159,14 +165,7 @@ fn work(app: AppHandle, action: Operation, value: String) -> Result<Value> {
             return Ok(json!({"connected":lock()?.is_some(),"configured":!configured.is_empty()}))
         }
         Operation::Connect => {
-            let access = login(
-                &client,
-                if configured.is_empty() {
-                    &value
-                } else {
-                    configured
-                },
-            )?;
+            let access = login(&client, configured)?;
             *lock()? = Some(Arc::new(Zeroizing::new(access)));
             return Ok(Value::Null);
         }

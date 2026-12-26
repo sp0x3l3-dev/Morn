@@ -1,11 +1,12 @@
+import { crests, marker, plumes } from "./forms"
 import { loadSkinToCanvas } from "skinview-utils"
 
 export type Design = {
   hat: "headset" | "visor" | "crown" | ""
   collar: "scarf" | "pendant" | ""
   shoes: boolean
-  crest: "ears" | "halo" | ""
-  wings: "dusk" | "frost" | ""
+  crest: typeof crests[number]
+  wings: typeof plumes[number]
   colour: string
 }
 export const clean: Design = { hat: "", collar: "", shoes: false, crest: "", wings: "", colour: "#ff4285" }
@@ -180,13 +181,19 @@ function layers(ctx: CanvasRenderingContext2D, look: Design) {
 
 function extension(ctx: CanvasRenderingContext2D, look: Design) {
   const blue = "#3f23d8", red = "#d82350"
-  const flags = [blue, look.crest ? blue : red, blue, red, red, blue, blue, blue,
+  // The unused corner outside the hat UV islands identifies original Morn meshes.
+  const base = crests.indexOf(look.crest) * 256 + plumes.indexOf(look.wings)
+  ;[marker, 0x010000 + base, parseInt(look.colour.slice(1),16)].forEach((rgb, i) => {
+    ctx.fillStyle = "#" + rgb.toString(16).padStart(6,"0")
+    ctx.fillRect(60+i,0,1,1)
+  })
+  const flags = [blue, look.crest && look.crest !== "horns" ? blue : red, blue, red, red, blue, blue, blue,
     look.wings ? "#d823b7" : red, blue, blue, blue, blue, blue, blue, blue]
   flags.forEach((colour, n) => {
     ctx.fillStyle = colour
     ctx.fillRect(n%4,32+Math.floor(n/4),1,1)
   })
-  if (look.crest) {
+  if (look.crest && look.crest !== "horns") {
     ctx.clearRect(24,0,16,8)
     paint(ctx,24,0,crestArt[look.crest],look.colour)
     ctx.save()

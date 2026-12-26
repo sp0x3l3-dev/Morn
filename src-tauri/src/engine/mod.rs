@@ -447,7 +447,7 @@ impl Context {
             .as_ref()
             .map(|j| (j.key.clone(), j.metrics.lock().unwrap().clone()));
         Ok(
-            json!({"instances":entries,"archived":library::archived(&self.db)?,"settings":self.config,"root":self.root,"history":history,"queue":queue,"job":metrics,"discordConfigured":option_env!("MORN_DISCORD_ID").is_some(),"support":option_env!("MORN_REPOSITORY").is_some(),"launcherVersion":env!("CARGO_PKG_VERSION"),"updater":updates::enabled()}),
+            json!({"instances":entries,"companions":emotes::enabled(&self.db)?,"archived":library::archived(&self.db)?,"settings":self.config,"root":self.root,"history":history,"queue":queue,"job":metrics,"discordConfigured":option_env!("MORN_DISCORD_ID").is_some(),"support":option_env!("MORN_REPOSITORY").is_some(),"launcherVersion":env!("CARGO_PKG_VERSION"),"updater":updates::enabled()}),
         )
     }
 }
@@ -593,7 +593,7 @@ impl Context {
                         i.icon = skins::icon(&pick(&self.app, &["png"])?)?;
                         self.save(&i)?;
                     }
-                    InstallEmotes => return emotes::install(self, &mut i),
+                    InstallEmotes => return emotes::install(self, &mut i, a),
                     Folder => open::that(dir)?,
                     Graphics => return graphics::preview(&dir),
                     TuneGraphics => return graphics::apply(&dir, a),

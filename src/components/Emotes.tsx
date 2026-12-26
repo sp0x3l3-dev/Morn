@@ -22,7 +22,7 @@ function Figure({ index }: { index: number }) {
 }
 
 export function Emotes({ active, select }: { active: number; select: (index: number) => void }) {
-  const dashboard = useDashboard().data
+  const { data: dashboard, refetch } = useDashboard()
   const targets = dashboard?.instances.filter(i => i.loader !== "Vanilla") ?? []
   const { selected, open, notify } = useUi()
   const [id, target] = useState(selected.id)
@@ -30,15 +30,29 @@ export function Emotes({ active, select }: { active: number; select: (index: num
   const [done, saved] = useState("")
   const item = targets.find(i => i.id === id) ?? targets[0]
   const current = catalog[active]
-  async function install() {
-    if (!item || pending) return
-    if (!window.confirm("Add the eight Morn emotes to " + item.name + "? Morn will install Emotecraft and its required dependencies from Modrinth if needed. Mods can run code on this device.")) return
+  const eligible = item?.loader === "Fabric" && item.version === "26.3"
+  const enabled = Boolean(item && dashboard?.companions?.includes(item.id))
+  const blocked = pending || Boolean(dashboard?.job)
+  async function install(mode: "pack" | "companion" | "disable") {
+    if (!item || blocked) return
+    const companion = mode === "companion", disable = mode === "disable"
+    const message = disable
+      ? "Disable Morn Companion for " + item.name + "? The emote pack, saved coins and other mods will stay."
+      : "Install Morn emotes and required mods from Modrinth for " + item.name + "? Mods can run code on this device." +
+        (companion ? "\n\nMorn Companion shares up to 64 recent saved skins with this game and its mods at launch. Applying a skin in game sends it to Minecraft after you confirm." : "")
+    if (!window.confirm(message)) return
     wait(true)
-    const count = await run("installEmotes",item.id)
-    wait(false)
-    if (count === undefined) return
-    saved(item.id)
-    notify(count ? "Emotes added to " + item.name + ". Restart Minecraft and assign them to the wheel." : "This instance already has the emote pack.")
+    try {
+      const count = await run("installEmotes", item.id, { companion, disable })
+      if (count === undefined) return
+      await refetch()
+      saved(disable ? "" : item.id)
+      notify(disable ? "Companion disabled for the next launch." :
+        companion ? "Companion enabled. Relaunch Minecraft and open your inventory." :
+        count ? "Emotes added to " + item.name + ". Relaunch Minecraft to use them." : "This instance already has the emote pack.")
+    } finally {
+      wait(false)
+    }
   }
   return <section className="box stack emotes">
     <div className="section-line"><h3>Emote wheel</h3><small>8 free emotes</small></div>
@@ -61,10 +75,19 @@ export function Emotes({ active, select }: { active: number; select: (index: num
       <select aria-label="Emote instance" value={item.id} onChange={e => target(e.target.value)} disabled={pending}>
         {targets.map(i => <option key={i.id} value={i.id}>{i.name} · {i.loader} {i.version}</option>)}
       </select>
-      <button className="primary" onClick={() => void install()} disabled={pending || Boolean(dashboard?.job)}>
+      <button className="primary" onClick={() => void install("pack")} disabled={blocked}>
         {done === item.id ? <Check/> : <Download/>}
         {pending ? "Adding emotes…" : done === item.id ? "Emotes added" : "Add emotes & Emotecraft"}
       </button>
+      {(eligible || enabled) && <div className="box stack">
+        <div className="section-line"><b>Morn Companion</b><small>{enabled ? eligible ? "Enabled" : "Inactive" : "Optional"}</small></div>
+        <small>Fabric 26.3 · Open your inventory and select Morn for skins, emotes with sound and coins earned through play. Move while dancing. Sneak or attack to stop.</small>
+        <small>Shares recent saved skins with this instance at launch. A skin change needs confirmation. Other players may need to rejoin.</small>
+        <button className="soft" disabled={blocked} onClick={() => void install(enabled ? "disable" : "companion")}>
+          {enabled ? "Disable companion" : "Install emotes + companion"}
+        </button>
+      </div>}
+      {!eligible && !enabled && <small>For inventory skins, coins and movement during emotes, choose a Fabric 26.3 instance.</small>}
       {dashboard?.job && <small>Finish the current task before installing.</small>}
     </> : <button className="soft" onClick={() => open("create")}>Create a modded instance</button>}
     <small className="key-help"><Keyboard size={15}/>Press <kbd>B</kbd> in game to open the wheel.</small>

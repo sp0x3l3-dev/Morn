@@ -122,7 +122,7 @@ fn preview(c: &Context, r: &Request) -> Result<Value> {
     )
 }
 
-fn skin_from_uri(value: &str, square: bool) -> Result<String> {
+pub(super) fn skin_from_uri(value: &str, square: bool) -> Result<String> {
     ensure!(value.len() < 3 << 20, "Skin PNG is too large");
     let png = STANDARD.decode(
         value
