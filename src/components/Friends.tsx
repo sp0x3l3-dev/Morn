@@ -206,13 +206,13 @@ function Contacts({ storageKey }: { storageKey: string }) {
           <button className="primary" aria-label="Add friend" disabled={!name.trim()}><UserPlus/></button>
         </form>
         {friends.map(f => <button className="skin-row" key={f.id} onClick={() => select(f.id)} aria-pressed={selected === f.id}>
-          <Users size={15}/><span><b className="player-badge">{f.name}</b><small>{sessions[f.id]?.state ?? "Offline"}</small></span>
+          <Users size={15}/><span><b>{f.name}</b><small>{sessions[f.id]?.state ?? "Offline"}</small></span>
           {!!sessions[f.id]?.unread && <b>{sessions[f.id]?.unread}</b>}
         </button>)}
       </section>
       <section className="box stack">
         {!friend ? <><h2>Direct messages</h2><p>Save a friend’s nickname, then exchange an invite and reply through a private channel you both trust. Both players need to keep Morn open.</p></> : <>
-          <div className="row wrap"><h2 className="grow truncate player-badge">{friend.name}</h2>
+          <div className="row wrap"><h2 className="grow truncate">{friend.name}</h2>
             {!offlineNow && <button className="soft" onClick={() => stop(selected)}>Disconnect</button>}
             <button className="tool" title="Remove friend" aria-label="Remove friend" onClick={async () => {
               if (!await confirm("Disconnect and remove " + friend.name + " and this chat?")) return
@@ -239,7 +239,7 @@ function Contacts({ storageKey }: { storageKey: string }) {
               {offlineNow ? "Accept invite and make reply" : "Connect"}</button>
           </>}
           {(view.messages.length > 0 || view.state === "Online") && <div className="messages" ref={list} role="log">
-            {view.messages.map((m,n) => <div key={n} data-mine={m.mine}><small>{m.mine ? "You" : <span className="player-badge">{friend.name}</span>} · {new Date(m.time).toLocaleTimeString()}</small>{m.text}</div>)}
+            {view.messages.map((m,n) => <div key={n} data-mine={m.mine}><small>{m.mine ? "You" : friend.name} · {new Date(m.time).toLocaleTimeString()}</small>{m.text}</div>)}
           </div>}
           {view.state === "Online" && <form className="row" onSubmit={e => { e.preventDefault(); send() }}>
             <input className="grow" maxLength={2000} value={draft} onChange={e => write(e.target.value)}
