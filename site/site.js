@@ -38,75 +38,69 @@ document.addEventListener("click", event => {
 })
 const icon = path => '<svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="'+path+'"/></svg>'
 
-// Small hand-built voxel objects, in isometric projection. One render per page load.
-function voxel(canvas, kind) {
-  const g = canvas.getContext("2d")
-  g.scale(2,2)
-  g.translate(82,81)
-  let seed=162
-  const next = () => (seed=seed*16807%2147483647)/2147483647
-  function face(x,y,z,w,h,dx,dy,sx,sy,tint,pattern) {
-    g.save()
-    g.transform(dx,dy,sx,sy,5*(x-z),2.4*(x+z)-5.5*y)
-    for (let i=0;i<w;i++) for(let j=0;j<h;j++) {
-      const palette=pattern(i,j)
-      if(!palette) continue
-      const colour=palette[Math.floor(next()*palette.length)]
-      g.fillStyle="rgb("+[16,8,0].map(shift=>Math.round(((colour>>shift)&255)*tint)).join(",")+")"
-      g.fillRect(i-.035,j-.035,1.07,1.07)
+const {art,cloaks} = window.MORN
+const texture = n => "companion/art/cloth"+n+".png"
+const renderer = () => import(new URL(window.MORN.player, document.baseURI).href)
+document.body.style.setProperty("--grove",'url("'+art.grove+'")')
+function featureArt(key) {
+  if(key==="cape") return [2,4,0].map(i=>'<img src="'+texture(i)+'" alt="">').join("")
+  return '<img loading="lazy" src="'+art[key]+'" alt="">'
+}
+function locker() {
+  const figure = document.getElementById("player")
+  const flat = document.getElementById("cloak")
+  const container = figure.closest(".locker")
+  const caption = container.querySelector("output")
+  let current = 0, preview
+  function fallback() {
+    preview = null
+    figure.hidden = true
+    flat.hidden = false
+  }
+  function choose(n) {
+    current = (n+cloaks.length)%cloaks.length
+    flat.src=texture(current)
+    figure.setAttribute("aria-label",cloaks[current]+" on _sp0x3l_. Drag or use the arrow keys to rotate.")
+    caption.textContent=cloaks[current]
+    for (const link of document.querySelectorAll(".hero .secondary,.feature.cape")) {
+      link.href=current ? "cape-studio?cloak="+current : "cape-studio"
     }
-    g.restore()
+    if(preview) preview.wear(current).catch(fallback)
   }
-  function cube(x,y,z,w,h,d,top,front,right=front) {
-    face(x,y,z,w,d,5,2.4,-5,2.4,1.14,top)
-    face(x,y,z+d,w,h,5,2.4,0,5.5,.97,front)
-    face(x+w,y,z+d,d,h,5,-2.4,0,5.5,.69,right)
-  }
-  if(kind==="grass") {
-    const turf = [0x8bc94e,0x7ac450,0x91cb49,0x6eb842,0x77be3b]
-    const soil = [0x8a5540,0x84503a,0x774731,0xa56850,0x694035,0x866056]
-    const side = (i,j) => j===0?turf:j<2+Math.floor(3*next())?[0x599630,0x69ac3a,0x6eb836]:soil
-    cube(-6,5,-6,12,12,12,()=>turf,side)
-    const leaf=()=>[0x4c852f,0x72b842]
-    for(const [x,z] of [[-3,0],[2,-3],[2,3]]) {
-      cube(x,8,z,1,3,1,leaf,leaf)
-      cube(x-1,9,z-1,3,1,3,()=>[0xff99bb,0xffafd0,0xffd7e1],()=>[0xff528b,0xf980ae])
-      cube(x,9.6,z,1,1,1,()=>[0xffdf73],()=>[0xff965e])
-    }
-  } else if (kind==="cape") {
-    g.transform(1,-.04,-.15,1,0,0)
-    const dusk=()=>[0x211734,0x241731,0x23162c,0x2b1c3d]
-    const mark=[".........",".......#.","....#....","#..#.#..#","###...###","#.......#","#.......#"]
-    const cloak=(i,j)=> mark[j-4]?.[i-1]==="#"?[0xff287a,0xff388e]:j>=15?[0xe92775,0xff4a93]:j>=12+2*next()?[0x8a1a54,0xaf165b]:dusk()
-    g.scale(1.35,1)
-    cube(-5,8,0,11,16,1,()=>[0xa1549c],cloak,()=>[0x7a3663])
-    cube(-5,8,0,2,1,2,()=>[0xff9bc2],()=>[0xff5099])
-    cube(4,8,0,2,1,2,()=>[0xff9bc2],()=>[0xff5099])
-  } else {
-    const rock=()=>[0x39304d,0x231c38,0x2f2746,0x4a4363]
-    const tile=(i,j)=>i%5===0||j%5===0?[0x241937]:[0x665787,0x52466e,0x554670]
-    cube(-6,-2,-6,12,5,12,tile,(i,j)=>j===2?[0x7756dd,0x9673ed]:rock())
-    const blue=()=>[0x5883ff,0x87c5ff,0x78b5fe,0x5b94ff]
-    cube(-4,0,-4,8,2,8,blue,()=>[0x493599,0x513ca4])
-    const glass=()=>[0x77d7fb,0x95dbff,0x98f6ff,0x83ddff]
-    cube(-3,8,-3,6,8,6,glass,(i,j)=>i===0||i===5||j===0?[0xc6faff]:blue())
-    cube(-2,9,-2,4,1,4,()=>[0xdffbff],glass)
-    cube(-1,10,-1,2,1,2,()=>[0xffffff],()=>[0xdfffff])
-  }
+  choose(0)
+  container.querySelector(".prev").onclick=()=>choose(current-1)
+  container.querySelector(".next").onclick=()=>choose(current+1)
+  renderer().then(module=>module.mount(figure)).then(player=>{
+    preview=player
+    figure.hidden=false
+    flat.hidden=true
+    if(current) choose(current)
+  }).catch(fallback)
 }
 function home() {
   const down = icon("M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4")
   const brush = icon("m8 14 10-11a2.2 2.2 0 0 1 3 3L10 16M3 21c2-2 0-6 4-7 5-1 6 7-4 7Z")
-  const blocks = icon("m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5")
   const arrow = icon("M4 12h16m-6-6 6 6-6 6")
   const cards = [
-    ["grass","Instances","Keep your worlds separate, switch loaders and find compatible mods on Modrinth.","Get the launcher","download"],
+    ["valley","Instances","Keep your worlds separate, switch loaders and find compatible mods on Modrinth.","Get the launcher","download"],
     ["cape","Cape Studio","Paint a cape, try an animation and see it on a player before you download it.","Design a cape","cape-studio"],
-    ["crystal","Local servers","Host a Vanilla, Fabric or Paper server on your PC and back up its world.","Hosting guide","support#hosting"],
+    ["village","Local servers","Host a Vanilla, Fabric or Paper server on your PC and back up its world.","Hosting guide","support#hosting"],
   ]
   main.innerHTML = `<section class="hero">
+    <img class="panorama" src="${art.sunset}" alt="" fetchpriority="high">
     <div class="wrap">
-      <div class="kicker">${blocks} Minecraft Java Edition</div>
+    <div class="locker" role="group" aria-label="Morn Locker">
+      <div class="rack">
+        <img id="cloak" alt="" src="${texture(0)}">
+        <canvas hidden id="player" width="780" height="1000"></canvas>
+      </div>
+      <div class="picker">
+        <button class="prev" aria-label="Previous cloak">${icon("m15 6-6 6 6 6")}</button>
+        <output aria-live="polite"></output>
+        <button class="next" aria-label="Next cloak">${icon("m9 6 6 6-6 6")}</button>
+      </div>
+    </div>
+      <div class="kicker"><img width="23" height="23" alt="" src="${art.grass}"> Minecraft Java Edition</div>
       <h1>Minecraft,<br><em>your way.</em></h1>
       <p>Manage mods, switch worlds and design your own cape in Morn, a free, open-source launcher.</p>
       <div class="controls">
@@ -121,7 +115,7 @@ function home() {
     <h2>Inside Morn</h2>
     <div class="grid">${cards.map(([key,name,body,cta,target])=>`
       <a class="feature ${key}" href="${target}">
-        <div class="art"><canvas aria-hidden="true" data-object="${key}" width="328" height="328"></canvas></div>
+        <div class="art">${featureArt(key)}</div>
         <div class="copy"><h3>${name}</h3><p>${body}</p><span>${cta} ${arrow}</span></div>
       </a>`).join("")}
     </div>
@@ -135,7 +129,11 @@ function home() {
     <details><summary>What does it cost?</summary><p>Morn is free. Minecraft ownership, paid servers and other third-party services are separate.</p></details>
     <details><summary>Who makes Morn?</summary><p>Morn is an independent project. ${disclaimer}</p></details>
   </div></section>`
-  for (const c of main.querySelectorAll("canvas")) voxel(c,c.dataset.object)
+  for(const el of main.querySelectorAll("img[src^='https://resources.download.minecraft.net/']")) {
+    el.addEventListener("error",()=>{el.hidden=true},{once:true})
+    if(el.complete && !el.naturalWidth) el.hidden=true
+  }
+  locker()
 }
 function numberOf(r) {
   return r.tag_name.match(/\d+\.\d+\.\d+(?:-\d+)?/)?.[0] ?? "0"
@@ -295,7 +293,7 @@ function privacy() {
     <h2>Network services</h2>
     <p>Sign-in connects directly to Microsoft, Xbox and Minecraft services. Morn sends the game session to the local Minecraft process. The project website does not collect game tokens. Mods can run with your permissions. Use trusted files only.</p>
     <p>Minecraft, Adoptium, loader repositories, Modrinth and optionally CurseForge receive the requests needed for your downloads. Home requests popular modpacks from Modrinth. Searches include the query and filters. Skin lookup sends the requested username to Mojang. Servers you ping or join receive your connection address. Optional Discord activity shares the instance name with Discord.</p>
-    <p>Morn checks GitHub for updates at startup and periodically while open. It downloads a new package only after you choose to update. GitHub hosts the website, downloads, update metadata and issue tracker. Hosts receive connection information, including IP addresses. GitHub retains information under its <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">privacy statement</a>. This site sets no analytics cookies. Morn sends no automatic crash reports.</p>
+    <p>Morn checks GitHub for updates at startup and periodically while open. It downloads a new package only after you choose to update. GitHub hosts the website, downloads, update metadata and issue tracker. Hosts receive connection information, including IP addresses. GitHub retains information under its <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">privacy statement</a>. The website loads Minecraft panoramas from Minecraft’s asset server. Your browser sends that server a standard image request without a referring URL. This site sets no analytics cookies. Morn sends no automatic crash reports.</p>
     <h2>Support and your choices</h2>
     <p>GitHub issues are public. Remove usernames, files, private server addresses and tokens before posting. Maintainers use reports to resolve bugs and maintain project security. Reports remain in the public project history until removed. Where applicable, the basis for project support and security is legitimate interests. Third-party services may process information in other countries under their own policies.</p>
     <p>You can request access, correction, deletion or restriction of data held by the maintainer, object where applicable, or contact your local data protection authority. Use the private contact below for personal information.</p>`,
