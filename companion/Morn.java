@@ -47,8 +47,19 @@ public final class Morn implements ClientModInitializer {
     static final class Wallet {
         int coins = 50, purchases, active;
         boolean horns, wings, mute;
+        int head, specs, back, pet, banner, dye;
+        String pixels = "";
+        void normalize() {
+            head=Math.floorMod(head,4);
+            specs=Math.floorMod(specs,4);
+            back=Math.floorMod(back,3);
+            pet=Math.floorMod(pet,3);
+            banner=Math.floorMod(banner,5);
+            dye=Math.floorMod(dye,6);
+            if(pixels==null || !pixels.matches("[0-9a-f]{160}")) pixels="";
+        }
         boolean owned(int index) {
-            return (index < 2 && creator) || (purchases & (1 << index)) != 0;
+            return creator || (purchases & (1 << index)) != 0;
         }
         boolean buy(int index) {
             if (index < 0 || index >= PRICES.length || owned(index) || coins < PRICES[index]) return false;
@@ -79,7 +90,7 @@ public final class Morn implements ClientModInitializer {
     }
 
     private static void load(Minecraft mc) {
-        creator = "_sp0x3l_".equalsIgnoreCase(mc.getUser().getName());
+        creator = UUID.fromString("ee9f25a8-443d-46ab-893e-7906168659fe").equals(mc.getUser().getProfileId());
         for (int n=0;n<DANCES.length;n++) DANCES[n] = UUID.fromString(PREFIX + "%04x".formatted(n));
         save = FabricLoader.getInstance().getConfigDir().resolve("morn").resolve(mc.getUser().getProfileId()+".json");
         if (Files.isRegularFile(save)) {
@@ -87,16 +98,32 @@ public final class Morn implements ClientModInitializer {
             catch (RuntimeException | IOException e) { notice = "Could not read local Morn Coins."; }
         }
         if (wallet == null) wallet = new Wallet();
+        wallet.normalize();
     }
 
     @Override public void onInitializeClient() {
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STARTED.register(Morn::load);
         ScreenEvents.AFTER_INIT.register((client,screen,w,h) -> {
             if (!(screen instanceof InventoryScreen || screen instanceof CreativeModeInventoryScreen)) return;
-            int x = w-67, y=h-23;
-            Screens.getWidgets(screen).add(Button.builder(Component.literal("    Morn"),
-                button -> client.gui.setScreen(new Studio(screen))).bounds(x,y,62,18).build());
-            ScreenEvents.afterExtract(screen).register((s,g,mx,my,dt) -> logo(g,x+6,y+3));
+            if (wallet==null) return;
+            int size=w<430 || h<280?73:114;
+            int height=size==73?14:21;
+            Screens.getWidgets(screen).add(new Button(w-size-7,h-height-5,size,height,
+                Component.literal("Open Morn Client"), b->client.gui.setScreen(new Studio(screen)),supplier->supplier.get()) {
+                @Override protected void extractContents(GuiGraphicsExtractor g,int mx,int my,float dt) {
+                    int colour=isHoveredOrFocused()?0xffff77ad:0xffffffff;
+                    var font=client.font;
+                    var brand=Component.literal("MORN").withStyle(net.minecraft.ChatFormatting.BOLD);
+                    float scale=(getWidth()-2f)/(font.width(brand)+font.width("CLIENT")+24);
+                    g.pose().pushMatrix();
+                    g.pose().translate(getX()+1,getY()+getHeight()*.5f).scale(scale,scale);
+                    mark(g,1,-5,0x99000000);
+                    mark(g,0,-6,colour);
+                    g.text(font,brand,19,-4,colour,true);
+                    g.text(font,"CLIENT",24+font.width(brand),-4,colour,true);
+                    g.pose().popMatrix();
+                }
+            });
         });
         LivingEntityRenderLayerRegistrationCallback.EVENT.register((type,renderer,helper,ctx) -> {
             if (renderer instanceof AvatarRenderer<?> avatar) helper.register(new Attachments(avatar));
@@ -109,12 +136,13 @@ public final class Morn implements ClientModInitializer {
         });
     }
 
-    static void logo(GuiGraphicsExtractor g, int x, int y) {
+    static void logo(GuiGraphicsExtractor g, int x, int y) { mark(g,x,y,0xffff4287); }
+    private static void mark(GuiGraphicsExtractor g,int x,int y,int colour) {
         String[] rows = {"           ## ","          ####","           ## ",
             "      ##      ","##   ####   ##","### ### ## ###","#### #  # ####",
             "## ##    ## ##","##          ##","##          ##","##          ##","##          ##"};
         for (int j=0;j<rows.length;j++) for (int i=0;i<rows[j].length();i++)
-            if (rows[j].charAt(i)=='#') g.fill(x+i,y+j,x+i+1,y+j+1,j<4?0xffff83b2:0xffff3581);
+            if (rows[j].charAt(i)=='#') g.fill(x+i,y+j,x+i+1,y+j+1,colour);
     }
 
     private static void cue(Minecraft mc, UUID id) {
