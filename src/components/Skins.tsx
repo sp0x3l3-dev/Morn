@@ -5,6 +5,8 @@ import { useUi } from "../lib/store"
 import { run, useRead, type Skin } from "../lib/engine"
 import type { ModelClothes } from "../lib/skinStage"
 import { Status, Dialog } from "./Shared"
+import { Emotes } from "./Emotes"
+import { Cosmetics } from "./Cosmetics"
 import { SkinStage } from "./SkinStage"
 
 function AddSkin({ close, choose }: { close: () => void; choose: (id: string) => void }) {
@@ -63,6 +65,18 @@ export function Skins() {
 function Wardrobe({ player }: { player: Player | undefined }) {
   const { open, notify } = useUi()
   const saved = useRead("skins", "", {})
+  const [panel, show] = useState<"skins" | "cosmetics" | "emotes">("skins")
+  const studio = panel === "cosmetics"
+  const [emote, dance] = useState(-1)
+  function switchPanel(value: typeof panel) {
+    if (value === panel) return
+    if (outfit && !window.confirm("Leave without saving this outfit?")) return
+    show(value)
+    dance(-1)
+    previewOutfit("")
+    face({back:false})
+  }
+  const [outfit, previewOutfit] = useState("")
   const [adding, add] = useState(false)
   const [filter, search] = useState("")
   const [id, select] = useState("")
@@ -82,14 +96,15 @@ function Wardrobe({ player }: { player: Player | undefined }) {
   const cloth = useRead("skinTexture", account,
     { kind: "cape", texture: cape?.id ?? "", revision: cape?.url ?? "" }, !!cape)
   const skin = selected ?? (profile ? current.data : undefined)
-  const image = skin?.image
+  const original = skin?.image
+  const image = (studio && outfit) || original
   const variant = skin?.variant ?? "classic"
   const capeImage = cape ? cloth.data?.image ?? null : null
   const clothes = useMemo<ModelClothes | null>(() => image ? { image, variant, cape: capeImage } : null,
     [image, variant, capeImage])
-  const preview = !!selected || capeId !== equipped
+  const preview = !!outfit || !!selected || capeId !== equipped
   const matches = saved.data?.filter(s => (s.name + " " + s.tags).toLowerCase().includes(filter.trim().toLowerCase()))
-  function choose(next: string) { select(next); face({ back: false }) }
+  function choose(next: string) { show("skins"); dance(-1); previewOutfit(""); select(next); face({ back: false }) }
   function reset() { choose(""); tryCape(null) }
   async function equip(kind: "skin" | "cape") {
     if (!profile) return open("account")
@@ -122,7 +137,7 @@ function Wardrobe({ player }: { player: Player | undefined }) {
       <button className="primary" onClick={() => add(true)}><Plus/>Add skin</button>
     </div>
     <div className="wardrobe">
-      <SkinStage clothes={clothes} turn={turn} title={selected?.name ?? profile?.name ?? "Skin"} preview={preview}>
+      <SkinStage emote={emote} stopEmote={() => dance(-1)} clothes={clothes} turn={turn} title={selected?.name ?? profile?.name ?? "Skin"} preview={preview}>
         {!image && <div className="skin-info" role="status">
           {profile ? current.error ? "Skin unavailable" : "Loading your skin…" :
             saved.isLoading ? "Loading saved skins…" : <>
@@ -133,6 +148,21 @@ function Wardrobe({ player }: { player: Player | undefined }) {
         </div>}
       </SkinStage>
       <aside className="stack skin-options">
+        <div className="period wardrobe-mode">
+          <button aria-pressed={panel==="skins"} onClick={() => switchPanel("skins")}>Skins</button>
+          <button aria-pressed={studio} onClick={() => switchPanel("cosmetics")}>Cosmetics</button>
+          <button aria-pressed={panel==="emotes"} onClick={() => switchPanel("emotes")}>Emotes</button>
+        </div>
+        {panel === "emotes" ? <Emotes active={emote} select={dance}/> : studio ? original ? <Cosmetics original={original} variant={variant} busy={busy} preview={previewOutfit}
+          saved={async next => {
+            await saved.refetch()
+            search("")
+            choose(next)
+            notify("Outfit saved. Your original is in Saved skins.")
+          }}/> : <div className="box stack">
+            <h3>Choose a base skin</h3><p>Import a skin or sign in to design your outfit.</p>
+            <button className="primary" onClick={() => add(true)}>Add skin</button>
+          </div> : <>
         {profile && <section className="box stack">
           <div className="row"><h3 className="grow">Now wearing</h3>
             {preview && <button className="back" onClick={reset}>Reset preview</button>}
@@ -179,6 +209,7 @@ function Wardrobe({ player }: { player: Player | undefined }) {
             <EditSkin key={selected.id} item={selected} onDelete={() => choose("")}/>
           </>}
         </section>
+        </>}
       </aside>
     </div>
     {adding && <AddSkin close={() => add(false)} choose={next => { search(""); choose(next) }}/>}
