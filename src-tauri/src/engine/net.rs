@@ -109,7 +109,7 @@ pub fn client(proxy: &str) -> Result<Client> {
         .user_agent(concat!(
             "Morn/",
             env!("CARGO_PKG_VERSION"),
-            " (Java Edition desktop launcher)"
+            " (https://github.com/sp0x3l3-dev/Morn)"
         ));
     if !proxy.is_empty() {
         b = b.proxy(reqwest::Proxy::all(proxy).map_err(|_| anyhow!("Invalid proxy address"))?)
