@@ -58,7 +58,50 @@ class LockerArt {
             }
         }
     }
+    // Build the same 16-frame print for both the launcher and the in-game cloth.
+    // A separate transparent light pass keeps the highlights bright in dark worlds.
+    static void banner(Graphics2D g,int frame,boolean lightOnly){
+        if(!lightOnly){
+            // A repeating twill weave keeps all 16 frames compact.
+            for(int y=0;y<128;y++)for(int x=0;x<80;x++){
+                double fold=cos(.21*x+y*.009)*6+sin(.087*x-y*.013)*5;
+                int tone=(int)(fold+((x+y*3)%5==0?2:-1)+((x+y)%2)*1.5-y*.19);
+                if(x<3||x>76||y<3||y>124)tone-=18;
+                if(x==4||x==75||y==4||y==123)tone+=9;
+                g.setColor(new Color(151+tone,133+tone,199+tone));g.fillRect(x,y,1,1);
+            }
+            g.setColor(new Color(232,216,255,82));
+            for(int y=6;y<123;y+=4){g.fillRect(3,y,1,2);g.fillRect(76,y,1,2);}
+            for(int x=6;x<75;x+=4)g.fillRect(x,124,2,1);
+        }
+        double wave=(1+cos(frame*PI/8))/2;
+        var mark=new Polygon(new int[]{21,32,40,48,59,55,25},
+            new int[]{43,52,38,52,43,65,65},7);
+        g.setStroke(new BasicStroke(2f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+        for(int j=14;j>0;j--){
+            g.setColor(new Color(255,218,0,(int)((4+wave*7)*(15-j)/10)));
+            g.setStroke(new BasicStroke(2*j,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+            g.draw(mark);g.drawLine(27,69,53,69);
+        }
+        g.setPaint(new GradientPaint(0,41,new Color(0xffffa4),0,66,new Color(0xffce00)));
+        g.fill(mark);
+        g.setColor(new Color(0xfff316));g.fillRect(25,68,30,4);
+        g.setColor(new Color(0xfffaa0));g.fillRect(26,68,28,1);
+        for(int x:new int[]{21,40,59}){
+            int y=x==40?36:41;
+            g.setColor(new Color(0xfff818));g.fillOval(x-3,y-3,6,6);
+            g.setColor(new Color(0xffffdd));g.fillRect(x-1,y-2,2,2);
+        }
+        g.setColor(new Color(0xffae00));g.fillPolygon(new int[]{37,40,43,40},new int[]{56,51,56,61},4);
+        g.setColor(Color.WHITE);g.fillRect(39,53,2,3);
+        for(int i=0;i<3;i++){
+            int x=new int[]{15,50,65}[i],y=new int[]{58,32,54}[i];
+            int t=(int)round(2+2*cos(frame*PI/8+i*2.1));
+            g.setColor(new Color(0xffffb0));g.fillRect(x,y-t,1,t*2+1);g.fillRect(x-t/2,y,t/2*2+1,1);
+        }
+    }
     static void paint(Graphics2D g,int id,int frame) {
+        if(id>=16){banner(g,frame,id==17);return;}
         Random rand=new Random(id+51);
         double t=frame/16.;
         int base=switch(id){case 1->0x0a0b0d;case 2->0xfd00b5;case 3->0xc50085;case 4->0xdadadd;default->0x080610;};
@@ -162,7 +205,7 @@ class LockerArt {
         java.nio.file.Files.createDirectories(java.nio.file.Path.of("companion/art"));
         wheels();
         save(logo(PINK,true),"badge");
-        for(int id=0;id<16;id++){
+        for(int id=0;id<18;id++){
             int frames=id<5?1:16;
             var b=new BufferedImage(80,128*frames,2);
             for(int f=0;f<frames;f++){

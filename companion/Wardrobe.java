@@ -1,6 +1,7 @@
 package app.morn.client;
 
 import java.util.*;
+import io.github.kosmx.emotes.main.EmoteHolder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
@@ -25,6 +26,7 @@ public final class Wardrobe extends Screen {
         boolean inside(double a,double b){return a>=x&&a<x+w&&b>=y&&b<y+h;}
     }
     private final List<Target> hits=new ArrayList<>();
+    private final List<Addon> extras;
     private final Screen parent;
     private final Screen original;
     private boolean radial,sort,reverse;
@@ -37,7 +39,7 @@ public final class Wardrobe extends Screen {
     private Wardrobe(Screen parent,boolean wheel,Screen source){
         super(Component.literal("Morn Locker"));
         this.parent=parent;radial=wheel;original=source;
-        Morn.notice="";Catalog.load();
+        Morn.notice="";Catalog.load();extras=Catalog.installed();
     }
     public static Screen intercept(Screen next){
         var mc=Minecraft.getInstance();
@@ -55,7 +57,7 @@ public final class Wardrobe extends Screen {
     @Override public void removed(){selection=demo=-1;super.removed();}
     @Override public void tick(){if(minecraft.player==null||!minecraft.player.isAlive())minecraft.gui.setScreen(null);}
     private void open(int n){
-        tab=n;section=page=0;query="";selection=demo=-1;
+        tab=n;section=1;page=0;query="";selection=demo=-1;
         radial=false;reverse=false;Morn.notice="";rebuildWidgets();
     }
     private void wheel(){selection=demo=-1;group=page=0;radial=true;rebuildWidgets();}
@@ -73,19 +75,33 @@ public final class Wardrobe extends Screen {
         filter.setResponder(s->{query=s;page=0;});
     }
     private boolean emotes(){return tab==5;}
-    private String label(int i){return emotes()?ALL[i].name():ITEMS[i].name();}
+    private String emoteName(int i){return i<ALL.length?ALL[i].name():extras.get(i-ALL.length).name();}
+    private String label(int i){return emotes()?emoteName(i):ITEMS[i].name();}
     private List<Integer> items(boolean ring){
-        List<Integer> out=new ArrayList<>();
-        if(ring && group==0){for(int i:fit.wheel())out.add(i);return out;}
-        for(int i=0;i<(ring||emotes()?ALL.length:WEAR);i++){
-            if(ring){if(ALL[i].group().equals(GROUPS[group]))out.add(i);continue;}
-            if(emotes()?section!=0&&!ALL[i].group().equals(GROUPS[section]):tab!=0&&!ITEMS[i].group().equals(TABS[tab]))continue;
-            if(label(i).toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT)))out.add(i);
+        if(ring)return pageItems(fit,group,extras);
+        List<Integer> out=emotes()?pageItems(fit,section,extras):new ArrayList<>();
+        if(!emotes()){
+            if(Morn.creator&&(tab==0||tab==1))out.add(BANNER);
+            for(int i=0;i<BANNER;i++)if(tab==0||ITEMS[i].group().equals(TABS[tab]))out.add(i);
         }
-        if(!ring&&sort)out.sort(Comparator.comparing(this::label));
+        String text=query.toLowerCase(Locale.ROOT);
+        if(!text.isEmpty())out.removeIf(i->!label(i).toLowerCase(Locale.ROOT).contains(text));
+        if(sort)out.sort(Comparator.comparing(this::label));
         return out;
     }
-    private void play(int i){if(Catalog.play(i))minecraft.gui.setScreen(null);}
+    private void play(int i){
+        if(i<ALL.length){
+            if(Catalog.play(i))minecraft.gui.setScreen(null);
+            return;
+        }
+        var holder=EmoteHolder.getEmoteFromUuid(extras.get(i-ALL.length).id());
+        if(holder==null){Morn.notice="Emote unavailable. Reopen the wheel.";return;}
+        // Imported files have no verified music category.
+        var clip=holder.getEmote();
+        if(EmoteHolder.playEmote(minecraft.player,EmoteHolder.hasSound(clip)?EmoteHolder.withoutSound(clip):clip))
+            minecraft.gui.setScreen(null);
+        else Morn.notice="Emotecraft couldn't play that emote.";
+    }
     private void playSlot(int index){
         var list=items(true);
         if(index>=0&&page*8+index<list.size())play(list.get(page*8+index));
@@ -99,13 +115,10 @@ public final class Wardrobe extends Screen {
     }
     private void commit(){
         if(emotes()&&demo>=0){
-            int[] next=fit.wheel().clone();
-            for(int i=0;i<8;i++)if(next[i]==demo){next[i]=next[slot];break;}
-            next[slot]=demo;
-            if(Catalog.commit(new Fit(next,fit.gear())))Morn.notice="Saved to slot "+(slot+1);
+            if(Catalog.commit(fit.equip(slot,demo,extras)))Morn.notice="Saved to slot "+(slot+1);
         }else if(selection>=0){
             int chosen=selection;
-            boolean removing=fit.has(chosen);
+            boolean removing=fit.dressed().has(chosen);
             if(Catalog.commit(fit.toggle(chosen)))selection=removing?-1:chosen;
         }
     }
@@ -168,6 +181,14 @@ public final class Wardrobe extends Screen {
         for(int k=0;k<=n;k++)box(x+(ex-x)*k/n,y+(ey-y)*k/n,size,size,color);
     }
     private void figure(int i,int x,int y,int height){
+        if(i>=ALL.length){
+            var holder=EmoteHolder.getEmoteFromUuid(extras.get(i-ALL.length).id());
+            Identifier icon=holder==null?null:holder.getIconIdentifier();
+            int size=max(8,height*3/4);
+            if(icon!=null)thumb(icon,x-size/2,y-size/2,size,size,1,1,1);
+            else title(emoteName(i),x-size/2,y-4,size,ACTIVE);
+            return;
+        }
         var r=ALL[i];var a=r.sample((System.nanoTime()/1000000L%3600000)/50f);
         float u=height/38f;
         int dim=max(2,round(4*u));
@@ -221,12 +242,15 @@ public final class Wardrobe extends Screen {
         thumb(BADGE,cx-size/2,cy-size/2,size,size,192,192,1);
         int top=cy-radius-20,y=cy+radius+3;
         btn("<",cx-87,top,18,16,false,()->advance(-1));
-        title(GROUPS[group]+(list.size()>8?"  "+(page+1)+"/"+((list.size()+7)/8):""),cx-65,top+4,130,FG);
+        btn(GROUPS[group]+(list.size()>8?"  "+(page+1)+"/"+((list.size()+7)/8):"")+"  ›",cx-65,top,130,16,true,()->{
+            group=(group+1)%GROUPS.length;page=0;Morn.notice="";
+        });
         btn(">",cx+69,top,18,16,false,()->advance(1));
-        title(!Morn.notice.isEmpty()?Morn.notice:active<0||page*8+active>=list.size()?"Click or press 1–8":ALL[list.get(page*8+active)].name(),0,y,width,FG);
+        title(!Morn.notice.isEmpty()?Morn.notice:list.isEmpty()?"No installed Emotecraft extras":
+            active<0||page*8+active>=list.size()?"Click or press 1–8":emoteName(list.get(page*8+active)),0,y,width,FG);
         btn("Settings",4,4,48,16,false,this::settings);
         btn("Equip Emotes",cx-50,y+12,100,18,true,()->open(5));
-        btn(Morn.wallet.mute?"Muted":"Sound",cx+54,y+12,46,18,false,()->{Morn.wallet.mute=!Morn.wallet.mute;Morn.persist();});
+        btn(Morn.wallet.mute?"Muted":"Music",cx+54,y+12,46,18,false,()->{Morn.wallet.mute=!Morn.wallet.mute;Morn.persist();});
         if(original!=null)btn("Native",cx-100,y+12,46,18,false,this::nativeMenu);
     }
     private void settings(){
@@ -273,7 +297,7 @@ public final class Wardrobe extends Screen {
         btn("Settings",x+4,y+152,l-8,16,false,this::settings);
         btn("Wheel",x+4,y+h-24,l-8,19,true,this::wheel);
         btn(sort?"Reset":"A-Z",end-34,y+4,30,18,sort,()->{sort=!sort;page=0;});
-        if(emotes())btn(section==0?"All emotes  ›":GROUPS[section]+"  ›",mid+3,y+25,area-6,15,true,()->{
+        if(emotes())btn(GROUPS[section]+"  ›",mid+3,y+25,area-6,15,true,()->{
             section=(section+1)%GROUPS.length;page=0;
         });
         var list=items(false);
@@ -290,7 +314,7 @@ public final class Wardrobe extends Screen {
             boolean focused=(emotes()?demo:selection)==n;
             g.fill(px,py,px+cw-4,py+ch-3,hit.inside(mx,my)?0xff36394c:0xff222430);
             if(focused)g.outline(px,py,cw-4,ch-3,ACTIVE);
-            if(!emotes()&&fit.has(n))box(px+4,py+4,4,4,0xff3ce097);
+            if(!emotes()&&fit.dressed().has(n))box(px+4,py+4,4,4,0xff3ce097);
             int side=min(cw-10,ch-17);
             g.enableScissor(px,py,px+cw-4,py+ch-14);
             if(emotes())figure(n,px+(cw-4)/2,py+(ch-14)/2,side);
@@ -329,7 +353,7 @@ public final class Wardrobe extends Screen {
                 btn("Slot "+(slot+1)+"  ›",end+5,y+h-44,r-10,16,false,()->{slot=(slot+1)%8;Morn.notice="";});
                 btn("Play",end+5,y+h-24,(r-12)/2,19,false,()->play(n));
                 btn("Save",end+6+(r-12)/2,y+h-24,(r-12)/2,19,true,this::commit);
-            }else btn(fit.has(n)?"Unequip":"Equip",end+5,y+h-25,r-10,20,true,this::commit);
+            }else btn(fit.dressed().has(n)?"Unequip":"Equip",end+5,y+h-25,r-10,20,true,this::commit);
         }else title("Select an item",end+4,panelEnd+14,r-8,LOW);
         if(!Morn.notice.isEmpty()){
             box(x+w/2,y+h-33,min(w-8,font.width(Morn.notice)+12),14,0xee141620);

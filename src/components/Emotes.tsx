@@ -1,6 +1,7 @@
-import { useState } from "react"
-import { Check, Download, Gamepad2, Keyboard, Square } from "lucide-react"
-import { assignSlot, categories, routines as catalog, wheelPages } from "../lib/locker"
+import { useEffect, useState } from "react"
+import { Check, Download, Gamepad2, Keyboard, Square, Volume2, VolumeX, RefreshCw } from "lucide-react"
+import { equipSlot, resolvedSlots, wheelCategories, routines as catalog, wheelPages } from "../lib/locker"
+import music from "../lib/emoteMusic.json"
 import type { Fit } from "../lib/engine"
 import { run, useDashboard } from "../lib/engine"
 import { useUi } from "../lib/store"
@@ -37,23 +38,71 @@ function Figure({ index }: { index: number }) {
   </svg>
 }
 
-export function Emotes({ active, select, instance, fit, saving, save }: {
-  active:number; select:(index:number)=>void;instance:string;fit:Fit;saving:boolean;save:(next:Fit)=>Promise<void>
+function Music({active}:{active:number}){
+  const [muted,mute]=useState(()=>localStorage.getItem("morn:emote-mute")==="yes")
+  const [failed,fail]=useState(false)
+  const key=music.tracks[active] as keyof typeof music.audio | null | undefined
+  useEffect(()=>{
+    fail(false)
+    if(!key||muted)return
+    const bytes=Uint8Array.from(atob(music.audio[key]),c=>c.charCodeAt(0))
+    const url=URL.createObjectURL(new Blob([bytes],{type:"audio/ogg"}))
+    const sound=new Audio(url)
+    sound.loop=true
+    sound.volume=.65
+    let alive=true
+    sound.play().catch(()=>{if(alive)fail(true)})
+    return ()=>{
+      alive=false
+      sound.pause()
+      sound.removeAttribute("src")
+      sound.load()
+      URL.revokeObjectURL(url)
+    }
+  },[active,key,muted])
+  return <div className="section-line">
+    <small aria-live="polite">{failed?"Audio unavailable":muted?"Preview muted":key?
+      ({pulse:"Pulse · House",groove:"Groove · Disco",keys:"Keys · Piano",drums:"Drums · Breakbeat"})[key]:
+      active>=0?"Silent emote":"Music for dances and instruments"}</small>
+    <button className="soft" aria-label="Preview music" aria-pressed={!muted}
+      onClick={()=>{mute(!muted);localStorage.setItem("morn:emote-mute",muted?"no":"yes")}}>
+      {muted?<VolumeX size={14}/>:<Volume2 size={14}/>}{muted?"Muted":"Music"}
+    </button>
+  </div>
+}
+
+export function Emotes({ refresh, active, select, instance, fit, saving, save }: {
+  refresh:()=>void;active:number; select:(index:number)=>void;instance:string;fit:Fit;saving:boolean;save:(next:Fit)=>Promise<void>
 }) {
   const [group,category]=useState("Favourites")
   const [page,go]=useState(0)
   const [search,filter]=useState("")
   const [editing,edit]=useState(false)
   const [slot,assign]=useState(0)
+  const [external,pick]=useState("")
+  const extras=fit.installed??[]
   const pages=wheelPages(fit,group)
+  const shown=Math.min(page,pages.length-1)
+  const extraIndex=extras.findIndex(e=>e.id===external)
+  const selected=extraIndex<0?active:catalog.length+extraIndex
+  function choose(index:number){
+    const entry=extras[index-catalog.length]
+    pick(entry?.id??"")
+    select(entry?-1:index)
+  }
+  const title=(index:number)=>catalog[index]?.name??extras[index-catalog.length]?.name??""
+  const icon=(index:number)=>index<catalog.length?<Figure index={index}/>:<span className="native-emote">{title(index)}</span>
   const matches=catalog.flatMap((d,i)=>(d.name+" "+d.group).toLowerCase().includes(search.trim().toLowerCase())?[i]:[])
+  extras.forEach((e,i)=>{
+    if((e.name+" Emotecraft").toLowerCase().includes(search.trim().toLowerCase()))matches.push(i+catalog.length)
+  })
   const { data: dashboard, refetch } = useDashboard()
   const targets = dashboard?.instances.filter(i => i.loader !== "Vanilla") ?? []
   const { open, notify } = useUi()
   const [pending, wait] = useState(false)
   const [done, saved] = useState("")
   const item = targets.find(i => i.id === instance) ?? targets[0]
-  const current = catalog[active]
+  const current = title(selected)
   const eligible = item?.loader === "Fabric" && item.version === "26.3"
   const enabled = Boolean(item && dashboard?.companions?.includes(item.id))
   const blocked = pending || Boolean(dashboard?.job)
@@ -79,46 +128,50 @@ export function Emotes({ active, select, instance, fit, saving, save }: {
     }
   }
   return <section className="box stack emotes">
-    <div className="section-line"><h3>Emote wheel</h3><small>{catalog.length} emotes</small></div>
+    <div className="section-line"><h3>Emote wheel</h3><small>{catalog.length} Morn · {extras.length} Emotecraft</small></div>
     <div className="row">
       <select aria-label="Wheel category" className="grow" value={group} onChange={e=>{category(e.target.value);go(0)}}>
-        {categories.map(c=><option key={c}>{c}</option>)}
+        {wheelCategories.map(c=><option key={c}>{c}</option>)}
       </select>
       {pages.length>1&&<>
-        <button className="soft" aria-label="Previous page" onClick={()=>go((page+pages.length-1)%pages.length)}>‹</button>
-        <small>{page+1}/{pages.length}</small>
-        <button className="soft" aria-label="Next page" onClick={()=>go((page+1)%pages.length)}>›</button>
+        <button className="soft" aria-label="Previous page" onClick={()=>go((shown+pages.length-1)%pages.length)}>‹</button>
+        <small>{shown+1}/{pages.length}</small>
+        <button className="soft" aria-label="Next page" onClick={()=>go((shown+1)%pages.length)}>›</button>
       </>}
     </div>
     <div className="wheel" role="group" aria-label="Preview an emote">
-      {pages[page]!.map((index,n)=>{
-        const angle=n*Math.PI/4,name=catalog[index]!.name
-        return <button key={n} aria-pressed={index===active} aria-label={(n+1)+". "+name} title={name}
-          onClick={()=>{select(index===active?-1:index);if(group==="Favourites")assign(n)}}
+      {pages[shown]!.map((index,n)=>{
+        const angle=n*Math.PI/4,name=title(index)
+        return <button key={n} aria-pressed={index===selected} aria-label={(n+1)+". "+name} title={name}
+          onClick={()=>{choose(index===selected?-1:index);if(group==="Favourites")assign(n)}}
           style={{left:(50+35*Math.sin(angle))+"%",top:(50-35*Math.cos(angle))+"%"}}>
-          <Figure index={index}/><small style={{left:(50+39*Math.sin(angle))+"%",top:(50-39*Math.cos(angle))+"%"}}>{n+1}</small>
+          {icon(index)}<small style={{left:(50+39*Math.sin(angle))+"%",top:(50-39*Math.cos(angle))+"%"}}>{n+1}</small>
         </button>
       })}
       <div aria-live="polite" className="wheel-center">
         <span className="badge-icon"/>
-        {current&&<><b>{current.name}</b><button aria-label="Stop emote" onClick={()=>select(-1)}><Square size={10} fill="currentColor"/>Stop</button></>}
+        {current&&<><b title={current}>{current}</b><button aria-label="Stop emote" onClick={()=>choose(-1)}><Square size={10} fill="currentColor"/>{extraIndex>=0?"Clear":"Stop"}</button></>}
       </div>
     </div>
+    {group==="Emotecraft"&&<div className="section-line">
+      <small>Open B in Minecraft with Morn Companion, then refresh this list.</small>
+      <button className="soft" onClick={refresh} disabled={!eligible||saving} aria-label="Refresh installed emotes"><RefreshCw size={14}/></button>
+    </div>}
+    {extraIndex>=0?<small>Emotecraft · Equip here and play in Minecraft. No launcher preview.</small>:<Music active={active}/>}
     <button className="wheel-edit" aria-expanded={editing} onClick={()=>edit(!editing)}>{editing?"Close library":"Equip Emotes"}</button>
     {editing&&<div className="stack">
       <input type="search" aria-label="Search emotes" placeholder="Search all emotes or categories" value={search} onChange={e=>filter(e.target.value)}/>
       <div className="locker-tiles emote-tiles">
-        {matches.map(i=><button key={i} aria-pressed={active===i} onClick={()=>select(i)}>
-          <Figure index={i}/><span>{catalog[i]!.name}</span></button>)}
+        {matches.map(i=><button key={i} aria-pressed={selected===i} onClick={()=>choose(i)}>
+          {i<catalog.length?<Figure index={i}/>:<Gamepad2/>}<span>{title(i)}</span></button>)}
         {!matches.length&&<small>No matches</small>}
       </div>
       <select aria-label="Favourite slot" value={slot} onChange={e=>assign(Number(e.target.value))}>
-        {fit.wheel.map((id,n)=><option key={n} value={n}>Slot {n+1} · {catalog[id]!.name}</option>)}
+        {resolvedSlots(fit).map((id,n)=><option key={n} value={n}>Slot {n+1} · {title(id)}</option>)}
       </select>
       <button className="primary" disabled={!current||saving||pending} onClick={async()=>{
-        const wheel=assignSlot(fit.wheel,slot,active)
-        await save({...fit,wheel});category("Favourites");go(0)
-      }}>{current?"Equip "+current.name+" in slot "+(slot+1):"Select an emote"}</button>
+        await save(equipSlot(fit,slot,selected));category("Favourites");go(0)
+      }}>{current?"Equip "+current+" in slot "+(slot+1):"Select an emote"}</button>
       {!eligible&&<small>Choose a Fabric 26.3 instance to save wheel changes.</small>}
     </div>}
     <div className="row"><Gamepad2 size={17}/><b>Play in Minecraft</b></div>
@@ -139,7 +192,7 @@ export function Emotes({ active, select, instance, fit, saving, save }: {
       {dashboard?.job && <small>Finish the current task before installing.</small>}
     </> : <button className="soft" onClick={() => open("create")}>Create a modded instance</button>}
     <small className="key-help"><Keyboard size={15}/>Press <kbd>B</kbd> in game to open the wheel.</small>
-    <small>{enabled&&eligible?"Use Equip Emotes to set your wheel. Native returns to Emotecraft. ":"The basic pack uses Emotecraft’s own wheel. "}Change the key under Options → Controls → Key Binds → Open Emote Wheel.</small>
+    <small>{enabled&&eligible?"Click the category above the wheel to switch lists. Use the arrows to change pages. Native opens Emotecraft. ":"The basic pack uses Emotecraft’s own wheel. "}Change the key under Options → Controls → Key Binds → Open Emote Wheel.</small>
     <small>Other players need compatible emote support. Instruments and joint effects require Morn.</small>
   </section>
 }

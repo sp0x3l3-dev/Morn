@@ -91,6 +91,7 @@ for(const [i,name] of ["Dark glider","Blue glider","Goldfish"].entries()){
    b(-10+s*.72,-2.73,3.79,1.27,2.26,1.13,hi,5)
  }
 }
+piece("Crown banner","Cloaks","back","body")(0,-8,2.71,10,16,.60,0x62538c,1,16)
 for(const drums of [true,false]){
  const b=piece(drums?"drums":"keys","Instruments","prop","body")
  if(drums){

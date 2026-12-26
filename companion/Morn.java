@@ -4,7 +4,6 @@ import com.google.gson.Gson;
 import com.zigythebird.playeranimcore.animation.Animation;
 import com.zigythebird.playeranimcore.loading.PlayerAnimatorLoader;
 import io.github.kosmx.emotes.api.events.client.ClientEmoteAPI;
-import io.github.kosmx.emotes.api.events.client.ClientEmoteEvents;
 import io.github.kosmx.emotes.main.EmoteHolder;
 import io.github.kosmx.emotes.main.mixinFunctions.IPlayerEntity;
 import java.io.*;
@@ -25,8 +24,7 @@ import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 
 public final class Morn implements ClientModInitializer {
     static final Gson JSON = new Gson();
@@ -40,8 +38,8 @@ public final class Morn implements ClientModInitializer {
     static String notice = "";
     private static int ticks;
     private static Path save;
-    private static int previousSound = -1;
-    private static long lastSound;
+    private static SimpleSoundInstance song;
+    private static UUID playing;
     static final class Wallet {
         int coins = 50, purchases, active;
         boolean horns, wings, mute, hideInventory, hideBadge;
@@ -128,40 +126,35 @@ public final class Morn implements ClientModInitializer {
             if (renderer instanceof AvatarRenderer<?> avatar) helper.register(new Attachments(avatar));
         });
         ClientTickEvents.END_CLIENT_TICK.register(Morn::tick);
-        ClientEmoteEvents.EMOTE_PLAY.register((anim,speed,who) -> {
-            Minecraft mc = Minecraft.getInstance();
-            if (mc.getUser().getProfileId().equals(who))
-                mc.execute(() -> cue(mc, anim.uuid()));
-        });
     }
 
     static void logo(GuiGraphicsExtractor g,int x,int y){
         g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,Catalog.BADGE,x,y,0f,0f,18,18,192,192,192,192);
     }
 
-    private static void cue(Minecraft mc, UUID id) {
-        if (wallet==null || wallet.mute || mc.player==null) return;
-        int i = Arrays.asList(DANCES).indexOf(id);
-        if (i < 0) i=Catalog.BY_ID.getOrDefault(id,-1);
-        if (i < 0) return;
-        i%=10;
-        long now = System.nanoTime();
-        if (previousSound == i && now-lastSound < 300_000_000L) return;
-        previousSound=i;
-        lastSound=now;
-        SoundEvent event = switch(i) {
-            case 0 -> SoundEvents.TRIPWIRE_CLICK_ON;
-            case 1 -> SoundEvents.BUNDLE_DROP_CONTENTS;
-            case 2 -> SoundEvents.AMETHYST_BLOCK_CHIME;
-            case 3 -> SoundEvents.PISTON_EXTEND;
-            case 4 -> SoundEvents.ENDER_DRAGON_FLAP;
-            case 5 -> SoundEvents.PLAYER_ATTACK_SWEEP;
-            case 6 -> SoundEvents.BREEZE_JUMP;
-            case 7 -> SoundEvents.FIREWORK_ROCKET_TWINKLE;
-            case 8 -> SoundEvents.EXPERIENCE_ORB_PICKUP;
-            default -> SoundEvents.NOTE_BLOCK_HAT.value();
-        };
-        mc.getSoundManager().play(SimpleSoundInstance.forUI(event, .91f+i*.045f, .39f));
+    private static UUID currentRoutine(Minecraft mc){
+        if(wallet==null||wallet.mute||mc.player==null||mc.level==null)return null;
+        if(mc.gui.screen() instanceof Wardrobe && Catalog.demo>=0)
+            return Catalog.demo<Catalog.ALL.length?Catalog.id(Catalog.demo):null;
+        if(!((Object)mc.player instanceof IPlayerEntity avatar)||!avatar.isPlayingEmote())return null;
+        var ctrl=avatar.emotecraft$getEmote();
+        var animation=ctrl==null?null:ctrl.getCurrentAnimationInstance();
+        return animation==null?null:animation.uuid();
+    }
+    private static void music(Minecraft mc){
+        UUID id=currentRoutine(mc);
+        if(Objects.equals(id,playing))return;
+        if(song!=null)mc.getSoundManager().stop(song);
+        song=null;
+        playing=id;
+        if(id==null)return;
+        Integer index=Catalog.BY_ID.get(id);
+        String track=index==null?null:Catalog.TRACKS[index];
+        if(track==null)return;
+        song=new SimpleSoundInstance(net.minecraft.resources.Identifier.fromNamespaceAndPath("morn",track),
+            SoundSource.RECORDS,.65f,1f,net.minecraft.util.RandomSource.create(),true,0,
+            net.minecraft.client.resources.sounds.SoundInstance.Attenuation.NONE,0,0,0,true);
+        mc.getSoundManager().play(song);
     }
 
     private static EmoteHolder dance(int index) {
@@ -183,6 +176,7 @@ public final class Morn implements ClientModInitializer {
 
     private static void tick(Minecraft mc) {
         Badges.tick(mc);
+        music(mc);
         if (wallet==null || mc.player==null || mc.level==null) {
             Skins.reset();
             return;
@@ -192,6 +186,7 @@ public final class Morn implements ClientModInitializer {
             ClientEmoteAPI.stopEmote();
         }
         if (++ticks%20!=0) return;
+        if(ticks==40)Catalog.installed();
 
         if (mc.gui.screen()==null && !mc.isPaused() && mc.isWindowActive()) {
             if (wallet.earn()) {

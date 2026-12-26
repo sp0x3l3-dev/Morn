@@ -105,7 +105,13 @@ export function callHost<K extends HostAction>(id:string, op:K, args:HostInput={
   return call("host",id,{op,...args}) as Promise<HostData[K]>
 }
 
-export type Fit = { gear: number[]; wheel: number[] }
+export type Fit = {
+  gear: number[]
+  wheel: number[]
+  banner?: boolean
+  pins?: (string|null)[]
+  installed?: {id:string;name:string}[]
+}
 type Queries = {
   locker: [Empty, Fit]
   activity: [Empty, { enabled: boolean; sessions: import("./activity").Session[] }]
