@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, Suspense, lazy, useState } from "react"
 import { AnimatePresence, MotionConfig, motion } from "framer-motion"
 import { Accounts } from "./components/Accounts"
 import { useAccountEvents } from "./lib/auth"
+import { Activity } from "./components/Activity"
 import { Home } from "./components/Home"
 import { Sidebar } from "./components/Sidebar"
 import { UpdateIndicator } from "./components/LauncherUpdate"
@@ -75,16 +76,12 @@ export default function App() {
         <Suspense fallback={null}>{(visits.Music || page === "Music") && <Music />}</Suspense>
         <Suspense fallback={null}>{(visits.Friends || page === "Friends") && <Friends />}</Suspense>
         <main hidden={page === "Music" || page === "Friends"} key={page + detail} data-page={page}>
-          <motion.div
-            className="surface page"
-            initial={{ opacity: 0.6, y: 3 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.14 }}
-          >
+          <div className="surface page">
             <Status query={dashboard} />
             {data && (
               <Suspense fallback={<div aria-label="Loading" className="skeleton" />}>
                 {page === "Home" && <Home />}
+                {page === "Activity" && <Activity />}
                 {page === "Instances" && <Instances />}
                 {page === "Detail" && (active ? <Detail key={active.id} i={active} /> : <Instances />)}
                 {page === "Discover" && <Discover />}
@@ -94,7 +91,7 @@ export default function App() {
                 {page === "Downloads" && <Downloads data={data} />}
               </Suspense>
             )}
-          </motion.div>
+          </div>
         </main>
         {page !== "Downloads" && <Progress mini />}
         {modal === "account" && <Accounts />}
