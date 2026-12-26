@@ -67,7 +67,7 @@ public final class Attachments extends RenderLayer<AvatarRenderState,PlayerModel
         return shapes;
     }
     public static boolean localCape(UUID id) {
-        return Morn.wallet!=null && Morn.wallet.banner>0 && Minecraft.getInstance().getUser().getProfileId().equals(id);
+        return Morn.wallet!=null && Catalog.cloak() && Minecraft.getInstance().getUser().getProfileId().equals(id);
     }
     static int shade(int rgb,float tone) {
         int target=tone>0 ? 0xfffaf8 : 0x09081b;
@@ -85,19 +85,36 @@ public final class Attachments extends RenderLayer<AvatarRenderState,PlayerModel
         var player=Minecraft.getInstance().player;
         var wallet=Morn.wallet;
         boolean local=player!=null && state.id==player.getId() && wallet!=null;
-        boolean gold=local && wallet.horns && wallet.owned(2);
-        boolean aurora=local && wallet.wings && wallet.owned(3);
-        int crest=gold?3:EARS && look.crest!=3?0:look.crest;
-        int plume=aurora?2:EARS?0:look.plume;
-        if (local) {
-            if(wallet.head!=0 || wallet.pet==1) crest=0;
-            if(wallet.back!=0) plume=0;
-            Locker.submit(stack,collector,light,state,getParentModel(),wallet);
-        }
-        if (crest!=0) draw(stack,collector,light,crest,gold?0xffb832:look.tint,0);
-        if (plume!=0 && !state.isFallFlying) {
-            float flap=.34f+.14f*(float)Math.sin(.11*state.ageInTicks);
-            draw(stack,collector,light,3+plume,aurora?0x32eacb:look.tint,flap);
+        var frame=Catalog.motion(state);
+        if(frame!=null)Locker.limbs(stack,collector,light,state,getParentModel(),frame);
+        if(local)Locker.submit(stack,collector,light,state,getParentModel(),Catalog.visible(),frame);
+        if(!local && frame!=null)Locker.instrument(stack,collector,light,state,getParentModel(),frame);
+        // Respect legacy skin attachments without recolouring the equipped items.
+        int crest=EARS && look.crest!=3?0:look.crest;
+        int plume=EARS || local && Catalog.visible().has(32)?0:look.plume;
+        if(crest!=0)draw(stack,collector,light,crest,look.tint,0);
+        if(plume!=0 && !state.isFallFlying)draw(stack,collector,light,3+plume,look.tint,.34f+.14f*(float)Math.sin(.11*state.ageInTicks));
+    }
+    public static void rig(PlayerModel model,AvatarRenderState state){
+        var frame=Catalog.motion(state);
+        boolean active=frame!=null;
+        model.rightArm.skipDraw=model.leftArm.skipDraw=model.rightLeg.skipDraw=model.leftLeg.skipDraw=active;
+        model.rightSleeve.skipDraw=model.leftSleeve.skipDraw=model.rightPants.skipDraw=model.leftPants.skipDraw=active;
+        if(active){
+            var a=frame.values();
+            float r=(float)Math.PI/180;
+            model.rightArm.setRotation(a[1]*r,0,a[2]*r);
+            model.leftArm.setRotation(a[3]*r,0,a[4]*r);
+            model.rightLeg.setRotation(a[7]*r,0,0);
+            model.leftLeg.setRotation(a[8]*r,0,0);
+            model.head.setRotation(a[5]*r,a[6]*r,0);
+            model.body.yRot=a[13]*r;
+            double left=Math.cos(a[8]*r)+Math.cos((a[8]+a[12])*r);
+            double right=Math.cos(a[7]*r)+Math.cos((a[7]+a[11])*r);
+            float drop=(float)Math.max(0,10-6*Math.max(left,right));
+            model.body.y+=drop; model.head.y+=drop;
+            model.rightArm.y+=drop; model.leftArm.y+=drop;
+            model.rightLeg.y+=drop; model.leftLeg.y+=drop;
         }
     }
     private void draw(PoseStack stack,SubmitNodeCollector collector,int light,int id,int tint,float flap) {
@@ -126,96 +143,6 @@ public final class Attachments extends RenderLayer<AvatarRenderState,PlayerModel
 // All dimensions are skin pixels in the parent bone's space. Positive Y is up,
 // positive Z is behind the player. A single submission shares light and material.
 final class Locker {
-    static final int[] DYES={0xf02b69,0x49dffa,0xf58b21,0x38deb0,0x8662ff,0xe2eafa};
-    static final int[] INK={0x120f24,0x2a2042,0x4f385f,0xffffff,0xffc353,0xff7943,0xb72138,0xf83489,
-        0x7a44d1,0x342e94,0x307de0,0x44dafa,0x2ad89b,0x197e64,0,0};
-    static int palette(Morn.Wallet w,int i) {
-        return i==14 ? DYES[w.dye] : i==15 ? Attachments.shade(DYES[w.dye],-.52f)&0xffffff : INK[i];
-    }
-    static String design(Morn.Wallet w) {
-        if(w.banner==4 && w.pixels.length()==160) return w.pixels;
-        StringBuilder pixel=new StringBuilder(160);
-        String[] m={"00000100","10010001","11101111","10100101","10000001","10000001"};
-        for(int y=0;y<16;y++) for(int x=0;x<10;x++) {
-            int hash=(x*13+y*7+x*y*17)%31;
-            int i=(y<2||y==14)?15:0;
-            if(w.banner==1) {
-                int d=Math.abs(y-11+x/2);
-                i=d==0?14:d<3?15:d<5?1:0;
-                if(hash<3) i=3;
-                if(x>1&&x<6&&y>1&&y<6&&(x-4)*(x-4)+(y-3)*(y-3)>2) i=4;
-            } else if(w.banner==2) {
-                i=y<3?9:y<5?8:y<7?14:y<9?5:y==9?4:((x+y)%3==0?15:1);
-                if(y>=6 && y<=8 && x>=3 && x<=6) i=4;
-                if(y>8 && y<13 && (x==4 || x==5)) i=y%2==0?4:5;
-                if(y>7+Math.min(x,9-x)*2) i=0;
-            } else {
-                if(x>=1&&x<=8&&y>=4&&y<10&&m[y-4].charAt(x-1)=='1') i=y==4?3:14;
-                if(y==12&&x>2&&x<7) i=15;
-            }
-            if(y==0||y==15||x==0||x==9) i=y==0||y==15?14:15;
-            pixel.append(Character.forDigit(i,16));
-        }
-        return pixel.toString();
-    }
-    static void submit(PoseStack s,SubmitNodeCollector c,int light,AvatarRenderState state,
-                       PlayerModel model,Morn.Wallet w) {
-        float time=state.ageInTicks;
-        if(w.head!=0||w.specs!=0||w.pet==1) {
-            s.pushPose();
-            model.head.translateAndRotate(s);
-            s.scale(.0625f,-.0625f,.0625f);
-            int head=w.head,pet=w.pet,specs=w.specs;
-            c.submitCustomGeometry(s,RenderTypes.entityCutout(Attachments.WHITE),(pose,v)->{
-                var b=new Blocks(pose,v,light);
-                if(specs!=0) b.glasses(specs);
-                if(head!=0) b.crown(head,time,pet==1);
-                if(pet==1) b.cat(time);
-            });
-            s.popPose();
-        }
-        if (w.pet!=2 && (state.isFallFlying || w.banner==0 && w.back==0)) return;
-        s.pushPose();
-        model.body.translateAndRotate(s);
-        s.scale(.0625f,-.0625f,.0625f);
-        if(w.banner!=0 && !state.isFallFlying) {
-            s.pushPose();
-            s.translate(0,-.2f,2.65f);
-            s.rotate(Axis.XP,-Math.min(1.32f,.14f+.01745f*(state.capeLean+state.capeFlap/2)));
-            String flat=design(w);
-            c.submitCustomGeometry(s,RenderTypes.entityCutout(Attachments.WHITE),(pose,v)->{
-                var b=new Blocks(pose,v,light);
-                b.box(-5,-16,0,10,16,.4f,0x180f21);
-                for(int i=0;i<160;i++){
-                    int rgb=palette(w,Character.digit(flat.charAt(i),16));
-                    b.face(i%10-5,-1-i/10,.41f,1,0,0,0,1,0,0,0,1,rgb,0,0,0,0);
-                }
-            });
-            s.popPose();
-        }
-        if(w.back!=0 && !state.isFallFlying) for(int side=-1;side<=1;side+=2) {
-            s.pushPose();
-            s.translate(side*2.25f,-2.25f,2.1f);
-            s.rotate(Axis.YP,-side*(.43f+.17f*(float)Math.sin(time*.09f)));
-            s.scale(side,1,1);
-            boolean ice=w.back==2;
-            c.submitCustomGeometry(s,RenderTypes.entityCutout(Attachments.WHITE),
-                (pose,v)->new Blocks(pose,v,light).wing(ice));
-            s.popPose();
-        }
-        if(w.pet==2) {
-            s.pushPose();
-            s.translate(-11f,-3f+(float)Math.sin(time*.11f)*.8f,1.4f+(float)Math.cos(time*.075f));
-            s.rotate(Axis.YP,-.37f+.12f*(float)Math.sin(time*.08f));
-            c.submitCustomGeometry(s,RenderTypes.entityCutout(Attachments.WHITE),
-                (pose,v)->new Blocks(pose,v,light).sleigh());
-            c.submitCustomGeometry(s,RenderTypes.entityCutout(state.skin.body().texturePath()),
-                (pose,v)->new Blocks(pose,v,light).mini());
-            s.popPose();
-        }
-        s.popPose();
-    }
-
     private record Blocks(PoseStack.Pose pose,VertexConsumer vertices,int light) {
         void vertex(float x,float y,float z,float nx,float ny,float nz,int rgb,float u,float v) {
             vertices.addVertex(pose,x,y,z).setColor(0xff000000|rgb).setUv(u/64,v/64)
@@ -242,122 +169,113 @@ final class Locker {
             face(x,y+h,z,w,0,0,0,0,d,0,1,0,top,u+c,v,a,c);
             face(x,y,z+d,w,0,0,0,0,-d,0,-1,0,dark,u+c+a,v,a,c);
         }
-        void glasses(int style) {
-            int lens=style==1?0x252541:style==2?0xda4174:0x38aee2;
-            int rim=style==2?0xffb655:0x141229;
-            box(-1,2.96f,-4.85f,2,.38f,.35f,rim);
-            for(int sign:new int[]{-1,1}) {
-                float x=sign*2.38f-1.91f;
-                box(x,1.55f,-4.9f,3.82f,2.65f,.35f,rim);
-                box(x+.33f,1.86f,-4.96f,3.16f,2,.15f,lens);
-                box(x+.38f,3.15f,-5,3,.62f,.1f,Attachments.shade(lens,-.35f));
-                box(x+.68f,2.7f,-5.08f,.55f,.77f,.12f,0xe3faff);
-                box(x+1.23f,3.45f,-5.08f,.51f,.35f,.12f,0x97eaff);
-                box(sign*4.31f-.2f,3.4f,-4.73f,.4f,.46f,4.8f,rim);
-                box(sign*4.31f-.24f,3.35f,-4.78f,.48f,.56f,.76f,0xffbd68);
-            }
+        void half(float x,float y,float w,float inflate,int u,int v,int offset) {
+            float left=x-w/2-inflate, bottom=y-6-inflate, front=-2-inflate;
+            float width=w+2*inflate, deep=4+2*inflate, height=6+2*inflate;
+            int row=v+4+offset;
+            face(left,bottom,front,width,0,0,0,height,0,0,0,-1,-1,u+4,row,w,6);
+            face(left+width,bottom,-front,-width,0,0,0,height,0,0,0,1,-1,u+8+w,row,w,6);
+            face(left,bottom,-front,0,0,-deep,0,height,0,-1,0,0,-1,u,row,4,6);
+            face(left+width,bottom,front,0,0,deep,0,height,0,1,0,0,-1,u+4+w,row,4,6);
+            face(left,bottom+height,front,width,0,0,0,0,deep,0,1,0,-1,u+4,v,w,4);
+            face(left,bottom,-front,width,0,0,0,0,-deep,0,-1,0,-1,u+4+w,v,w,4);
         }
-        void crown(int type,float t,boolean cat) {
-            if(type==2) {
-                float y=(cat?14.4f:10)+(float)Math.sin(t*.095f)*.29f;
-                for(int i=0;i<24;i++){
-                    double a=i*Math.PI/12;
-                    box((float)Math.cos(a)*4.9f-.74f,y,(float)Math.sin(a)*4.9f-.74f,
-                        1.48f,.45f,1.48f,((i+(int)(t*.24f))%6==0)?0xfff8dc:0xffb52b);
+    }
+    static void limbs(PoseStack s,SubmitNodeCollector c,int light,AvatarRenderState st,PlayerModel p,Catalog.Frame frame) {
+        boolean slim=st.skin.model()==net.minecraft.world.entity.player.PlayerModelType.SLIM;
+        var tex=RenderTypes.entityCutout(st.skin.body().texturePath());
+        var parts=new net.minecraft.client.model.geom.ModelPart[]{p.rightArm,p.leftArm,p.rightLeg,p.leftLeg};
+        boolean[] outer={st.showRightSleeve,st.showLeftSleeve,st.showRightPants,st.showLeftPants};
+        int[][] uv={{40,16,40,32},{32,48,48,48},{0,16,0,32},{16,48,0,48}};
+        for(int i=0;i<4;i++){
+            int j=i;
+            boolean arm=j<2;
+            float width=arm&&slim?3:4;
+            float center=arm?(j==0?-1:1)*(slim?.5f:1):0;
+            float top=arm?2:0;
+            s.pushPose();
+            parts[i].translateAndRotate(s);
+            s.scale(1/16f,-1/16f,1/16f);
+            for(int k=0;k<2;k++){
+                int half=k;
+                if(k==1) {
+                    s.translate(0,top-6,0);
+                    s.rotateDegrees(Axis.XP,-frame.values()[9+j]);
                 }
-                box(-.4f,y-.65f,-5.68f,.8f,1.74f,.58f,0xffec97);
-                return;
+                c.submitCustomGeometry(s,tex,(pose,v)->{
+                    Blocks b=new Blocks(pose,v,light);
+                    float y=half==0?top:0;
+                    b.half(center,y,width,.015f,uv[j][0],uv[j][1],half*6);
+                    if(outer[j]) b.half(center,y,width,.25f,uv[j][2],uv[j][3],half*6);
+                });
             }
-            int[] ramp=type==1?new int[]{0x142053,0x214b8b,0x186dad,0x33bedb,0x6bf1f9,0xcff8fe}
-                             :new int[]{0x440f28,0x761939,0xb71a41,0xec3250,0xfb7962,0xffcd97};
-            for(int side:new int[]{-1,1}) {
-                for(int i=0;i<10;i++) {
-                    float x=side*(4.08f+2.12f*(float)Math.sin(i*.36f));
-                    float size=2.22f-.192f*i;
-                    float y=4.7f+i*.84f,z=-.38f+i*.21f;
-                    box(x-size/2,y,z-size/2,size,1.18f,size,ramp[(i+1)/2]);
-                    if(i==2 || i==5) box(x-size*.54f,y+.23f,z-size*.54f,size*1.08f,.25f,size*1.08f,0xffc565);
-                    box(x-.19f,y+.06f,z-size/2-.05f,.32f,.65f,.17f,ramp[Math.min(5,i/2+1)]);
-                }
+            if(arm && Catalog.ALL[frame.n()].prop().equals("drums")){
+                s.translate(center,-5.35f,0);
+                s.rotateDegrees(Axis.XP,8.6f);
+                c.submitCustomGeometry(s,RenderTypes.entityCutout(Attachments.WHITE),
+                    (pose,v)->new Blocks(pose,v,light).box(-.17f,-4,-.16f,.34f,5,.32f,0xeab778));
             }
+            s.popPose();
         }
-        void cat(float t) {
-            int gold=0xe78d3d, cream=0xffe1ae, brown=0xa44b22, black=0x25182a;
-            box(-2.22f,8.24f,-1.23f,4.44f,2.24f,4.16f,gold);
-            box(-2.36f,8.73f,-3.39f,4.72f,3.36f,3.0f,gold);
-            box(-1.53f,8.91f,-3.54f,3.06f,1.17f,.28f,cream);
-            box(-.32f,9.65f,-3.7f,.64f,.38f,.19f,0xd34c65);
-            for(int i=-1;i<=1;i++) {
-                box(i*1.15f-.2f,11.39f,-3.42f,.4f,.76f,3,brown);
-                box(-2.28f,9.4f,i+.82f,4.56f,1.16f,.4f,brown);
-            }
+    }
+
+    static void instrument(PoseStack s,SubmitNodeCollector c,int light,AvatarRenderState state,PlayerModel model,Catalog.Frame frame){
+        String prop=Catalog.ALL[frame.n()].prop();
+        if(!prop.isEmpty()) item(s,c,light,state,model,Catalog.ITEMS[Catalog.WEAR+(prop.equals("keys")?1:0)],frame);
+    }
+    static void submit(PoseStack s,SubmitNodeCollector c,int light,AvatarRenderState state,PlayerModel model,
+                       Catalog.Fit fit,Catalog.Frame frame){
+        for(int i:fit.gear())item(s,c,light,state,model,Catalog.ITEMS[i],frame);
+        if(frame!=null)instrument(s,c,light,state,model,frame);
+    }
+    static void item(PoseStack s,SubmitNodeCollector c,int light,AvatarRenderState state,PlayerModel model,
+                     Catalog.Item item,Catalog.Frame frame){
+        if(state.isFallFlying && (item.slot().equals("wings") || item.slot().equals("back")))return;
+        s.pushPose();
+        (item.bone().equals("head")?model.head:model.body).translateAndRotate(s);
+        s.scale(.0625f,-.0625f,.0625f);
+        float t=state.ageInTicks;
+        if(item.slot().equals("wings")){
             for(int side:new int[]{-1,1}){
-                float x=side*1.53f;
-                box(x-.76f,11.92f,-2.7f,1.52f,1,.93f,gold);
-                box(x-.41f,12,-2.75f,.82f,.65f,.12f,0xff9182);
-                box(x-.35f,12.9f,-2.6f,.7f,.44f,.8f,brown);
-                box(x-.66f,8.2f,-3.18f,1.32f,.73f,1.8f,cream);
-                float h=Math.sin(t*.12f)>.97?.14f:.83f;
-                box(x-.29f,10.24f,-3.48f,.58f,h,.18f,black);
-                if(h>.2f) box(x-.28f,10.76f,-3.53f,.25f,.27f,.08f,0xffffff);
+                s.pushPose();
+                s.translate(side*2.45f,-2,2.74f);
+                s.rotate(Axis.YP,-side*(.28f+.22f*(float)Math.sin(.11*t)));
+                s.translate(-side*2.45f,2,-2.74f);
+                c.submitCustomGeometry(s,RenderTypes.entityCutout(Attachments.WHITE),(pose,v)->{
+                    var b=new Blocks(pose,v,light);
+                    for(float[] a:item.boxes()) if(a[7]==2*side)
+                        b.box(a[0]-a[3]/2,a[1]-a[4]/2,a[2]-a[5]/2,a[3],a[4],a[5],(int)a[6]);
+                });
+                s.popPose();
             }
-            for(int i=0;i<5;i++)
-                box(1+i*.36f*(float)Math.cos(t*.07),8.54f+i*.48f,2.35f,.84f,.68f,.88f,
-                    i==4?cream:i%2==0?brown:gold);
+            s.popPose();return;
         }
-        void wing(boolean ice) {
-            int[] tone=ice?new int[]{0x112241,0x1d3668,0x2359a2,0x2d96ca,0x67e5fd,0xe0feff}
-                :new int[]{0x310d29,0x540f2e,0x891937,0xb81c3c,0xf33e50,0xff9375};
-            // Leading bone, membrane, three ribs and scalloped trailing edge.
-            int[] upper={0,1,3,5,6,7,8,9,10,9,8,6,4,2,0,-3,-6};
-            int[] lower={0,0,0,-1,-3,-5,-3,-2,-3,-6,-8,-6,-6,-7,-9,-10,-11};
-            for(int i=0;i<upper.length;i++){
-                float z=.19f*i;
-                int height=upper[i]-lower[i]+1;
-                box(i,lower[i],z,1.06f,height,.49f,tone[1]);
-                for(int step=0;step<4;step++) {
-                    int y1=lower[i]+height*step/4,y2=lower[i]+height*(step+1)/4;
-                    if(y1<y2) box(i,y1,z-.09f,1.01f,y2-y1,.67f,tone[step]);
-                }
-                box(i-.25f,upper[i]-.81f,z-.5f,1.57f,i<12?2.1f:3.05f,1.54f,tone[3]);
-                box(i-.1f,upper[i]+.32f,z-.57f,1.25f,.83f,1.65f,tone[i%4==0?5:4]);
-                if(i==5 || i==10 || i==16) {
-                    box(i-.12f,lower[i]-.75f,z-.45f,1.18f,height,.99f,tone[2]);
-                    box(i+.14f,lower[i]-1.62f,z-.33f,.66f,1.08f,.8f,tone[4]);
-                }
-            }
-            for(int n=0;n<3;n++){
-                box(7-n,10+n*.72f,.9f,1.36f,1.2f,1.23f,tone[3+n]);
-                box(13+n,1+n,.86f+1.4f,1.4f,1.3f,1.3f,tone[3+n]);
-            }
+        if(item.group().equals("Cloaks")){
+            s.translate(0,0,2.7f);
+            s.rotate(Axis.XP,-Math.clamp(.11f+.01745f*(state.capeLean+state.capeFlap*.5f)+.045f*(float)Math.sin(t*.12),.09f,1.35f));
+            s.translate(0,0,-2.7f);
         }
-        void sleigh() {
-            int cherry=0xab122a, gilt=0xffb231;
-            box(-2.8f,-1,-4,5.6f,1,8,0x741024);
-            box(-2.8f,0,3,5.6f,3,1,cherry);
-            box(-2.8f,0,-4,5.6f,1,1,cherry);
-            box(-2.85f,1,-4.05f,5.7f,.46f,1.1f,gilt);
-            for(int side:new int[]{-1,1}){
-                float x=side*2.56f;
-                box(x-.33f,-.36f,-4,.66f,1.5f,8,cherry);
-                box(x-.4f,1,-4,.8f,.35f,8,gilt);
-                box(x-.45f,.01f,-4,.9f,.52f,.7f,0xfff8bf);
-                box(x-.33f,1.18f,1,.66f,1.6f,3,0xd52032);
-                box(x-.35f,2.6f,1,.7f,.46f,3.09f,gilt);
-                for(int z:new int[]{-2,2}) box(x-.28f,-2.11f,z,.56f,1.68f,.59f,0xd76c1c);
-                box(x-.34f,-2.45f,-5,.68f,.48f,9.7f,gilt);
-                box(x-.34f,-2.05f,-5.5f,.68f,.69f,.87f,0xffd054);
-                box(x-.34f,-1.5f,-5.88f,.68f,.75f,.73f,0xffef99);
+        c.submitCustomGeometry(s,RenderTypes.entityCutout(Attachments.WHITE),(pose,v)->{
+            Blocks b=new Blocks(pose,v,light);
+            for(float[] a:item.boxes()){
+                float y=a[1], h=a[4];
+                int n=(int)a[7];
+                if(n==3)h*=1.1f+.57f*(float)Math.sin(t*1.3+a[0]);
+                if(n==4||n==5)y+=.83f*(float)Math.sin(t*.09)+(n==5?.57f*(float)Math.sin(t*.41):0);
+                if(n>=6 && frame!=null)y-=.35f*frame.values()[n+8];
+                b.box(a[0]-a[3]/2,y-h/2,a[2]-a[5]/2,a[3],h,a[5],(int)a[6]);
             }
+        });
+        for(float[] a:item.boxes())if(a[8]>=0){
+            int id=(int)a[8],count=id<5?1:16;
+            float row=(int)(t*.5f)%count;
+            float dir=a[2]>0?1:-1;
+            c.submitCustomGeometry(s,RenderTypes.entityCutout(Catalog.PRINTS[id]),(pose,v)->{
+                Blocks b=new Blocks(pose,v,light);
+                b.face(a[0]+dir*a[3]/2,a[1]-a[4]/2,a[2]+dir*(a[5]/2+.021f),-dir*a[3],0,0,0,a[4],0,
+                    0,0,dir,-1,0,row*64/count,64,64f/count);
+            });
         }
-        void mini() {
-            cube(-1.56f,.24f,-.29f,3.12f,3.68f,1.56f,0xffffff,16,16,8,12,4);
-            cube(-2,3.92f,-1.48f,4,4,4,0xffffff,0,0,8,8,8);
-            cube(-2.18f,3.74f,-1.66f,4.36f,4.36f,4.36f,0xffffff,32,0,8,8,8);
-            for(int side:new int[]{-1,1}) {
-                cube(side*1.98f-.47f,1.30f,-.55f,.94f,2.57f,1.45f,0xffffff,side<0?40:32,side<0?16:48,4,12,4);
-                cube(side*.8f-.68f,0,-2.89f,1.36f,1.25f,2.67f,0xffffff,side<0?0:16,side<0?16:48,4,12,4);
-            }
-        }
+        s.popPose();
     }
 }
