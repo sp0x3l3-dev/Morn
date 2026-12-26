@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { Check, RotateCcw, Search } from "lucide-react"
-import { closet, cloth } from "../lib/locker"
+import { closet, cloth, bannerIndex } from "../lib/locker"
 import type { Fit } from "../lib/engine"
 
 const groups=["All items",...new Set(closet.map(item=>item.group))]
@@ -34,20 +34,22 @@ export function Thumbnail({index}:{index:number}){
   </svg>
 }
 
-export function Cosmetics({fit,chosen,choose,save,blocked,enabled}:{
-  fit:Fit;chosen:number;choose:(n:number)=>void;save:()=>void;blocked:boolean;enabled:boolean
+export function Cosmetics({fit,owner,chosen,choose,save,blocked,enabled}:{
+  fit:Fit;owner:boolean;chosen:number;choose:(n:number)=>void;save:()=>void;blocked:boolean;enabled:boolean
 }){
   const [group,category]=useState(groups[0]!)
   const [term,search]=useState("")
   const [sort,order]=useState(false)
   const current=closet[chosen]
-  const filtered=closet.map((item,i)=>({...item,i})).filter(m=>(group===groups[0]||m.group===group)
+  const available=closet.map((item,i)=>({...item,i})).filter(m=>owner||m.i!==bannerIndex)
+  if(owner)available.unshift(available.pop()!)
+  const filtered=available.filter(m=>(group===groups[0]||m.group===group)
     &&(m.name+" "+m.slot).toLowerCase().includes(term.trim().toLowerCase()))
   if(sort)filtered.sort((a,b)=>a.name.localeCompare(b.name))
   const wearing=fit.gear.includes(chosen)
   return <div className="locker-grid">
     <nav aria-label="Locker categories">{groups.map(g=><button key={g} aria-pressed={group===g}
-      onClick={()=>category(g)}>{g}<small>{g===groups[0]?closet.length:closet.filter(c=>c.group===g).length}</small></button>)}</nav>
+      onClick={()=>category(g)}>{g}<small>{g===groups[0]?available.length:available.filter(c=>c.group===g).length}</small></button>)}</nav>
     <section className="stack">
       <div className="row">
         <label className="locker-search"><Search size={15}/><input placeholder="Search locker" aria-label="Search cosmetics" value={term}
@@ -64,6 +66,7 @@ export function Cosmetics({fit,chosen,choose,save,blocked,enabled}:{
       {current?<div className="stack">
         <div className="section-line"><b>{current.name}</b>
           <button className="back" onClick={()=>choose(-1)}><RotateCcw size={14}/> Reset preview</button></div>
+        {chosen===bannerIndex&&<small>Owner banner · Glowing crown on lavender fabric. Unequip to restore your previous back item.</small>}
         <button className="primary" disabled={blocked} onClick={save}>{wearing?"Unequip":"Equip"}</button>
       </div>:<small>Pick an item to try it on. Drag the model to rotate.</small>}
       <small>{enabled?"Local to this instance. The companion loads changes at launch.":"Enable Morn Companion under Emotes to wear these items in Fabric 26.3."}</small>
