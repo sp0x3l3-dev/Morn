@@ -1,4 +1,4 @@
-import { chooseItem, closet, emptyFit } from "../lib/locker"
+import { chooseItem, closet, emptyFit, displayedGear, equipItem, ownsBanner } from "../lib/locker"
 import { useMemo, useState } from "react"
 import { Check, Plus, RefreshCw, Search, Shirt, UserRound, X } from "lucide-react"
 import { authCall, describeError, useAccounts, type Player } from "../lib/auth"
@@ -122,7 +122,9 @@ function Wardrobe({ player }: { player: Player | undefined }) {
     { kind: "cape", texture: cape?.id ?? "", revision: cape?.url ?? "" }, !!cape)
   const skin = selected ?? (profile ? current.data : undefined)
   const image = skin?.image
-  const gear=useMemo(()=>panel==="skins"?[]:chosen<0||fit.gear.includes(chosen)?fit.gear:chooseItem(fit.gear,chosen),[panel,fit,chosen])
+  const owner=ownsBanner(account)
+  const wornGear=useMemo(()=>displayedGear(fit,owner),[fit,owner])
+  const gear=useMemo(()=>panel==="skins"?[]:chosen<0||wornGear.includes(chosen)?wornGear:chooseItem(wornGear,chosen),[panel,wornGear,chosen])
   const variant = skin?.variant ?? "classic"
   const capeImage = cape ? cloth.data?.image ?? null : null
   const clothes = useMemo<ModelClothes | null>(() => image ? { image, variant, gear, cape: capeImage } : null,
@@ -183,10 +185,10 @@ function Wardrobe({ player }: { player: Player | undefined }) {
           {targets.map(i=><option key={i.id} value={i.id}>{i.name} · {i.loader} {i.version}</option>)}
         </select>}
         {panel!=="skins"&&eligible&&locker.error&&<Status query={locker}/>}
-        {panel==="emotes"?<Emotes instance={item?.id??""} active={emote} select={dance}
+        {panel==="emotes"?<Emotes key={item?.id} refresh={()=>void locker.refetch()} instance={item?.id??""} active={emote} select={dance}
           fit={fit} save={save} saving={busy||blocked}/> : studio ?
-          <Cosmetics key={item?.id} fit={fit} chosen={chosen} choose={inspect}
-           save={()=>void save({...fit,gear:chooseItem(fit.gear,chosen)})} blocked={busy||blocked} enabled={enabled&&eligible}/> : <>
+          <Cosmetics key={item?.id} owner={owner} fit={{...fit,gear:wornGear}} chosen={chosen} choose={inspect}
+           save={()=>void save(equipItem(fit,chosen,owner))} blocked={busy||blocked} enabled={enabled&&eligible}/> : <>
         {profile && <section className="box stack">
           <div className="row"><h3 className="grow">Now wearing</h3>
             {preview && <button className="back" onClick={reset}>Reset preview</button>}
