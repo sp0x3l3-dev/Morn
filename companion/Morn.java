@@ -44,7 +44,7 @@ public final class Morn implements ClientModInitializer {
     private static long lastSound;
     static final class Wallet {
         int coins = 50, purchases, active;
-        boolean horns, wings, mute;
+        boolean horns, wings, mute, hideInventory, hideBadge;
         int head, specs, back, pet, banner, dye;
         String pixels = "";
         void normalize() {
@@ -102,9 +102,10 @@ public final class Morn implements ClientModInitializer {
 
     @Override public void onInitializeClient() {
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STARTED.register(Morn::load);
+        Badges.register();
         ScreenEvents.AFTER_INIT.register((client,screen,w,h) -> {
             if (!(screen instanceof InventoryScreen || screen instanceof CreativeModeInventoryScreen)) return;
-            if (wallet==null) return;
+            if (wallet==null || wallet.hideInventory) return;
             int size=w<430 || h<280?73:114;
             int height=size==73?14:21;
             Screens.getWidgets(screen).add(new Button(w-size-7,h-height-5,size,height,
@@ -181,6 +182,7 @@ public final class Morn implements ClientModInitializer {
     }
 
     private static void tick(Minecraft mc) {
+        Badges.tick(mc);
         if (wallet==null || mc.player==null || mc.level==null) {
             Skins.reset();
             return;
