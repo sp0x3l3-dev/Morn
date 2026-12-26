@@ -16,24 +16,45 @@ const contact = process.env.MORN_CONTACT || ""
 if (contact && !/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]+$/i.test(contact))
   throw Error("Check the public contact address")
 const cfg = { repo: repo || "", contact }
-const entries = ["index", "download", "changelog", "privacy", "terms", "support"]
-const template = await readFile("site/layout.html", "utf8")
-await mkdir("_site", { recursive: true })
-await cp("site", "_site", { recursive: true, filter: (file) => !file.endsWith("layout.html") })
-await cp("src/art/valley.svg", "_site/valley.svg")
-await writeFile("_site/context.js", "window.MORN=" + JSON.stringify(cfg) + "\n")
-for (const page of entries) {
-  const title =
-    page === "index"
-      ? "Morn · Minecraft Java Edition launcher"
-      : page.charAt(0).toUpperCase() + page.slice(1) + " · Morn"
-  await writeFile(
-    `_site/${page}.html`,
-    template.replace("Morn · Launcher", title).replace('data-page="index"', `data-page="${page}"`),
-  )
+const entries = {
+  index: "Morn · Minecraft Java Edition launcher",
+  "cape-studio": "Cape Studio · Morn",
+  download: "Download Morn",
+  changelog: "Changelog · Morn",
+  support: "Support · Morn",
+  terms: "Terms · Morn",
+  privacy: "Privacy · Morn",
 }
-await mkdir("_site/download", { recursive: true })
-const download = await readFile("_site/download.html","utf8")
-await writeFile("_site/download/index.html",download.replace("<head>",'<head><base href="../">'))
+const template = await readFile("site/layout.html", "utf8")
+const studio = await readFile("site/studio.html", "utf8")
+const logo = (await readFile("site/morn.svg", "utf8"))
+  .replace(/<rect[^>]+>/, "").replace('width="1024" height="1024"', 'aria-hidden="true"')
+await mkdir("_site", { recursive: true })
+for (const file of ["morn.svg", "Sora-LICENSE.txt", "sora.woff2", "site.js", "style.css", "studio.css", "studio.js"]) {
+  await cp("site/" + file, "_site/" + file)
+}
+await writeFile("_site/blossom.webp", Buffer.from(await readFile("site/blossom.webp.b64","utf8"), "base64"))
+await writeFile("_site/context.js", "window.MORN=" + JSON.stringify(cfg) + "\n")
+for (const [page,title] of Object.entries(entries)) {
+  const editor = page === "cape-studio"
+  const vars = {
+    title, page, logo,
+    here: page === "index" ? "./" : page,
+    description: editor
+      ? "Draw, import and preview a custom cape for Morn Companion on Fabric 26.3. Export a resource pack right in your browser."
+      : "Morn is a free, open-source launcher for Minecraft Java Edition. Manage mods, run local servers and create your own cape.",
+    extra: editor
+      ? '<link rel="stylesheet" href="studio.css"><script defer src="studio.js"></script>'
+      : '<link rel="preload" href="blossom.webp" as="image">',
+    content: '<noscript>Enable JavaScript to use Morn’s website.</noscript>' + (editor ? studio : ""),
+  }
+  const html = template.replace(/{{([a-z]+)}}/g, (_,key) => vars[key])
+    .replace('data-nav="' + page + '"', 'data-nav="' + page + '" aria-current="page"')
+  await writeFile(`_site/${page}.html`,html)
+  if (page !== "index") {
+    await mkdir(`_site/${page}`,{ recursive: true })
+    await writeFile(`_site/${page}/index.html`,html.replace("<head>",'<head><base href="../">'))
+  }
+}
 const { version } = JSON.parse(await readFile("package.json", "utf8"))
 console.log(`Morn ${version} website built for ${repo || "local preview"}.`)
