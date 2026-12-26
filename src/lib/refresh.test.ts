@@ -1,3 +1,6 @@
+import { PlayerObject } from "skinview3d"
+import { dressStage } from "./accessoryStage"
+import { forms, crests, plumes } from "./forms"
 import { describe, expect, it } from "vitest"
 import catalog from "../../src-tauri/emotes.json"
 import { breakdown, dayStart, duration, type Session } from "./activity"
@@ -67,5 +70,62 @@ describe("Cosmetics and motion", () => {
       return JSON.stringify(samples)
     })
     expect(new Set(sequences).size).toBe(8)
+  })
+})
+
+describe("Shared wardrobe geometry", () => {
+  it("keeps the pivots inside the skull and upper back", () => {
+    for (const id of ["horns","ears"]) {
+      const [x,y,z] = forms[id]!.root
+      expect(Math.max(Math.abs(x),Math.abs(z))).toBeLessThan(4)
+      expect(y).toBeLessThan(8)
+      expect(y).toBeGreaterThan(7)
+    }
+    for (const id of ["dusk","frost"]) {
+      const [x,y,z] = forms[id]!.root
+      expect(x).toBeGreaterThan(0)
+      expect(x).toBeLessThan(4)
+      expect(y).toBeGreaterThan(-4)
+      expect(y).toBeLessThan(0)
+      expect(z).toBeGreaterThan(1.5)
+      expect(z).toBeLessThan(2)
+    }
+    expect(forms.halo!.root[0]).toBe(0)
+  })
+  it("encodes every wearable in the companion mesh format", () => {
+    expect([...crests.slice(1), ...plumes.slice(1)]).toEqual(["ears","halo","horns","dusk","frost"])
+    for (const shape of Object.values(forms)) {
+      expect(shape.faces.length).toBeGreaterThan(30)
+      expect(shape.faces.flat(2).every(v=>Number.isFinite(v) && Math.abs(v)<32)).toBe(true)
+    }
+  })
+})
+
+describe("3D wardrobe placement", () => {
+  it.each(["slim","default"] as const)("attaches to the animated %s skeleton without drifting", async model => {
+    const avatar = new PlayerObject()
+    avatar.skin.modelType = model
+    const stage = dressStage(avatar, () => {})
+    const head = avatar.skin.head, back = avatar.skin.body
+    const marker = new Uint8ClampedArray([77,82,78,255, 1,3,2,255, 74,160,255,255])
+    const canvas = { getContext: () => ({ getImageData: () => ({data: marker}) }) } as unknown as HTMLCanvasElement
+    await stage.load(canvas)
+    expect(head.children.filter(c => c.name === "horns").map(m=>m.position.x)).toEqual([-2.65,2.65])
+    const wings = back.children.filter(c=>c.name==="wing")
+    expect(wings).toHaveLength(2)
+    const positions = wings.map(w=>w.position.clone())
+    back.rotation.x = .7
+    head.rotation.z = -.3
+    stage.animate(2.5,true)
+    expect(wings.map(w=>w.position)).toEqual(positions)
+    expect(wings[0]!.rotation.y).toBe(-wings[1]!.rotation.y)
+    marker[5]=2
+    marker[6]=0
+    await stage.load(canvas)
+    expect(head.children.filter(c=>c.name==="halo")).toHaveLength(1)
+    expect(head.getObjectByName("horns")).toBeUndefined()
+    expect(back.getObjectByName("wing")).toBeUndefined()
+    stage.clear()
+    expect(stage.extended).toBe(false)
   })
 })
