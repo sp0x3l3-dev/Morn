@@ -1,4 +1,4 @@
-# Morn 0.9.12 companion
+# Morn 0.9.13 companion
 
 The launcher and the client-only Fabric companion read the same catalogue and write the same per-instance file. Slot and item indices are persistent. Append new entries to the catalogue to preserve old saves. The launcher checks conflicts in src-tauri/src/engine/emotes.rs. The companion checks them in Catalog.Fit.
 
@@ -33,6 +33,14 @@ Verify.java runs with the compiled companion and the build dependencies on the c
 
 ## Scope
 
-The launcher gallery uses the geometry and textures packaged for the companion. The badge uses the pink M and dot from branding/morn.svg. A badge is a local visual decoration on visible names. It does not authenticate players or say which client they run.
+The launcher gallery uses the geometry and textures packaged for the companion. The badge uses the pink M and dot from branding/morn.svg. The two in-game display settings are saved with the profile, independently of the instance outfit. Use B → Settings to bring back the inventory shortcut.
+
+## Optional server presence
+
+Run `python3 companion/build.py --fetch --server` with the dependencies above. Put only the generated `Morn-Presence-0.9.13.jar` on a dedicated Fabric 26.3 server with Fabric API. Restart the server. Integrated servers already have the receiver in the companion. The dedicated JAR contains the small server relay and has no dependency on client or animation classes.
+
+When the server supports it, Morn sends a visibility flag on its custom channel. The relay uses the connection’s player ID and tells participating clients about joins, opt-outs and disconnects. A session with an unsupported server never falls back to adding a badge to every name. No external presence service is involved. A modified client or server could imitate this signal. It is purely cosmetic.
+
+For regression testing, compile `companion/test/Controls.java` against the 26.3 game, libraries and built companion. Run `app.morn.client.Controls` to check the actual game input types, wedge mapping, badge filtering and cloth motion.
 
 The full wheel, articulated characters and instrument geometry need Morn Companion on Fabric 26.3. Emote playback for others depends on client and server support. The standalone eight-classic pack remains compatible with the previous workflow. The automated checks do not cover live gameplay or multiplayer.
