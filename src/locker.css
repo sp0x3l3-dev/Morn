@@ -55,3 +55,6 @@
   .locker-page .skin-options {grid-row:2}
 }
 @media (prefers-reduced-motion:reduce) { .locker-thumb .film { animation:none } }
+.emotes .wheel-center b,.native-emote { overflow:hidden; max-width:94%; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow-wrap:anywhere }
+.emotes .native-emote { font-size:11px; line-height:1.16; padding:0 4px; font-weight:650 }
+.emotes .wheel-center:has(b) .badge-icon { flex-shrink:1; min-height:12px }
