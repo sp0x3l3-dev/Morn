@@ -105,7 +105,9 @@ export function callHost<K extends HostAction>(id:string, op:K, args:HostInput={
   return call("host",id,{op,...args}) as Promise<HostData[K]>
 }
 
+export type Fit = { gear: number[]; wheel: number[] }
 type Queries = {
+  locker: [Empty, Fit]
   activity: [Empty, { enabled: boolean; sessions: import("./activity").Session[] }]
   graphics: [Empty, GraphicsPlan]
   dashboard: [Empty, Dashboard]
@@ -137,6 +139,7 @@ type Queries = {
   ping: [{ server: string }, { ms: number; online: number; max: number; motd: string }]
 }
 type Results = Queries & {
+  saveLocker: [Fit, Fit]
   host: [HostInput & { op: HostAction }, HostData[HostAction]]
   setActivity: [{ enabled: boolean } | { clear: true }, null]
   create: [Instance, string]
