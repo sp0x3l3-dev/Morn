@@ -269,6 +269,19 @@ impl Vault for Memory {
     }
 }
 
+#[test]
+fn new_player_has_a_bundled_public_id_before_login() {
+    let db = Connection::open_in_memory().unwrap();
+    db.execute_batch("CREATE TABLE settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);")
+        .unwrap();
+    let id = super::bundled_client().expect("a public application ID must ship with Morn");
+    let mut store = Store::new(db, Box::new(Memory::default()), Some(id)).unwrap();
+    let view = store.view().unwrap();
+    assert!(view.fixed_client && view.accounts.is_empty() && view.progress.is_none());
+    assert_eq!(view.client_id, Some(client_id(id).unwrap()));
+    assert_eq!(store.configure(CLIENT), Err(Issue::LockedClient));
+}
+
 fn state() -> (Store, Memory) {
     let db = Connection::open_in_memory().unwrap();
     db.execute_batch("CREATE TABLE settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);")
