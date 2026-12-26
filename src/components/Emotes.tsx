@@ -1,34 +1,58 @@
 import { useState } from "react"
 import { Check, Download, Gamepad2, Keyboard, Square } from "lucide-react"
-import catalog from "../../src-tauri/emotes.json"
+import { assignSlot, categories, routines as catalog, wheelPages } from "../lib/locker"
+import type { Fit } from "../lib/engine"
 import { run, useDashboard } from "../lib/engine"
 import { useUi } from "../lib/store"
 
 function Figure({ index }: { index: number }) {
-  const pose = catalog[index]!.poses
-  const frame = pose[[1,1,2,2,2,5,1,4][index]!]!
-  const arm = (side: number, pitch: number, roll: number) => {
-    const angle = side * (Math.abs(roll) + Math.abs(pitch) * .73) * Math.PI / 180
-    const x = 16 + side * 4, y = 13
-    return <path d={["M",x,y,"l", Math.sin(angle)*8, Math.cos(angle)*8].join(" ")}/>
+  const dance=catalog[index]!
+  const a=dance.poses[1+index%(dance.poses.length-2)]!
+  const limb=(j:number)=>{
+    const arm=j<2, side=j%2?1:-1
+    const theta = Math.PI/180
+    let x=20+side*(arm?6:2.4), y=arm?15:26
+    let pitch=a[arm?1+2*j:5+j]!*theta
+    const roll=(arm?a[2+2*j]!:0)*theta
+    let path="M"+x+" "+y
+    for(let k=0;k<2;k++){
+      x+=6*(Math.sin(roll)*Math.cos(pitch)+.5*Math.sin(pitch))
+      y+=6*(Math.cos(roll)*Math.cos(pitch)-.17*Math.sin(pitch))
+      path+=" L"+x+" "+y
+      pitch+=a[9+j]!*theta
+    }
+    return <path key={j} d={path} stroke={j%2?"currentColor":"#8796ab"}/>
   }
-  return <svg viewBox="0 0 32 34" aria-hidden="true" stroke="currentColor" fill="none" strokeWidth="3.8"
-    strokeLinecap="round" strokeLinejoin="round">
-    <circle cx="16" cy="6" r="3.7" stroke="none" fill="currentColor"/>
-    <path d="M12 13h8 M16 13v8" strokeWidth="5.5"/>
-    {arm(-1,frame[1]!,frame[2]!)}{arm(1,frame[3]!,frame[4]!)}
-    <path d={"M16 20L" + (11+frame[7]!*.12) + " 30M16 20L" + (21-frame[8]!*.12) + " 30"}/>
+  return <svg viewBox="0 0 40 42" aria-hidden="true" stroke="currentColor" fill="none" strokeWidth="4.1" strokeLinejoin="bevel">
+    <path strokeWidth="8" d="M20 13V26"/><path strokeWidth="9" d="M20 3.5V12"/>
+    <path stroke="#171924" strokeWidth="1.5" d="M16 8h2m3 0h2"/>
+    {[0,1,2,3].map(limb)}
+    {dance.prop==="keys"&&<><path d="M8 38L32 24M8 24L32 38" strokeWidth="2"/>
+      <path d="M2 23H38" stroke="#ce1746"/><path d="M4 22H36" stroke="white" strokeDasharray="2 1" strokeWidth="2"/>
+      <path d={`M11 17v${a[14]?5:2} M29 17v${a[15]?5:2}`} strokeWidth="3"/></>}
+    {dance.prop==="drums"&&<>
+      <path d={`M12 17l-4 ${a[14]?3:-6} M28 17l4 ${a[15]?3:-6}`} strokeWidth="1.5" stroke="#f5cc89"/><path stroke="#10a7da" strokeWidth="8" d="M4 23H36"/>
+      <rect x="14" y="25" width="12" height="12" fill="#fff" stroke="#ab7642" strokeWidth="2"/>
+      <path d="M4 37V16M36 37V16" strokeWidth="1.7"/></>}
   </svg>
 }
 
-export function Emotes({ active, select }: { active: number; select: (index: number) => void }) {
+export function Emotes({ active, select, instance, fit, saving, save }: {
+  active:number; select:(index:number)=>void;instance:string;fit:Fit;saving:boolean;save:(next:Fit)=>Promise<void>
+}) {
+  const [group,category]=useState("Favourites")
+  const [page,go]=useState(0)
+  const [search,filter]=useState("")
+  const [editing,edit]=useState(false)
+  const [slot,assign]=useState(0)
+  const pages=wheelPages(fit,group)
+  const matches=catalog.flatMap((d,i)=>(d.name+" "+d.group).toLowerCase().includes(search.trim().toLowerCase())?[i]:[])
   const { data: dashboard, refetch } = useDashboard()
   const targets = dashboard?.instances.filter(i => i.loader !== "Vanilla") ?? []
-  const { selected, open, notify } = useUi()
-  const [id, target] = useState(selected.id)
+  const { open, notify } = useUi()
   const [pending, wait] = useState(false)
   const [done, saved] = useState("")
-  const item = targets.find(i => i.id === id) ?? targets[0]
+  const item = targets.find(i => i.id === instance) ?? targets[0]
   const current = catalog[active]
   const eligible = item?.loader === "Fabric" && item.version === "26.3"
   const enabled = Boolean(item && dashboard?.companions?.includes(item.id))
@@ -55,35 +79,59 @@ export function Emotes({ active, select }: { active: number; select: (index: num
     }
   }
   return <section className="box stack emotes">
-    <div className="section-line"><h3>Emote wheel</h3><small>8 free emotes</small></div>
+    <div className="section-line"><h3>Emote wheel</h3><small>{catalog.length} emotes</small></div>
+    <div className="row">
+      <select aria-label="Wheel category" className="grow" value={group} onChange={e=>{category(e.target.value);go(0)}}>
+        {categories.map(c=><option key={c}>{c}</option>)}
+      </select>
+      {pages.length>1&&<>
+        <button className="soft" aria-label="Previous page" onClick={()=>go((page+pages.length-1)%pages.length)}>‹</button>
+        <small>{page+1}/{pages.length}</small>
+        <button className="soft" aria-label="Next page" onClick={()=>go((page+1)%pages.length)}>›</button>
+      </>}
+    </div>
     <div className="wheel" role="group" aria-label="Preview an emote">
-      {catalog.map((dance,index) => {
-        const angle = index * Math.PI / 4
-        return <button key={dance.slug} aria-pressed={index === active} aria-label={dance.name}
-          title={dance.name} onClick={() => select(index === active ? -1 : index)}
-          style={{left: (50 + 36 * Math.sin(angle)) + "%", top: (50 - 36 * Math.cos(angle)) + "%"}}>
-          <Figure index={index}/>
+      {pages[page]!.map((index,n)=>{
+        const angle=n*Math.PI/4,name=catalog[index]!.name
+        return <button key={n} aria-pressed={index===active} aria-label={(n+1)+". "+name} title={name}
+          onClick={()=>{select(index===active?-1:index);if(group==="Favourites")assign(n)}}
+          style={{left:(50+35*Math.sin(angle))+"%",top:(50-35*Math.cos(angle))+"%"}}>
+          <Figure index={index}/><small style={{left:(50+39*Math.sin(angle))+"%",top:(50-39*Math.cos(angle))+"%"}}>{n+1}</small>
         </button>
       })}
       <div aria-live="polite" className="wheel-center">
-        <b>{current?.name ?? "Choose"}</b>
-        {current ? <button aria-label="Stop emote" onClick={() => select(-1)}><Square size={10} fill="currentColor"/>Stop</button> : <small>an emote</small>}
+        <span className="badge-icon"/>
+        {current&&<><b>{current.name}</b><button aria-label="Stop emote" onClick={()=>select(-1)}><Square size={10} fill="currentColor"/>Stop</button></>}
       </div>
     </div>
+    <button className="wheel-edit" aria-expanded={editing} onClick={()=>edit(!editing)}>{editing?"Close library":"Equip Emotes"}</button>
+    {editing&&<div className="stack">
+      <input type="search" aria-label="Search emotes" placeholder="Search all emotes or categories" value={search} onChange={e=>filter(e.target.value)}/>
+      <div className="locker-tiles emote-tiles">
+        {matches.map(i=><button key={i} aria-pressed={active===i} onClick={()=>select(i)}>
+          <Figure index={i}/><span>{catalog[i]!.name}</span></button>)}
+        {!matches.length&&<small>No matches</small>}
+      </div>
+      <select aria-label="Favourite slot" value={slot} onChange={e=>assign(Number(e.target.value))}>
+        {fit.wheel.map((id,n)=><option key={n} value={n}>Slot {n+1} · {catalog[id]!.name}</option>)}
+      </select>
+      <button className="primary" disabled={!current||saving||pending} onClick={async()=>{
+        const wheel=assignSlot(fit.wheel,slot,active)
+        await save({...fit,wheel});category("Favourites");go(0)
+      }}>{current?"Equip "+current.name+" in slot "+(slot+1):"Select an emote"}</button>
+      {!eligible&&<small>Choose a Fabric 26.3 instance to save wheel changes.</small>}
+    </div>}
     <div className="row"><Gamepad2 size={17}/><b>Play in Minecraft</b></div>
     {item ? <>
-      <select aria-label="Emote instance" value={item.id} onChange={e => target(e.target.value)} disabled={pending}>
-        {targets.map(i => <option key={i.id} value={i.id}>{i.name} · {i.loader} {i.version}</option>)}
-      </select>
-      <button className="primary" onClick={() => void install("pack")} disabled={blocked}>
+      {!enabled&&<button className="soft" onClick={() => void install("pack")} disabled={blocked}>
         {done === item.id ? <Check/> : <Download/>}
-        {pending ? "Adding emotes…" : done === item.id ? "Emotes added" : "Add emotes & Emotecraft"}
-      </button>
+        {pending ? "Adding emotes…" : done === item.id ? "Emotes added" : "Install 8 classics + Emotecraft"}
+      </button>}
       {(eligible || enabled) && <div className="box stack">
         <div className="section-line"><b>Morn Companion</b><small>{enabled ? eligible ? "Enabled" : "Inactive" : "Optional"}</small></div>
-        <small>Fabric 26.3 · Click Morn Client in the bottom right of your inventory. Open Locker to try on pets, wings and more, or paint a local cape. Move while dancing. Sneak or attack to stop.</small>
+        <small>Fabric 26.3 · Click Morn Client in the bottom right of your inventory. Open Locker to wear cosmetics and play all {catalog.length} emotes. Move while dancing. Sneak or attack to stop.</small>
         <small>Shares recent saved skins with this instance at launch. A skin change needs confirmation. Other players may need to rejoin.</small>
-        <button className="soft" disabled={blocked} onClick={() => void install(enabled ? "disable" : "companion")}>
+        <button className={enabled?"soft":"primary"} disabled={blocked} onClick={() => void install(enabled ? "disable" : "companion")}>
           {enabled ? "Disable companion" : "Install emotes + companion"}
         </button>
       </div>}
@@ -91,7 +139,7 @@ export function Emotes({ active, select }: { active: number; select: (index: num
       {dashboard?.job && <small>Finish the current task before installing.</small>}
     </> : <button className="soft" onClick={() => open("create")}>Create a modded instance</button>}
     <small className="key-help"><Keyboard size={15}/>Press <kbd>B</kbd> in game to open the wheel.</small>
-    <small>Assign your favourites in Emotecraft. Change the key in Minecraft under Options → Controls → Key Binds → Open Emote Wheel.</small>
-    <small>Other players need compatible emote support to see you move.</small>
+    <small>{enabled&&eligible?"Use Equip Emotes to set your wheel. Native returns to Emotecraft. ":"The basic pack uses Emotecraft’s own wheel. "}Change the key under Options → Controls → Key Binds → Open Emote Wheel.</small>
+    <small>Other players need compatible emote support. Instruments and joint effects require Morn.</small>
   </section>
 }
