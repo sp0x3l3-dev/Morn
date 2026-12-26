@@ -25,7 +25,7 @@ Use the left rail to switch between Home, Discover, Instances, servers, skins, d
 
 New libraries start empty. On the first upgrade from a library with sample instances, Morn checks the old setup marker, original records, folder dates and contents. Recognized unused samples move to **Settings → Launcher → Archived instances**. Their folders stay in place. Open **Options → Archive** to hide an instance manually. You can restore it at any time.
 
-Home reads the cherry grove panorama and block icons from the Java Edition asset cache. Missing artwork is fetched from Mojang’s resource server and checked against the original asset hashes. Custom icons take priority. The pictures are not distributed in the source or installer.
+Home, Hosting and Display shuffle seven Java Edition panoramas at ten-second intervals. Each image uses two adjacent faces of a single panorama from the game asset cache. Home also reads the game’s block icons. Missing artwork is fetched from Mojang’s resource server and checked against the original asset hashes. Custom icons take priority. The pictures are not distributed in the source or installer.
 
 Open **Create instance** and choose one of these paths.
 
@@ -61,7 +61,11 @@ Choose **Skins → Emotes**, select a Fabric 26.3 instance and install **Emotes 
 
 Press **B** in game, then click a wedge or press **1–8**. Use the arrows or scroll to change pages and categories. Select **Equip Emotes**, choose a routine, select a slot and press **Save**. Equipping a routine already on your wheel swaps the two slots. **Native** opens Emotecraft’s own wheel with its original assignments. Rebind B under **Options → Controls → Key Binds → Open Emote Wheel**.
 
-Use **Skins → Cosmetics** in Morn or click **Morn Client** in the inventory. Preview an item, rotate the model and choose **Equip**. Click the in-game preview to turn it around. A new item replaces only the one in the same slot. Outfits and favourites are instance-local in `config/morn/studio.json`. Other clients do not receive your outfit. Compatible emote support is needed to see remote dances, and the custom joint rig and instruments need this companion. The glowing pink Morn logo decorates visible names on this client and do not indicate membership or account verification.
+Use **Skins → Cosmetics** in Morn or click **Morn Client** in the inventory. Preview an item, rotate the model and choose **Equip**. Click the in-game preview to turn it around. A new item replaces only the one in the same slot. Outfits and favourites are instance-local in `config/morn/studio.json`. Other clients do not receive your outfit. Compatible emote support is needed to see remote dances, and the custom joint rig and instruments need this companion.
+
+Open **B → Settings** to hide the inventory button or switch off showing and sharing in-game badges. These are independent choices stored per profile in the instance. The wheel still opens when the inventory shortcut is hidden. Use **Settings → Display** in Morn for your launcher name badge.
+
+The pink M in game is a presence indicator. Other players need a running Morn companion and a compatible Fabric 26.3 server that relays the signal. A regular server leaves remote names unmarked. No player list is sent to a third party. This signal is self-reported and should never be used for permissions. See [the companion notes](companion/REVIEW.md) to build the optional server mod.
 
 ## Local servers
 

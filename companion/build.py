@@ -18,7 +18,7 @@ import zlib
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-VERSION = "0.9.12"
+VERSION = "0.9.13"
 PINNED = {
     "https://maven.fabricmc.net/org/ow2/asm/asm/9.10.1/asm-9.10.1.jar": "ed825d10ab1399c8c0cb669e688cf0c8c82629b4c8399b58352b68e92ca10fcb",
     "https://maven.fabricmc.net/net/fabricmc/sponge-mixin/0.17.5+mixin.0.8.7/sponge-mixin-0.17.5+mixin.0.8.7.jar": "03f0065023bfc3045d71bfb99872451d9ad5a0800a5a0dac34ab8c7d5c134f5d",
@@ -106,7 +106,7 @@ def build(path):
     files={p.relative_to(classes).as_posix():p.read_bytes() for p in classes.rglob("*.class")}
     files["fabric.mod.json"]={"schemaVersion":1,"id":"morn_companion","version":VERSION,
         "name":"Morn Companion","license":"GPL-3.0-only","environment":"client","authors":["sp0x3l"],
-        "entrypoints":{"client":["app.morn.client.Morn"]},"mixins":["morn.mixins.json"],
+        "entrypoints":{"main":["app.morn.client.Presence"],"client":["app.morn.client.Morn"]},"mixins":["morn.mixins.json"],
         "depends":{"minecraft":"26.3","fabricloader":">=0.19.5","fabric-api":"*","java":">=25",
                    "emotecraft":">=3.6.0-","player_animation_library":">=1.3.0"}}
     files["morn.mixins.json"]={"required":True,"compatibilityLevel":"JAVA_25","package":"app.morn.hooks",
@@ -136,6 +136,17 @@ def build(path):
                      "stopTick":t+5,"previewTick":routine["poses"][1][0],"moves":moves}}
     for n in range(2):
         files[f"assets/morn/bonus{n}.json"]=bonus(n)
+    # Dedicated servers need no client mods or custom animation libraries.
+    if "--server" in sys.argv:
+        server={"schemaVersion":1,"id":"morn_presence","version":VERSION,
+            "name":"Morn Presence","license":"GPL-3.0-only","environment":"server",
+            "entrypoints":{"main":["app.morn.client.Presence"]},
+            "depends":{"minecraft":"26.3","fabricloader":">=0.19.5","fabric-api":"*","java":">=25"}}
+        with zipfile.ZipFile(ROOT/("Morn-Presence-"+VERSION+".jar"),"w") as z:
+            z.writestr(zipfile.ZipInfo("fabric.mod.json"),json.dumps(server))
+            for name,data in files.items():
+                if name.startswith("app/morn/client/Presence") and name.endswith(".class"):
+                    z.writestr(zipfile.ZipInfo(name),data)
     dest=path/"companion.jar"
     with zipfile.ZipFile(dest,"w") as out:
         for name,item in sorted(files.items()):

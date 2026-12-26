@@ -60,14 +60,14 @@ abstract class TagMixin {
     @Inject(method="getNameTag",at=@At("RETURN"),cancellable=true)
     private void morn$tag(net.minecraft.world.entity.Entity entity,CallbackInfoReturnable<net.minecraft.network.chat.Component> result){
         if(entity instanceof AbstractClientPlayer && result.getReturnValue()!=null)
-            result.setReturnValue(app.morn.client.Catalog.tagged(result.getReturnValue()));
+            result.setReturnValue(app.morn.client.Catalog.display(entity.getUUID(),result.getReturnValue()));
     }
 }
 @Mixin(value=net.minecraft.client.gui.components.PlayerTabOverlay.class,remap=false)
 abstract class TabMixin {
     @Inject(method="getNameForDisplay",at=@At("RETURN"),cancellable=true)
     private void morn$list(PlayerInfo info,CallbackInfoReturnable<net.minecraft.network.chat.Component> result){
-        if(result.getReturnValue()!=null)result.setReturnValue(app.morn.client.Catalog.tagged(result.getReturnValue()));
+        if(result.getReturnValue()!=null)result.setReturnValue(app.morn.client.Catalog.display(info.getProfile().id(),result.getReturnValue()));
     }
 }
 @Mixin(value=net.minecraft.client.gui.Gui.class,remap=false)

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Archive, Box, Clock3, Cpu, Database, FolderOpen, HardDrive, Monitor, Play, Plus, RotateCw, Send, Server, Square, Users } from "lucide-react"
 import { useDashboard, useRead, usePlay } from "../lib/engine"
+import { Scenery } from "./Scenery"
 import { useUi } from "../lib/store"
 import { CopyText, Dialog, stamp, Status } from "./Shared"
 
@@ -265,6 +266,7 @@ export function Hosting(){
     {busy && <small role="status">{dashboard.data?.job?.[1].label||"Working on this server…"}</small>}
     {host?<Panel key={host.id} host={host} send={send} busy={busy}/>:servers.data &&
       <div className="host-hero">
+        <Scenery/>
         <h2>Your own Minecraft server</h2><p>Run Vanilla, Fabric or Paper on this PC. Morn handles Java, server files and backups.</p>
         <button className="primary" onClick={()=>show(true)}>Create a server</button>
       </div>}

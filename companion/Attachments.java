@@ -228,6 +228,36 @@ final class Locker {
         for(int i:fit.gear())item(s,c,light,state,model,Catalog.ITEMS[i],frame);
         if(frame!=null)instrument(s,c,light,state,model,frame);
     }
+    private static final CapeMotion capeMotion=new CapeMotion();
+    private static void cape(PoseStack s, SubmitNodeCollector c,int light,AvatarRenderState state,float[] a){
+        var mesh=capeMotion.sample(state.id,state.ageInTicks,state.capeLean,state.capeFlap);
+        float[] y=mesh.y(),z=mesh.z();
+        float depth=CapeMotion.DEPTH,half=depth/2;
+        int rgb=(int)a[6],id=(int)a[8],count=id<5?1:16;
+        float frame=Math.floorMod((int)(state.ageInTicks*.5f),count)*64f/count;
+        // Adjacent quads share both edges. Draw the lining, hem and edges
+        // together and keep the outer print on a single continuous UV sheet.
+        c.submitCustomGeometry(s,RenderTypes.entityCutout(Attachments.WHITE),(pose,v)->{
+            Blocks b=new Blocks(pose,v,light);
+            int end=CapeMotion.N,side=Attachments.shade(rgb,.09f);
+            b.face(-5,0,z[0]-half,10,0,0,0,0,depth,0,1,0,side,0,0,1,1);
+            b.face(-5,y[end],z[end]+half,10,0,0,0,0,-depth,0,-1,0,rgb,0,0,1,1);
+            for(int j=1;j<=end;j++){
+                float dy=y[j-1]-y[j],dz=z[j-1]-z[j];
+                b.face(-5,y[j],z[j]-half,10,0,0,0,dy,dz,0,dz/2,-dy/2,rgb,0,0,1,1);
+                b.face(-5,y[j],z[j]+half,0,0,-depth,0,dy,dz,-1,0,0,side,0,0,1,1);
+                b.face(5,y[j],z[j]-half,0,0,depth,0,dy,dz,1,0,0,side,0,0,1,1);
+            }
+        });
+        c.submitCustomGeometry(s,RenderTypes.entityCutout(Catalog.PRINTS[id]),(pose,v)->{
+            Blocks b=new Blocks(pose,v,light);
+            float strip=64f/(count*CapeMotion.N);
+            for(int j=1;j<=CapeMotion.N;j++){
+                float dy=y[j-1]-y[j],dz=z[j-1]-z[j];
+                b.face(5,y[j],z[j]+half,-10,0,0,0,dy,dz,0,-dz/2,dy/2,-1,0,frame+(j-1)*strip,64,strip);
+            }
+        });
+    }
     static void item(PoseStack s,SubmitNodeCollector c,int light,AvatarRenderState state,PlayerModel model,
                      Catalog.Item item,Catalog.Frame frame){
         if(state.isFallFlying && (item.slot().equals("wings") || item.slot().equals("back")))return;
@@ -251,9 +281,8 @@ final class Locker {
             s.popPose();return;
         }
         if(item.group().equals("Cloaks")){
-            s.translate(0,0,2.7f);
-            s.rotate(Axis.XP,-Math.clamp(.11f+.01745f*(state.capeLean+state.capeFlap*.5f)+.045f*(float)Math.sin(t*.12),.09f,1.35f));
-            s.translate(0,0,-2.7f);
+            cape(s,c,light,state,item.boxes()[0]);
+            s.popPose();return;
         }
         c.submitCustomGeometry(s,RenderTypes.entityCutout(Attachments.WHITE),(pose,v)->{
             Blocks b=new Blocks(pose,v,light);

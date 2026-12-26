@@ -52,6 +52,28 @@ export function articulate(player:PlayerObject){
 
 type Model=typeof closet[number]
 type Box=[number,number,number,number,number,number,number,number,number]
+// Bend the lining and the animated print along the same eight fixed-length strips.
+export function capeCurve(t:number,stride:number){
+  const rows=[{y:0,z:0}]
+  for(let i=0;i<8;i++){
+    const angle=.14+.04*Math.sin(t*2.8-i*.39)+Math.min(.35,stride*.16)*(1-i*.035)
+    rows.push({y:rows[i]!.y-2*Math.cos(angle),z:rows[i]!.z-2*Math.sin(angle)})
+  }
+  return rows
+}
+function bendCloth(geometry:T.BufferGeometry,depth:number){
+  const vertex=geometry.getAttribute("position")
+  const original=vertex.clone()
+  geometry.boundingSphere=new T.Sphere(new T.Vector3(0,-8,0),14)
+  return (rows:ReturnType<typeof capeCurve>)=>{
+    for(let i=0;i<vertex.count;i++){
+      const row=rows[Math.round((8-original.getY(i))/2)]!
+      vertex.setXYZ(i,original.getX(i),row.y,row.z+original.getZ(i)+depth)
+    }
+    vertex.needsUpdate=true
+    geometry.computeVertexNormals()
+  }
+}
 export function buildLook(player:PlayerObject, redraw:()=>void) {
   const roots:T.Group[]=[], sheets:T.Texture[]=[], moves:((t:number,p:Pose)=>void)[]=[]
   let key="", rig: ReturnType<typeof articulate>|undefined
@@ -76,6 +98,25 @@ export function buildLook(player:PlayerObject, redraw:()=>void) {
     else {player.skin.body.add(root);root.position.y=6}
     const groups=new Map<number,T.BufferGeometry[]>()
     for(const [x,y,z,w,h,d,rgb,channel,pattern] of model.boxes as Box[]){
+      if(model.group==="Cloaks"){
+        root.position.z=-2.86
+        const map=new T.TextureLoader().load(cloth(pattern),redraw)
+        map.colorSpace=T.SRGBColorSpace;map.magFilter=T.NearestFilter
+        map.minFilter=T.LinearFilter;map.generateMipmaps=false
+        sheets.push(map)
+        if(pattern>=5)map.repeat.y=1/16
+        const body=new T.BoxGeometry(w,h,.60,1,8,1)
+        const print=new T.PlaneGeometry(w,h,1,8).rotateY(Math.PI)
+        const lining=bendCloth(body,0),outer=bendCloth(print,-.31)
+        root.add(new T.Mesh(body,new T.MeshStandardMaterial({color:rgb,roughness:.86})))
+        root.add(new T.Mesh(print,new T.MeshBasicMaterial({map})))
+        moves.push((t,p)=>{
+          if(pattern>=5)map.offset.y=(15-Math.floor(t*10)%16)/16
+          const rows=capeCurve(t,Math.abs(p.leftStep-p.rightStep)+2*Math.abs(p.legX))
+          lining(rows);outer(rows)
+        })
+        continue
+      }
       const geo=new T.BoxGeometry(w,h,d)
       geo.translate(x,y,-z)
       const c=new T.Color(rgb),colors=[]
@@ -97,17 +138,11 @@ export function buildLook(player:PlayerObject, redraw:()=>void) {
       if(z>0)print.rotation.y=Math.PI
       root.add(print)
     }
-    if(model.group==="Cloaks"){
-      root.position.z=-2.7
-      for(const m of root.children)m.position.z+=2.7
-      moves.push(t=>root.rotation.x=.15+.055*Math.sin(t*2.4))
-    }
     for(const [channel,parts] of groups){
       const geometry=mergeGeometries(parts)
       parts.forEach(g=>g.dispose())
       const mesh=new T.Mesh(geometry,new T.MeshStandardMaterial({vertexColors:true,roughness:.72,metalness:.08}))
       root.add(mesh)
-      if(channel===1)mesh.position.z=2.7
       if(Math.abs(channel)===2){
         const s=Math.sign(channel)
         mesh.position.set(s*2.45,-2,-2.74)

@@ -3,16 +3,50 @@ use base64::{engine::general_purpose::STANDARD, Engine};
 use sha1::{Digest, Sha1};
 use std::io::Write;
 
-// Vanilla Java Edition asset indexes 5 (Cherry Grove) and 29 (game icons).
+// Vanilla Java Edition asset indexes, including 29 for the game icons.
 // Only hashes and lengths ship with Morn. Never take an arbitrary URL or path.
 type Asset = (&'static str, usize);
-const SUNSET: Asset = ("f228a4964175f885b334033c5e5cf12bf62421d0", 498983);
-const GROVE: Asset = ("29ef924f1bb2a66ec35aa032ca8ab59431a2ebf6", 588909);
+// Adjacent horizontal faces from the same vanilla panorama. Only verified pairs
+// are presented, so a missing download cannot splice two worlds together.
+const SCENES: [[Asset; 2]; 7] = [
+    // Cherry grove, index 5
+    [
+        ("29ef924f1bb2a66ec35aa032ca8ab59431a2ebf6", 588909),
+        ("f228a4964175f885b334033c5e5cf12bf62421d0", 498983),
+    ],
+    // Mountains at sunset, index 1.18
+    [
+        ("a28ba83aece09a472178699d706f7aa5747f25bf", 700054),
+        ("166d2109d4ba5a5c713fa31df0f07018220449a8", 879297),
+    ],
+    // Autumn forest, index 34
+    [
+        ("a9368ad23ea1b7517cc2fdf5b3d73cec45a045db", 784924),
+        ("4e260704b88f2cd57fbc05abcd1a4264df733f91", 650997),
+    ],
+    // Copper village, index 27
+    [
+        ("5964341a814ba251ab15e4a8c986d045ecb8e799", 479931),
+        ("dbc44494bd40cd75914a9f58a7ad8a6244dc6759", 605437),
+    ],
+    // Mangroves, index 3
+    [
+        ("70ae9c314c2c280af94a08c2403801e120ee4b3c", 699799),
+        ("e956e0986b597ec1b7d1db720dc8aec3a0642630", 841529),
+    ],
+    // High valley, index 26
+    [
+        ("e3e856304400d0c4da3e41cf4954491e0c337e03", 1118683),
+        ("89e4e7c845d442d308a6194488de8bd3397f0791", 964088),
+    ],
+    // Desert blooms, index 24
+    [
+        ("4c91acd1304382c9815c9cda9be936a8f1add659", 347099),
+        ("fe231871707578f0e122d0d7c85f467d04c8bb30", 219678),
+    ],
+];
 const GRASS: Asset = ("b62ca8ec10d07e6bf5ac8dae0c8c1d2e6a1e3356", 9101);
 const DIRT: Asset = ("958d57021d8009de55d6e9e19957a72545e3c30c", 9083);
-const MOON: Asset = ("af28e43df0b60875348cecd1c1f65e2325b54204", 625075);
-const AUTUMN: Asset = ("4e260704b88f2cd57fbc05abcd1a4264df733f91", 650997);
-
 fn checked_image(bytes: &[u8], (hash, size): Asset) -> Result<String> {
     ensure!(
         bytes.len() == size
@@ -55,16 +89,25 @@ fn load(c: &Context, asset: Asset) -> Result<String> {
 }
 pub(super) fn get(c: &Context, kind: &str) -> Result<Value> {
     let asset = match kind {
-        "sunset" => SUNSET,
-        "grove" => GROVE,
+        "sunset" => SCENES[0][1],
+        "grove" => SCENES[0][0],
+        name if name.starts_with("scene-") => {
+            let (index, side) = name[6..].split_once('-').context("Scene format")?;
+            let pair = SCENES
+                .get(index.parse::<usize>()?)
+                .context("Unknown scene")?;
+            match side {
+                "left" => pair[0],
+                "right" => pair[1],
+                _ => bail!("Unknown scene side"),
+            }
+        }
         "grass" => GRASS,
         "dirt" => DIRT,
         _ => bail!("Unknown artwork"),
     };
     let result = load(c, asset).or_else(|e| {
-        if asset == SUNSET {
-            cached(&c.root, AUTUMN).or_else(|_| cached(&c.root, MOON))
-        } else if asset == DIRT {
+        if asset == DIRT {
             cached(&c.root, GRASS)
         } else {
             Err(e)
@@ -75,6 +118,14 @@ pub(super) fn get(c: &Context, kind: &str) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn scene_faces_have_distinct_pinned_ids() {
+        let mut ids = std::collections::HashSet::new();
+        for &(hash, size) in SCENES.iter().flatten() {
+            assert!(ids.insert(hash) && hash.len() == 40 && size > 0 && size < 4_194_304);
+        }
+        assert_eq!(ids.len(), 14);
+    }
     #[test]
     fn corrupt_images_are_not_displayed() {
         let bytes = include_bytes!("../../icons/32x32.png");

@@ -4,6 +4,7 @@ public class Smoke{
  for(String name:new String[]{"io.github.kosmx.emotes.main.EmoteHolder","net.minecraft.client.renderer.texture.SkinTextureDownloader","net.minecraft.client.multiplayer.PlayerInfo","net.minecraft.client.gui.Gui","net.minecraft.client.model.player.PlayerModel","net.minecraft.client.renderer.entity.EntityRenderer","net.minecraft.client.gui.components.PlayerTabOverlay"}){
  var clazz=Class.forName(name,false,cl);var methods=java.util.Arrays.stream(clazz.getDeclaredMethods()).map(m->m.getName()).filter(n->n.contains("morn$")).toList();System.out.println(name+" "+methods); if(methods.isEmpty())throw new AssertionError(name);
  }
+ var main=Class.forName("app.morn.client.Presence",true,cl);main.getMethod("onInitialize").invoke(main.getConstructor().newInstance());
  var entry=Class.forName("app.morn.client.Morn",true,cl);entry.getMethod("onInitializeClient").invoke(entry.getConstructor().newInstance());
  var catalog=Class.forName("app.morn.client.Catalog",true,cl);
  for(String field:new String[]{"ALL","ITEMS"}){

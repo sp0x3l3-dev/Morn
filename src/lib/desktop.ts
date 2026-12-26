@@ -9,6 +9,11 @@ export function applyDisplay({ mode, warm }: Appearance) {
   document.documentElement.dataset.warm = String(warm)
 }
 
+if(typeof document!=="undefined"){
+  try{document.documentElement.dataset.hideBadge=String(localStorage.getItem("morn.hideLauncherBadge")==="true")}
+  catch{/* Storage unavailable. Keep the default for this window. */}
+}
+
 export const nativeWindow = isTauri() ? getCurrentWindow() : null
 
 type Commands = {

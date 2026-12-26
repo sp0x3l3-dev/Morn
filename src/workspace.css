@@ -454,7 +454,7 @@
 .hosting { container-type: inline-size; }
 .hosting .host-hero {
   display: flex; flex-direction: column; align-items: flex-start; gap: 12px;
-  background: linear-gradient(90deg,#171326 0%,#171326dd 36%,#17132605),url("./art/valley.svg") right center/cover;
+  position:relative;isolation:isolate;overflow:hidden;background:#171326;
   padding: clamp(24px,5cqw,54px); border-radius: 13px; color: #fff;
 }
 .hosting .host-hero p { max-width: 355px; color: #ded8ef; }
@@ -483,3 +483,5 @@
   .host-grid { grid-template-columns:1fr; }
   .host-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
+
+.host-hero::before {content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#171326fa 0%,#171326dd 36%,#17132605)}
