@@ -6,6 +6,7 @@
 @import "./skins.css";
 @import "./display.css";
 @import "./refresh.css";
+@import "./locker.css";
 
 @theme {
   --font-sans: "Sora Variable", "Segoe UI", sans-serif;

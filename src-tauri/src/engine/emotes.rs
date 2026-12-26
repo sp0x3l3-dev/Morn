@@ -205,9 +205,12 @@ fn stage(db: &Connection, temp: &Path, vm: &mut Vec<String>) -> Result<()> {
         "Remove the custom morn.wardrobe JVM option first."
     );
     let bytes = STANDARD.decode(
-        include_str!("../../companion.b64")
-            .split_whitespace()
-            .collect::<String>(),
+        concat!(
+            include_str!("../../companion.b64"),
+            include_str!("../../companion-part2.b64")
+        )
+        .split_whitespace()
+        .collect::<String>(),
     )?;
     fs::write(&jar, bytes)?;
     fs::write(&skins, wardrobe(db)?)?;
@@ -393,4 +396,60 @@ mod tests {
         }
         Ok(())
     }
+}
+
+pub(super) fn locker(game: &Path, save: Option<&Value>) -> Result<Value> {
+    let path = safe(game, "config/morn/studio.json")?;
+    let file;
+    let fit = if let Some(value) = save {
+        value
+    } else if path.is_file() {
+        file = serde_json::from_slice(&net::data(fs::File::open(&path)?, 4096)?)?;
+        &file
+    } else {
+        return Ok(json!({"gear": [],"wheel":[0,1,2,3,4,5,96,88]}));
+    };
+    let wheel: [usize; 8] = serde_json::from_value(fit["wheel"].clone())?;
+    let gear: Vec<usize> = serde_json::from_value(fit["gear"].clone())?;
+    ensure!(wheel.iter().all(|&n| n < 176), "Invalid wheel slot.");
+    let mut occupied = std::collections::HashSet::new();
+    for n in &gear {
+        let slot = match n {
+            0..=13 | 30 | 31 => "back",
+            14..=21 => "band",
+            22..=29 => "mask",
+            32 => "wings",
+            33 => "neck",
+            34..=36 => "pet",
+            _ => bail!("Invalid locker item."),
+        };
+        ensure!(occupied.insert(slot), "Pick one item per slot.");
+    }
+    let clean = json!({"wheel":wheel,"gear":gear});
+    if save.is_some() {
+        let dir = directory(safe(game, "config/morn")?)?;
+        let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
+        tmp.write_all(&serde_json::to_vec(&clean)?)?;
+        tmp.as_file().sync_all()?;
+        tmp.persist(path)?;
+    }
+    Ok(clean)
+}
+
+#[test]
+fn saved_locker_rejects_conflicts_and_preserves_the_previous_outfit() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let mut fit = locker(dir.path(), None)?;
+    fit["gear"] = json!([0, 14, 22, 32, 33, 36]);
+    locker(dir.path(), Some(&fit))?;
+    let mut invalid = fit.clone();
+    invalid["gear"] = json!([0, 31]);
+    assert!(locker(dir.path(), Some(&invalid)).is_err());
+    invalid["gear"] = json!([37]);
+    assert!(locker(dir.path(), Some(&invalid)).is_err());
+    invalid["gear"] = json!([]);
+    invalid["wheel"][4] = json!(176);
+    assert!(locker(dir.path(), Some(&invalid)).is_err());
+    assert_eq!(locker(dir.path(), None)?, fit);
+    Ok(())
 }

@@ -682,17 +682,15 @@ fn resolve(
             };
             if required {
                 next.requires.push(id.clone());
-                if !pin.is_empty()
-                    && !(i.loader == "Fabric" && project == sodium::IRIS && id == sodium::SODIUM)
-                {
+                let iris_sodium =
+                    i.loader == "Fabric" && project == sodium::IRIS && id == sodium::SODIUM;
+                if !pin.is_empty() && !iris_sodium {
                     next.pins.insert(id.clone(), pin.to_owned());
                 }
                 // Iris publishes a recommended Sodium build as a pin. When
                 // Sodium is already selected, check Iris's actual Fabric
                 // requirement against the staged set before replacing files.
-                if i.loader == "Fabric"
-                    && project == sodium::IRIS
-                    && id == sodium::SODIUM
+                if iris_sodium
                     && (map.get(&id).is_some_and(|e| !e.path.ends_with(".disabled"))
                         || queue.iter().any(|q| q.0 == id))
                 {

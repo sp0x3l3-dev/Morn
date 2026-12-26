@@ -1,4 +1,4 @@
-import catalog from "../../src-tauri/emotes.json"
+import catalog from "../../companion/dances.json"
 import type { PlayerObject } from "skinview3d"
 import { BufferGeometry, Vector3, Float32BufferAttribute, BoxGeometry, type Mesh } from "three"
 
@@ -16,8 +16,12 @@ export function samplePose(mode: Motion, t: number) {
     const blend = (tick-a[0]!)/(b[0]!-a[0]!)
     const q = blend < .5 ? 2*blend*blend : 1 - 2*(1-blend)**2
     const angle = (n:number) => (a[n]! + (b[n]!-a[n]!)*q) * Math.PI/180
+    const extension=(hip:number,knee:number)=>6*(cos(angle(hip))+cos(angle(hip)+angle(knee)))
+    const drop=Math.max(0,12-Math.max(extension(7,11),extension(8,12)))
     return {
-      yaw:0, roll:0, x:0, y:0, headX:-angle(5), headY:-angle(6), armX:0,
+      rightElbow:angle(9),leftElbow:angle(10),rightKnee:angle(11),leftKnee:angle(12),
+      hitRight:angle(14)*180/Math.PI,hitLeft:angle(15)*180/Math.PI,
+      yaw:angle(13), roll:0, x:0, y:drop>2 ? 2-drop : 0, headX:-angle(5), headY:-angle(6), armX:0,
       rightLift:angle(2), leftLift:angle(4), rightReach:angle(1), leftReach:angle(3),
       legX:0, rightStep:angle(7), leftStep:angle(8), legZ:0, cape:.26 + .07*sin(5*t),
     }
@@ -30,6 +34,7 @@ export function samplePose(mode: Motion, t: number) {
   const bounce = dancing * (1 - cos(beat * 2)) / 2
   const rest = 0.105 + 0.037 * sin(t * 2.1)
   return {
+    rightElbow:0,leftElbow:0,rightKnee:0,leftKnee:0,hitRight:0,hitLeft:0,
     yaw: sway * 0.26,
     roll: -0.04 * sway,
     x: 1.22 * sway,

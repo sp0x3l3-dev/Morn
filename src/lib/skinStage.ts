@@ -1,3 +1,5 @@
+import { buildLook } from "./studioStage"
+import { closet } from "./locker"
 import * as THREE from "three"
 import { dressStage } from "./accessoryStage"
 import { createStageLogo } from "./stageLogo"
@@ -6,6 +8,7 @@ import { loadCapeToCanvas, loadSkinToCanvas } from "skinview-utils"
 import { raisedLayer, posePlayer, samplePose, tailorCape, type Motion, type Pose } from "./skinMotion"
 
 export type ModelClothes = {
+  gear?: number[]
   image: string
   variant: "classic" | "slim"
   cape: string | null
@@ -148,6 +151,8 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
   const { arcs, shadow } = buildPodium(scene)
   const dust = makeDust(scene)
   const player = new PlayerObject()
+  const look = buildLook(player,request)
+  let gear:number[]=[]
   const pieces = dressStage(player,resize)
   const waveCape = tailorCape(player.cape.cape)
   player.backEquipment = null
@@ -174,12 +179,13 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
       clock += delta
       if (options.spin && !dragging) target += delta * 0.72
       const sample = samplePose(options.motion, clock)
-      for (const k of fields) pose[k] += (sample[k] - pose[k]) * (1 - Math.exp(-delta * 15))
+      for (const k of fields) pose[k] += (sample[k] - pose[k]) * (typeof options.motion==="number" && clock>.12 ? 1 : 1 - Math.exp(-delta * 26))
     }
     const turning = Math.abs(target - yaw) > 0.002
     if (!turning || dragging || options.reduced || options.paused) yaw = target
     else yaw += (target - yaw) * (1 - Math.exp(-delta * 10))
     posePlayer(player, pose, yaw)
+    look.pose(clock,pose)
     if (player.cape.visible) waveCape(clock, pose.cape)
     pieces.animate(clock, options.motion === "Walk" || options.motion === "Dance")
     logo.pose(clock)
@@ -198,7 +204,7 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
     const w = canvas.clientWidth, h = canvas.clientHeight
     if (!w || !h) return
     camera.aspect = w / h
-    camera.zoom = pieces.extended ? Math.min(.84, camera.aspect / 1.02) : Math.min(1, camera.aspect / 0.72)
+    camera.zoom = pieces.extended || gear.includes(32) ? Math.min(.84, camera.aspect / 1.08) : Math.min(1, camera.aspect / 0.72)
     camera.updateProjectionMatrix()
     logo.fit(camera, h)
     renderer.setSize(w, h, false)
@@ -207,14 +213,17 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
 
   const raised: THREE.Mesh[] = []
   function updateLayers() {
+    look.reset()
     for (const mesh of raised.splice(0)) { mesh.removeFromParent(); mesh.geometry.dispose() }
     player.skin.setOuterLayerVisible(true)
+    look.mount(gear, options.motion)
     const texture = player.skin.map?.image
     if (!options.layers || !(texture instanceof HTMLCanvasElement)) return
     const pixels = texture.getContext("2d")?.getImageData(0, 0, 64, 64).data
     if (!pixels) return
     const { head, body, rightArm, leftArm, rightLeg, leftLeg } = player.skin
     for (const part of [head, body, rightArm, leftArm, rightLeg, leftLeg]) {
+      if(typeof options.motion==="number" && part!==head && part!==body)continue
       const original = part.outerLayer
       if (!(original instanceof THREE.Mesh) || !original.parent) continue
       const mesh = new THREE.Mesh(raisedLayer(original, pixels), original.material)
@@ -227,7 +236,12 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
   }
 
   function mount(clothes: ModelClothes | null) {
-    const skin = clothes?.image ?? "", cape = clothes?.cape ?? ""
+    gear=clothes?.gear??[]
+    look.mount(gear,options.motion)
+    logo.mesh.material.color.setHex(gear.length>0?0x492c47:0xbb8da5)
+    resize()
+    request()
+    const skin = clothes?.image ?? "", cape = gear.some(i=>closet[i]?.slot==="back") ? "" : clothes?.cape ?? ""
     const key = (clothes?.variant ?? "") + skin
     if (key !== skinKey) {
       skinKey = key
@@ -317,9 +331,10 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
       if (next.paused && (options.motion !== next.motion || next.reduced && !options.reduced)) {
         Object.assign(pose, samplePose(next.motion, typeof next.motion === "number" ? .55 : 0))
       }
-      const changed = next.layers !== options.layers
+      const changed = next.layers !== options.layers || typeof next.motion !== typeof options.motion
       options = next
       if (changed) updateLayers()
+      else look.mount(gear,next.motion)
       request()
     },
     face(back: boolean) {
@@ -329,6 +344,7 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
     },
     dispose() {
       dead = true
+      look.reset()
       pieces.clear()
       cancelAnimationFrame(frame)
       listeners.abort()

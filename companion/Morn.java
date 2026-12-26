@@ -3,7 +3,6 @@ package app.morn.client;
 import com.google.gson.Gson;
 import com.zigythebird.playeranimcore.animation.Animation;
 import com.zigythebird.playeranimcore.loading.PlayerAnimatorLoader;
-import io.github.kosmx.emotes.PlatformTools;
 import io.github.kosmx.emotes.api.events.client.ClientEmoteAPI;
 import io.github.kosmx.emotes.api.events.client.ClientEmoteEvents;
 import io.github.kosmx.emotes.main.EmoteHolder;
@@ -39,7 +38,6 @@ public final class Morn implements ClientModInitializer {
     static Wallet wallet;
     static boolean creator;
     static String notice = "";
-    private static boolean prepared;
     private static int ticks;
     private static Path save;
     private static int previousSound = -1;
@@ -99,6 +97,7 @@ public final class Morn implements ClientModInitializer {
         }
         if (wallet == null) wallet = new Wallet();
         wallet.normalize();
+        Catalog.load();
     }
 
     @Override public void onInitializeClient() {
@@ -109,7 +108,7 @@ public final class Morn implements ClientModInitializer {
             int size=w<430 || h<280?73:114;
             int height=size==73?14:21;
             Screens.getWidgets(screen).add(new Button(w-size-7,h-height-5,size,height,
-                Component.literal("Open Morn Client"), b->client.gui.setScreen(new Studio(screen)),supplier->supplier.get()) {
+                Component.literal("Open Morn Client"), b->client.gui.setScreen(new Wardrobe(screen,false)),supplier->supplier.get()) {
                 @Override protected void extractContents(GuiGraphicsExtractor g,int mx,int my,float dt) {
                     int colour=isHoveredOrFocused()?0xffff77ad:0xffffffff;
                     var font=client.font;
@@ -117,8 +116,7 @@ public final class Morn implements ClientModInitializer {
                     float scale=(getWidth()-2f)/(font.width(brand)+font.width("CLIENT")+24);
                     g.pose().pushMatrix();
                     g.pose().translate(getX()+1,getY()+getHeight()*.5f).scale(scale,scale);
-                    mark(g,1,-5,0x99000000);
-                    mark(g,0,-6,colour);
+                    logo(g,-1,-9);
                     g.text(font,brand,19,-4,colour,true);
                     g.text(font,"CLIENT",24+font.width(brand),-4,colour,true);
                     g.pose().popMatrix();
@@ -136,19 +134,16 @@ public final class Morn implements ClientModInitializer {
         });
     }
 
-    static void logo(GuiGraphicsExtractor g, int x, int y) { mark(g,x,y,0xffff4287); }
-    private static void mark(GuiGraphicsExtractor g,int x,int y,int colour) {
-        String[] rows = {"           ## ","          ####","           ## ",
-            "      ##      ","##   ####   ##","### ### ## ###","#### #  # ####",
-            "## ##    ## ##","##          ##","##          ##","##          ##","##          ##"};
-        for (int j=0;j<rows.length;j++) for (int i=0;i<rows[j].length();i++)
-            if (rows[j].charAt(i)=='#') g.fill(x+i,y+j,x+i+1,y+j+1,colour);
+    static void logo(GuiGraphicsExtractor g,int x,int y){
+        g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,Catalog.BADGE,x,y,0f,0f,18,18,192,192,192,192);
     }
 
     private static void cue(Minecraft mc, UUID id) {
         if (wallet==null || wallet.mute || mc.player==null) return;
         int i = Arrays.asList(DANCES).indexOf(id);
+        if (i < 0) i=Catalog.BY_ID.getOrDefault(id,-1);
         if (i < 0) return;
+        i%=10;
         long now = System.nanoTime();
         if (previousSound == i && now-lastSound < 300_000_000L) return;
         previousSound=i;
@@ -180,47 +175,6 @@ public final class Morn implements ClientModInitializer {
         }
         return extra[n];
     }
-    static boolean fillWheel() {
-        var pages = PlatformTools.getConfig().fastMenuEmotes;
-        if (pages == null || pages.length==0) return false;
-        var first = new EmoteHolder[8];
-        for (int i=0;i<8;i++) {
-            first[i]=dance(i);
-            if (first[i]==null) return false;
-        }
-        // Keep personal wheel pages intact. Prefer page one if it is empty.
-        int free=-1;
-        for (int p=0;p<pages.length;p++) {
-            var page=pages[p];
-            if (page==null || page.length<8) continue;
-            boolean empty=true, existing=true;
-            for (int j=0;j<8;j++) {
-                if (page[j]!=null) empty=false;
-                if (page[j]==null || !DANCES[j].equals(page[j].getUuid())) existing=false;
-            }
-            if (existing) { free=-2; break; }
-            if (empty && free<0) free=p;
-        }
-        if (free>=0) System.arraycopy(first,0,pages[free],0,8);
-        for (int i=8;i<10;i++) {
-            var bonus=dance(i);
-            if (bonus==null) continue;
-            EmoteHolder[] available=null;
-            int slot=-1;
-            boolean present=false;
-            for (var page: pages) if (page!=null) {
-                for (int j=0;j<page.length;j++) {
-                    if (page[j]!=null && DANCES[i].equals(page[j].getUuid())) {
-                        page[j]=bonus;
-                        present=true;
-                    } else if (page[j]==null && available==null) { available=page; slot=j; }
-                }
-            }
-            if (!present && available!=null) available[slot]=bonus;
-        }
-        return free!=-1;
-    }
-
     static boolean play(int i) {
         var dance=dance(i);
         return dance!=null && dance.playEmote();
@@ -228,7 +182,6 @@ public final class Morn implements ClientModInitializer {
 
     private static void tick(Minecraft mc) {
         if (wallet==null || mc.player==null || mc.level==null) {
-            prepared=false;
             Skins.reset();
             return;
         }
@@ -237,7 +190,7 @@ public final class Morn implements ClientModInitializer {
             ClientEmoteAPI.stopEmote();
         }
         if (++ticks%20!=0) return;
-        if (!prepared && ticks%60==0) prepared=fillWheel();
+
         if (mc.gui.screen()==null && !mc.isPaused() && mc.isWindowActive()) {
             if (wallet.earn()) {
                 persist();
