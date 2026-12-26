@@ -30,9 +30,13 @@ export function Instances() {
   const { open } = useUi()
   const [filter, set] = useState("")
   const [order, sort] = useState("pinned")
+  const summary = useRead("activity", "", {}).data
+  const seconds = new Map<string, number>()
+  for (const s of summary?.sessions ?? []) seconds.set(s.instance, (seconds.get(s.instance) ?? 0) + s.seconds)
   const filtered = list.filter((i) =>
     [i.name, i.loader, i.version, i.group].join(" ").toLowerCase().includes(filter.trim().toLowerCase()),
   )
+  if (order === "time") filtered.sort((a,b) => (seconds.get(b.id) ?? 0) - (seconds.get(a.id) ?? 0))
   if (order === "recent") filtered.sort((a, b) => b.lastPlayed - a.lastPlayed)
   if (order === "name") filtered.sort((a, b) => a.name.localeCompare(b.name))
   const groups = Array.from(new Set(filtered.map((i) => i.group)))
@@ -52,7 +56,7 @@ export function Instances() {
         </label>
         <ArrowDownAZ size={18} />
         <select aria-label="Sort instances" value={order} onChange={(e) => sort(e.target.value)}>
-          <option value="pinned">Pinned first</option><option value="recent">Last played</option><option value="name">Name</option>
+          <option value="pinned">Pinned first</option><option value="recent">Last played</option><option value="name">Name</option><option value="time">Most played</option>
         </select>
       </div>
       {!filtered.length && <p className="box">{list.length ? "No matching instances." : "Create or import your first instance to start playing."}</p>}
@@ -411,6 +415,13 @@ export function Importer() {
 
 function Content({ i }: { i: Instance }) {
   const query = useRead("content", i.id, {})
+  const [text, filter] = useState("")
+  const [status, mode] = useState("all")
+  const visible = query.data?.files.filter(f => {
+    const disabled = f.path.endsWith(".disabled")
+    const matches = status === "all" || (status === "locked" ? f.locked : status === "disabled" ? disabled : !disabled)
+    return matches && [f.path, f.version, f.project].join(" ").toLowerCase().includes(text.trim().toLowerCase())
+  })
   const [checking, check] = useState(false)
   const [syncing, setSyncing] = useState(false)
   const [syncError, setSyncError] = useState("")
@@ -483,7 +494,17 @@ function Content({ i }: { i: Instance }) {
         </p>
       ))}
       {!query.data?.files.length && <p>Install a mod, shader or resource pack from Discover.</p>}
-      {query.data?.files.map((file) => (
+      {!!query.data?.files.length && <div className="row wrap">
+        <label className="search grow"><Search size={16}/><input type="search" aria-label="Filter content"
+          placeholder="Search files or versions" value={text} onChange={e => filter(e.target.value)}/></label>
+        <select aria-label="Content status" value={status} onChange={e => mode(e.target.value)}>
+          <option value="all">All content</option><option value="enabled">Enabled</option>
+          <option value="disabled">Disabled</option><option value="locked">Locked</option>
+        </select>
+        <small>{visible?.length} of {query.data.files.length}</small>
+      </div>}
+      {!!query.data?.files.length && !visible?.length && <p>No files match these filters.</p>}
+      {visible?.map((file) => (
         <div className="box row compact" key={file.path}>
           <div className="grow min-w-0">
             <b className="block truncate" title={file.path}>
@@ -493,9 +514,16 @@ function Content({ i }: { i: Instance }) {
                 ?.replace(/\.disabled$/, "")}
             </b>
             <small>
+              {file.version && <strong className="mod-version">{file.version} · </strong>}
               {file.path.split("/")[0]} · {file.project ? "Modrinth" : "Local file"}
+              {file.path.endsWith(".disabled") && " · Disabled"}
             </small>
           </div>
+          {file.project && <button className="soft" onClick={() => {
+            const kind = file.path.startsWith("mods/") ? "mod" : file.path.startsWith("shaderpacks/") ? "shader" :
+              file.path.startsWith("saves/") ? "datapack" : "resourcepack"
+            go("Discover",i,kind,{ project_id:file.project!, title:file.path.split("/").pop()!, project_type:kind })
+          }}>Versions</button>}
           {file.project && (
             <button
               className="tool"
