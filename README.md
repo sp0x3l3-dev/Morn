@@ -1,8 +1,8 @@
 # Morn
 
-A desktop launcher for Minecraft Java Edition built with Tauri 2, Rust, React and TypeScript.
+A desktop launcher for Minecraft Java Edition built with Tauri 2, Rust, React and TypeScript. Made by [sp0x3l](https://www.youtube.com/@sp0x3lMC) · © 2026 sp0x3l.
 
-**Development preview.** This build has no registered Microsoft app ID. Live sign-in and gameplay still need verification. Use a separate instance and keep independent world backups. Only install trusted mods or launch hooks.
+**Development preview.** Published builds require Morn’s registered Microsoft application ID. Live sign-in and gameplay still need verification. Use a separate instance and keep independent world backups. Only install trusted mods or launch hooks.
 
 ![Morn Home](site/home.svg)
 
@@ -53,14 +53,24 @@ cargo test --manifest-path src-tauri/Cargo.toml --locked --lib -- large_asset_in
 Remove-Item Env:MORN_BENCH_INDEX
 ```
 
+## Activity and player customisation
+
+Open **Activity** for a seven-day or thirty-day chart, instance rankings and local history. Select **Playtime settings** to pause or clear recording. Timing starts when Java launches and includes the menu. All accounts on this computer share the same local history.
+
+Open **Skins → Cosmetics** to design an outer layer. Save a copy and confirm **Equip** separately. The optional [Ears mod](https://modrinth.com/mod/ears) renders extended features for compatible players. Open **Skins → Emotes** for eight original animations. Choose a modded instance, add the pack and assign slots in [Emotecraft](https://modrinth.com/mod/emotecraft). You can change the default B key under **Options → Controls → Key Binds → Open Emote Wheel**. Morn stores the pack under the instance's emotes folder and leaves custom files in place.
+
 ## Connect Microsoft
+
+Players select **Accounts → Sign in with Microsoft**. The public application ID is included. Only enter the temporary verification code on the Microsoft page. You do not need an Azure account or an application registration to use Morn.
+
+### For maintainers of independent builds
 
 1. In the [Azure portal](https://portal.azure.com/), open Microsoft Entra ID → App registrations → New registration.
 2. Enter Morn. Choose personal Microsoft accounts only and leave the redirect URI blank for device-code authorization. Select Register.
 3. Copy Application (client) ID from Overview. Under Authentication → Advanced settings, enable Allow public client flows and save.
 4. Open [Mojang's review guidance](https://help.minecraft.net/hc/en-us/articles/16254801392141-New-Java-Edition-Game-Service-API-Review-or-Application-Process) and [apply for access](https://aka.ms/mce-reviewappid) using this client ID. Registration alone does not give a new launcher access.
-5. In Accounts, paste the public client ID and save. To embed it at build time, replace the single line in `src-tauri/microsoft-client-id.txt` or set `MORN_MICROSOFT_CLIENT_ID`. Never include a client secret.
-6. Select Add a Microsoft account, open Microsoft sign-in and enter only the code generated on your device. Morn requests `XboxLive.signin offline_access`.
+5. Before building, replace the single line in `src-tauri/microsoft-client-id.txt` or set `MORN_MICROSOFT_CLIENT_ID`. Never include a client secret.
+6. Select Sign in with Microsoft, open Microsoft sign-in and enter only the code generated on your device. Morn requests `XboxLive.signin offline_access`.
 
 Morn keeps refresh credentials in the system credential manager. Sign out before removing local files. If a credential store is locked, unlock it and retry removal. A cached profile alone cannot start Minecraft.
 
@@ -84,7 +94,9 @@ Morn 0.9.0 needs one manual upgrade. Close Morn, including the tray, and run the
 1. Increase the version in package.json, package-lock.json, both Rust manifests and tauri.conf.json. Update RELEASE-NOTES.md. Use a new numeric version for each build intended for in-app distribution.
 2. Run **Build Morn** on main with preview publishing selected. The workflow checks both Windows upgrades, then signs the update packages with the MORN_UPDATE_SIGNING_KEY Actions secret. The corresponding public verification key is in src-tauri/update-public-key.txt. Keep the private key secret. Replacing it can require existing installations to upgrade manually.
 3. Run **Verify Morn installers** against the published tag. The website reads GitHub Releases directly. Published previews can receive newer signed previews or stable releases. Stable builds only see stable releases.
-4. Stable tags must match the application version with a leading v. Set MORN_MICROSOFT_CLIENT_ID to an approved public ID first. The workflow creates a draft for review. Windows publisher signing and Apple notarization are separate from the update signature.
+4. Stable tags must match the application version with a leading v. Verify the approved public ID in src-tauri/microsoft-client-id.txt or override it with MORN_MICROSOFT_CLIENT_ID. The workflow creates a draft for review. Windows publisher signing and Apple notarization are separate from the update signature.
+
+For Windows publisher signing with a compatible exportable certificate, set the private Actions secrets `MORN_WINDOWS_PFX_BASE64` and `MORN_WINDOWS_PFX_PASSWORD` on the trusted release repository. The Windows release job imports the certificate on the temporary runner, signs the app and checks the executable and installers. Without a certificate these builds are unsigned by Windows standards. The updater signing key cannot identify the Windows publisher. Never commit private keys or upload them in issues. Hardware-backed certificates require their provider’s signing integration.
 
 Optional integrations use `MORN_DISCORD_ID` at build time and `CURSEFORGE_API_KEY` in the local app environment. Never distribute a CurseForge key in the repository. Morn codes and .mrpack exports share supported downloadable files, loader and version. Local settings, credentials and worlds are excluded.
 
