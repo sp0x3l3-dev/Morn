@@ -519,6 +519,9 @@ pub(super) fn start(c: &Context, i: &mut Instance, mode: Mode, a: &Value) -> Res
     vars.insert("clientid", auth.client);
     vars.insert("auth_xuid", auth.xuid);
     apply(&mut game_args, &vars)?;
+    if !isolated {
+        emotes::prepare_companion(&c.db, i, &game, native_dir.path(), &mut vm)?;
+    }
     let mut command = process(&java);
     if major >= 9 && cfg!(windows) && vm.iter().map(String::len).sum::<usize>() > 18000 {
         let f = native_dir.path().join("jvm.args");
