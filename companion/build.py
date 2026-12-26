@@ -18,7 +18,7 @@ import zlib
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-VERSION = "0.9.11"
+VERSION = "0.9.12"
 PINNED = {
     "https://maven.fabricmc.net/org/ow2/asm/asm/9.10.1/asm-9.10.1.jar": "ed825d10ab1399c8c0cb669e688cf0c8c82629b4c8399b58352b68e92ca10fcb",
     "https://maven.fabricmc.net/net/fabricmc/sponge-mixin/0.17.5+mixin.0.8.7/sponge-mixin-0.17.5+mixin.0.8.7.jar": "03f0065023bfc3045d71bfb99872451d9ad5a0800a5a0dac34ab8c7d5c134f5d",
@@ -110,9 +110,30 @@ def build(path):
         "depends":{"minecraft":"26.3","fabricloader":">=0.19.5","fabric-api":"*","java":">=25",
                    "emotecraft":">=3.6.0-","player_animation_library":">=1.3.0"}}
     files["morn.mixins.json"]={"required":True,"compatibilityLevel":"JAVA_25","package":"app.morn.hooks",
-        "client":["MotionMixin","SkinMixin","TextureMixin"],"injectors":{"defaultRequire":1}}
+        "client":["MotionMixin","SkinMixin","TextureMixin","JointsMixin","TagMixin","TabMixin","WheelMixin"],"injectors":{"defaultRequire":1}}
     files["assets/morn/forms.bin"]=mesh()
     files["assets/morn/textures/white.png"]=white()
+    art=HERE/"art"
+    if not (art/"ring8.png").is_file():
+        subprocess.run(["java","-Djava.awt.headless=true","scripts/LockerArt.java"],cwd=ROOT,check=True)
+    for stem in ["badge",*[f"cloth{i}" for i in range(16)],*[f"ring{i}" for i in range(9)]]:
+        files[f"assets/morn/textures/{stem}.png"]=(art/(stem+".png")).read_bytes()
+    files["assets/morn/font/badge.json"]={"providers":[{"type":"bitmap","file":"morn:badge.png",
+        "height":11,"ascent":9,"chars":[chr(0xe982)]}]}
+    for name in ("dances.json","locker.json"):
+        files["assets/morn/"+name]=(HERE/name).read_bytes()
+    for i,routine in enumerate(json.loads((HERE/"dances.json").read_bytes())):
+        moves=[]
+        for t,a,b,c,d,h,k,r,l,e,f,m,n,y,_,_ in routine["poses"]:
+            for bone,pitch,roll,yaw,bend in (("rightArm",a,b,0,e),("leftArm",c,d,0,f),
+                    ("rightLeg",r,0,0,m),("leftLeg",l,0,0,n),("body",0,0,y,0),("head",h,0,k,0)):
+                pose={"pitch":pitch,"roll":roll,"yaw":yaw}
+                if bend:pose["bend"]=bend
+                moves.append({"tick":t,"turn":0,"easing":"EASEINOUTQUAD",bone:pose})
+        files[f"assets/morn/dance/{i}.json"]={"version":2,"name":"Morn · "+routine["name"],
+            "author":"sp0x3l","description":routine["group"],"uuid":f"6711aa47-ddd3-48b8-8358-927f58bc{i:04x}",
+            "emote":{"degrees":True,"isLoop":True,"beginTick":0,"endTick":t,"returnTick":0,
+                     "stopTick":t+5,"previewTick":routine["poses"][1][0],"moves":moves}}
     for n in range(2):
         files[f"assets/morn/bonus{n}.json"]=bonus(n)
     dest=path/"companion.jar"
@@ -123,8 +144,11 @@ def build(path):
     data=dest.read_bytes()
     print("Morn companion",VERSION,len(data),hashlib.sha256(data).hexdigest())
     encoded=base64.b64encode(data)
-    out=ROOT/"src-tauri/companion.b64"
-    out.write_bytes(b"\n".join(encoded[i:i+120] for i in range(0,len(encoded),120))+b"\n")
+    # Keep both text files below the repository web editor size limit.
+    split=120*5400
+    for name,part in [("companion",encoded[:split]),("companion-part2",encoded[split:])]:
+        out=ROOT/"src-tauri"/(name+".b64")
+        out.write_bytes(b"\n".join(part[i:i+120] for i in range(0,len(part),120))+b"\n")
 
 if __name__=="__main__":
     with tempfile.TemporaryDirectory() as folder:
