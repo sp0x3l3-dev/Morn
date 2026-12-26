@@ -1,3 +1,4 @@
+mod fabric;
 pub(super) mod retarget;
 mod sodium;
 use super::*;
@@ -38,7 +39,12 @@ pub fn discover(c: &Context, r: &Request) -> Result<Value> {
     let project = identifier(string(a, "project")?)?;
     let mut p = c.json(&format!("{API}/project/{project}"), 600)?;
     let versions = if !r.id.is_empty() && p["project_type"] != "modpack" {
-        matching(c, &c.instance(&r.id)?, project, string(&p, "project_type")?)?
+        matching(
+            c,
+            &c.instance(&r.id)?,
+            string(&p, "id")?,
+            string(&p, "project_type")?,
+        )?
     } else {
         c.json(&format!("{API}/project/{project}/version"), 300)?
     };
@@ -54,7 +60,14 @@ pub fn discover(c: &Context, r: &Request) -> Result<Value> {
             }))
             .collect::<Vec<_>>())
     } else {
-        json!(items(&versions).iter().take(60).collect::<Vec<_>>())
+        json!(items(&versions)
+            .iter()
+            .map(|v| json!({
+                "id":v["id"],"name":v["name"],"version_number":v["version_number"],
+                "version_type":v["version_type"],"game_versions":v["game_versions"],
+                "loaders":v["loaders"],"changelog":v["changelog"]
+            }))
+            .collect::<Vec<_>>())
     };
     Ok(p)
 }
@@ -127,7 +140,37 @@ fn matching(c: &Context, i: &Instance, p: &str, kind: &str) -> Result<Value> {
         u.query_pairs_mut()
             .append_pair("loaders", &json!(loaders).to_string());
     }
-    c.json(u.as_str(), 180)
+    let mut versions = c.json(u.as_str(), 180)?;
+    let list = versions
+        .as_array_mut()
+        .context("Invalid Modrinth release list")?;
+    list.retain(|v| eligible(v, i, project, kind, ""));
+    list.sort_by(|a, b| {
+        b["date_published"]
+            .as_str()
+            .cmp(&a["date_published"].as_str())
+    });
+    Ok(versions)
+}
+
+fn eligible(v: &Value, i: &Instance, project: &str, kind: &str, pin: &str) -> bool {
+    let loaders = compatible(i, kind);
+    v["project_id"] == project
+        && v["id"]
+            .as_str()
+            .is_some_and(|id| !id.is_empty() && (pin.is_empty() || id == pin))
+        && ids(&v["game_versions"]).any(|version| version == i.version)
+        && (loaders.is_empty() || ids(&v["loaders"]).any(|l| loaders.iter().any(|m| m == l)))
+        && primary(v)
+            .ok()
+            .and_then(|f| f["filename"].as_str())
+            .is_some_and(|name| {
+                if kind == "mod" {
+                    name.ends_with(".jar") || name.ends_with(".zip")
+                } else {
+                    name.ends_with(".zip")
+                }
+            })
 }
 fn best(v: &Value) -> Result<&Value> {
     items(v)
@@ -148,13 +191,19 @@ fn primary(v: &Value) -> Result<&Value> {
 pub struct Entry {
     pub project: String,
     pub version: String,
+    #[serde(default)]
+    pub number: String,
     pub path: String,
     pub kind: String,
     pub url: String,
     pub hash: String,
     pub locked: bool,
     pub requires: Vec<String>,
+    #[serde(default)]
+    pub pins: BTreeMap<String, String>,
     pub excludes: Vec<String>,
+    #[serde(default)]
+    pub excluded_versions: BTreeMap<String, Vec<String>>,
 }
 type Index = BTreeMap<String, Entry>;
 pub fn index(dir: &Path) -> Result<Index> {
@@ -197,6 +246,21 @@ fn validate_path(path: &str) -> Result<()> {
 }
 fn inspect(map: &Index) -> Result<()> {
     for e in map.values().filter(|e| !e.path.ends_with(".disabled")) {
+        for (id, versions) in &e.excluded_versions {
+            if let Some(other) = map
+                .get(id)
+                .filter(|m| !m.path.ends_with(".disabled") && versions.contains(&m.version))
+            {
+                bail!("{} conflicts with this version of {}", e.path, other.path);
+            }
+        }
+        for (id, pin) in &e.pins {
+            ensure!(
+                map.get(id).is_some_and(|other| other.version == *pin),
+                "{} requires a different build of {id}. Sync mods or check version locks.",
+                e.path
+            );
+        }
         for id in &e.excludes {
             if let Some(other) = map.get(id).filter(|m| !m.path.ends_with(".disabled")) {
                 bail!("{} conflicts with {}", e.path, other.path)
@@ -256,7 +320,21 @@ fn inventory(dir: &Path, map: &Index) -> Result<Value> {
         if !hashes.insert(h) {
             warnings.push(format!("Duplicate file · {p}"))
         }
-        list.push(json!({"path":p,"project":entry.map(|e|&e.project),"locked":entry.is_some_and(|e|e.locked)}));
+        let number = entry
+            .map(|e| e.number.clone())
+            .filter(|s| !s.is_empty())
+            .or_else(|| {
+                if !p.trim_end_matches(".disabled").ends_with(".jar") {
+                    return None;
+                }
+                sodium::manifest(&safe(dir, &p).ok()?)
+                    .ok()
+                    .flatten()?
+                    .get("version")?
+                    .as_str()
+                    .map(str::to_owned)
+            });
+        list.push(json!({"path":p,"project":entry.map(|e|&e.project),"version":number,"locked":entry.is_some_and(|e|e.locked)}));
     }
     for e in map.values() {
         if !safe(dir, &e.path)?.exists() {
@@ -345,9 +423,8 @@ fn release(c: &Context, i: &Instance, project: &str, pin: &str, kind: &str) -> R
     };
     let targets = compatible(i, kind);
     ensure!(
-        ids(&v["game_versions"]).any(|s| s == i.version)
-            && (targets.is_empty() || ids(&v["loaders"]).any(|l| targets.iter().any(|t| t == l))),
-        "Incompatible game or loader for {project}"
+        eligible(&v,i,project,kind,pin),
+        "Release does not match {project} for {} {}. Refresh the project and choose a compatible build.", i.loader,i.version
     );
     if kind == "mod" {
         let name = v["name"].as_str().unwrap_or(project).to_owned();
@@ -360,6 +437,162 @@ fn release(c: &Context, i: &Instance, project: &str, pin: &str, kind: &str) -> R
     Ok(v)
 }
 type Plan = (String, String, String);
+// A one-click install uses the same dependency planner as a version switch.
+// Traverse just the new projects and their dependencies. An explicit selection
+// is a constraint for this operation, never a permanent lock.
+fn add_mods(
+    instance: &Instance,
+    requests: VecDeque<Plan>,
+    installed: &Index,
+    mut fetch: impl FnMut(&str, &str) -> Result<Value>,
+    project_of: impl Fn(&str) -> Result<String>,
+) -> Result<Index> {
+    let mut roots = Index::new();
+    for (id, selected, _) in requests {
+        let mut base = installed.get(&id).cloned().unwrap_or_else(|| Entry {
+            project: id.clone(),
+            path: id.clone(),
+            kind: "mod".into(),
+            ..Default::default()
+        });
+        ensure!(
+            base.kind == "mod",
+            "{id} is installed as another content type"
+        );
+        if !selected.is_empty() {
+            ensure!(
+                !base.locked || selected == base.version,
+                "Unlock {} to change versions.",
+                base.path
+            );
+            base.locked = true;
+            base.version = selected;
+        }
+        roots.insert(id, base);
+    }
+    let mut added = retarget::plan(
+        instance,
+        &roots,
+        |id, required| {
+            let previous = installed.get(id);
+            if let Some(e) = previous {
+                ensure!(e.kind == "mod", "{id} is installed as another content type");
+                ensure!(
+                    roots.contains_key(id) || !e.path.ends_with(".disabled"),
+                    "Enable {} before installing its dependent mods.",
+                    e.path
+                );
+            }
+            let mut wanted = required;
+            if let Some(e) = previous.filter(|e| e.locked) {
+                ensure!(
+                    required.is_empty() || required == e.version,
+                    "Unlock {} before changing its version.",
+                    e.path
+                );
+                wanted = &e.version;
+            }
+            // Preserve constraints on libraries held by other enabled projects.
+            if wanted.is_empty() {
+                if let Some(pinned) = installed
+                    .values()
+                    .filter(|e| !roots.contains_key(&e.project) && !e.path.ends_with(".disabled"))
+                    .find_map(|e| e.pins.get(id))
+                {
+                    wanted = pinned;
+                }
+            }
+            let result = fetch(id, wanted)?;
+            ensure!(
+                wanted.is_empty() || result["id"] == wanted,
+                "Unexpected release for {id}"
+            );
+            Ok(result)
+        },
+        project_of,
+    )?;
+    for (id, entry) in &mut added {
+        entry.locked = installed.get(id).is_some_and(|e| e.locked);
+        ensure!(
+            !installed.iter().any(|(other, old)| other != id
+                && old
+                    .path
+                    .trim_end_matches(".disabled")
+                    .eq_ignore_ascii_case(entry.path.trim_end_matches(".disabled"))),
+            "Two projects use {}",
+            entry.path
+        );
+    }
+    Ok(added)
+}
+
+fn resolve_mods(
+    c: &Context,
+    i: &Instance,
+    requests: VecDeque<Plan>,
+    map: &mut Index,
+    stage: &Path,
+) -> Result<Vec<FileSpec>> {
+    let dir = c.dir(i)?;
+    let direct: HashSet<_> = requests.iter().map(|p| p.0.clone()).collect();
+    let added = add_mods(
+        i,
+        requests,
+        map,
+        |id, pin| {
+            c.job.check()?;
+            // Reuse compatible dependencies, including metadata for their own
+            // dependencies. An older game or loader may need another release.
+            if pin.is_empty() && !direct.contains(id) {
+                if let Some(prior) = map.get(id) {
+                    let current = c.json(
+                        &format!("{API}/version/{}", identifier(&prior.version)?),
+                        600,
+                    )?;
+                    if eligible(&current, i, id, "mod", &prior.version) {
+                        return release(c, i, id, &prior.version, "mod");
+                    }
+                }
+            }
+            release(c, i, id, pin, "mod")
+        },
+        |pin| {
+            let metadata = c.json(&format!("{API}/version/{pin}"), 600)?;
+            ensure!(
+                metadata["id"] == pin,
+                "The dependency release changed. Retry the install."
+            );
+            Ok(identifier(string(&metadata, "project_id")?)?.to_owned())
+        },
+    )?;
+    let mut files = Vec::new();
+    for (id, entry) in added {
+        c.job.check()?;
+        let mut reuse = false;
+        if let Some(prior) = map.get(&id) {
+            let local = sodium::installed(&dir, stage, prior)?;
+            if local.is_file() {
+                ensure!(
+                    net::digest(&local, prior.hash.len())?.eq_ignore_ascii_case(&prior.hash),
+                    "{} was changed outside Morn. Restore the original file before updating it.",
+                    prior.path
+                );
+                reuse = entry.path == prior.path && entry.hash.eq_ignore_ascii_case(&prior.hash);
+            }
+        }
+        if !reuse {
+            files.push(FileSpec::new(
+                &entry.url,
+                safe(stage, &entry.path)?,
+                &entry.hash,
+                0,
+            )?);
+        }
+        map.insert(id, entry);
+    }
+    Ok(files)
+}
+
 fn resolve(
     c: &Context,
     i: &Instance,
@@ -368,8 +601,14 @@ fn resolve(
     stage: &Path,
     world: &str,
 ) -> Result<Vec<FileSpec>> {
+    let (mods, other): (VecDeque<_>, VecDeque<_>) = queue.into_iter().partition(|p| p.2 == "mod");
+    queue = other;
+    let mut downloads = if mods.is_empty() {
+        Vec::new()
+    } else {
+        resolve_mods(c, i, mods, map, stage)?
+    };
     let mut visited = HashSet::new();
-    let mut downloads = vec![];
     while let Some((p, pin, kind)) = queue.pop_front() {
         c.job.check()?;
         ensure!(visited.len() < 500, "Dependency graph is too large");
@@ -412,6 +651,7 @@ fn resolve(
         );
         let mut next = Entry {
             project: project.clone(),
+            number: v["version_number"].as_str().unwrap_or_default().into(),
             version,
             path: path.clone(),
             kind,
@@ -439,6 +679,11 @@ fn resolve(
             };
             if required {
                 next.requires.push(id.clone());
+                if !pin.is_empty()
+                    && !(i.loader == "Fabric" && project == sodium::IRIS && id == sodium::SODIUM)
+                {
+                    next.pins.insert(id.clone(), pin.to_owned());
+                }
                 // Iris publishes a recommended Sodium build as a pin. When
                 // Sodium is already selected, check Iris's actual Fabric
                 // requirement against the staged set before replacing files.
@@ -450,12 +695,37 @@ fn resolve(
                 {
                     continue;
                 }
-                if !map.get(&id).is_some_and(|e| {
-                    !e.path.ends_with(".disabled") && (pin.is_empty() || e.version == pin)
-                }) || !pin.is_empty()
-                {
-                    queue.push_back((id, pin.to_owned(), "mod".into()))
+                if let Some(e) = map.get(&id) {
+                    ensure!(
+                        !e.path.ends_with(".disabled"),
+                        "{name} requires {}. Enable it before installing.",
+                        e.path
+                    );
+                    if pin.is_empty() || e.version == pin {
+                        let local = safe(&c.dir(i)?, &e.path)?;
+                        if local.is_file()
+                            && net::digest(&local, 128)?.eq_ignore_ascii_case(&e.hash)
+                        {
+                            let current =
+                                c.json(&format!("{API}/version/{}", identifier(&e.version)?), 600)?;
+                            if eligible(&current, i, &id, "mod", &e.version)
+                                && items(&current["files"]).iter().any(|file| {
+                                    file["hashes"]["sha512"]
+                                        .as_str()
+                                        .is_some_and(|hash| hash.eq_ignore_ascii_case(&e.hash))
+                                })
+                            {
+                                continue;
+                            }
+                        }
+                    }
                 }
+                queue.push_back((id, pin.to_owned(), "mod".into()));
+            } else if !pin.is_empty() {
+                next.excluded_versions
+                    .entry(id)
+                    .or_default()
+                    .push(identifier(pin)?.to_owned());
             } else {
                 next.excludes.push(id)
             }
@@ -601,7 +871,19 @@ pub fn run(c: &Context, i: &mut Instance, r: &Request) -> Result<Value> {
     }
     let mut world = a["world"].as_str().unwrap_or_default().to_owned();
     let plan = match r.action {
-        Action::Update => changes(c, i, &map)?,
+        Action::Update => changes(c, i, &map)?
+            .into_iter()
+            .map(|(id, version, kind)| {
+                // "Update all" is an automatic choice. A required exact dependency
+                // takes priority over the suggested latest version.
+                let version = if kind == "mod" {
+                    String::new()
+                } else {
+                    version
+                };
+                (id, version, kind)
+            })
+            .collect(),
         Action::Performance => {
             let mode = string(a, "mode")?;
             ensure!(
@@ -620,8 +902,15 @@ pub fn run(c: &Context, i: &mut Instance, r: &Request) -> Result<Value> {
                 ids.push("entityculling")
             }
             ids.into_iter()
-                .map(|p| (p.to_owned(), String::new(), "mod".to_owned()))
-                .collect()
+                .map(|p| {
+                    let project = c.json(&format!("{API}/project/{p}"), 600)?;
+                    Ok((
+                        identifier(string(&project, "id")?)?.to_owned(),
+                        String::new(),
+                        "mod".to_owned(),
+                    ))
+                })
+                .collect::<Result<Vec<_>>>()?
         }
         _ => {
             let project = identifier(string(a, "project")?)?;
@@ -641,7 +930,11 @@ pub fn run(c: &Context, i: &mut Instance, r: &Request) -> Result<Value> {
                     "Choose an existing world"
                 )
             }
-            vec![(project.into(), version.into(), kind.into())]
+            vec![(
+                identifier(string(&p, "id")?)?.to_owned(),
+                version.into(),
+                kind.into(),
+            )]
         }
     };
     if plan.is_empty() {
@@ -654,6 +947,13 @@ pub fn run(c: &Context, i: &mut Instance, r: &Request) -> Result<Value> {
             world = e.path.split('/').nth(1).unwrap_or_default().into()
         }
     }
+    let explicit = if matches!(r.action, Action::Install)
+        && a["version"].as_str().is_some_and(|s| !s.is_empty())
+    {
+        plan.first().map(|v| v.0.clone())
+    } else {
+        None
+    };
     let files = resolve(c, i, plan.into(), &mut map, stage.path(), &world)?;
     let count = files.len();
     c.download("Installing content", files)?;
@@ -661,10 +961,23 @@ pub fn run(c: &Context, i: &mut Instance, r: &Request) -> Result<Value> {
         .values()
         .any(|e| e.kind == "mod" && stage.path().join(&e.path).is_file())
     {
-        let explicit = matches!(r.action, Action::Install)
-            && matches!(a["project"].as_str(), Some(sodium::SODIUM | "sodium"))
-            && a["version"].as_str().is_some_and(|v| !v.is_empty());
-        sodium::reconcile(c, i, &dir, stage.path(), &mut map, explicit)?;
+        sodium::reconcile(
+            c,
+            i,
+            &dir,
+            stage.path(),
+            &mut map,
+            explicit.as_deref() == Some(sodium::SODIUM),
+        )?;
+        fabric::reconcile(
+            c,
+            i,
+            &dir,
+            stage.path(),
+            &mut map,
+            explicit.as_deref(),
+            false,
+        )?;
     }
     c.job.check()?;
     let rollback = checkpoint(c, &dir, &i.id)?;
@@ -711,6 +1024,27 @@ pub fn run(c: &Context, i: &mut Instance, r: &Request) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn pinned_release_checks_project_file_game_and_loader() {
+        let instance = Instance {
+            loader: "Fabric".into(),
+            version: "26.3".into(),
+            ..Default::default()
+        };
+        let version = json!({"project_id":"p","id":"v","game_versions":["26.3"],"loaders":["fabric"],"files":[{"filename":"mod.jar"}]});
+        assert!(eligible(&version, &instance, "p", "mod", "v"));
+        assert!(!eligible(&version, &instance, "different", "mod", "v"));
+        assert!(!eligible(&version, &instance, "p", "mod", "wrong"));
+        for (key, value) in [
+            ("game_versions", json!(["26.2"])),
+            ("loaders", json!(["neoforge"])),
+            ("files", json!([{"filename":"readme.txt"}])),
+        ] {
+            let mut changed = version.clone();
+            changed[key] = value;
+            assert!(!eligible(&changed, &instance, "p", "mod", "v"));
+        }
+    }
     #[test]
     fn universal_jar_only_requires_libraries_for_the_selected_loader() -> Result<()> {
         // Zoomify 2.17.2 for 26.3 declares both Kotlin libraries on one release.
