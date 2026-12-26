@@ -29,8 +29,12 @@ abstract class MotionMixin {
 abstract class SkinMixin {
     @Inject(method="getSkin",at=@At("RETURN"),cancellable=true)
     private void morn$refresh(CallbackInfoReturnable<PlayerSkin> result) {
-        var updated = Skins.override(((PlayerInfo)(Object)this).getProfile().id());
-        if (updated != null) result.setReturnValue(updated);
+        var profile=((PlayerInfo)(Object)this).getProfile().id();
+        var updated=Skins.override(profile);
+        var base=updated!=null?updated:result.getReturnValue();
+        if(base!=null && base.cape()!=null && Attachments.localCape(profile))
+            result.setReturnValue(new PlayerSkin(base.body(),null,base.elytra(),base.model(),base.secure()));
+        else if(updated!=null) result.setReturnValue(updated);
     }
 }
 
