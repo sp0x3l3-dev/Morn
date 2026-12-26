@@ -55,7 +55,7 @@ export function TitleBar({ children }: { children?: ReactNode }) {
       <button className="account-menu" aria-label="Accounts" title={current ? playerStatus(current) : "Add a Microsoft account"}
         onClick={() => open("account")}>
         <span className="account-avatar">{current ? <PlayerHead profile={current.profile} /> : <UserRound size={16} />}</span>
-        <span className="truncate">{current?.profile.name ?? "Sign in"}</span><ChevronDown size={14} />
+        <span className={current?"player-badge truncate":"truncate"}>{current?.profile.name ?? "Sign in"}</span><ChevronDown size={14} />
       </button>
       {nativeWindow && (
         <div className="window-actions" role="group" aria-label="Window actions">
