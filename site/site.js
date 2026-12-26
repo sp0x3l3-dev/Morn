@@ -18,8 +18,8 @@ const features = [
   ],
   [
     "M4 4H20V20H4ZM8 9H9V11H8ZM15 9H16V11H15ZM9 16H15",
-    "Skin library",
-    "Look up a username, organize skins with tags and rotate a 3D preview.",
+    "Skins and cosmetics",
+    "Try on a skin in 3D. On Fabric 26.3, open the in-game locker to paint a cape and pick a pet.",
   ],
   [
     "M5 6A9 9 0 1 1 3 14M5 2V7H10M12 7V12L16 14",
@@ -28,8 +28,8 @@ const features = [
   ],
   [
     "M4 3H20V21H4ZM8 8L11 11L8 14M13 15H17",
-    "Live console",
-    "Filter the log and check crash reports for missing dependencies or Java issues.",
+    "Local servers",
+    "Run a Vanilla, Fabric or Paper server on this PC. Watch the console, install add-ons and back up the world.",
   ],
   [
     "M12 3V16M7 11L12 16L17 11M4 16V21H20V16",
@@ -55,7 +55,7 @@ function section(title, html) {
 }
 function home() {
   main.innerHTML = `<section class="hero">
-    <div><h1>Your worlds.<br><em>Your Morn.</em></h1>
+    <div><div class="intro">Minecraft Java Edition</div><h1>Your worlds.<br><em>Your Morn.</em></h1>
     <p>An independent, open-source launcher for Minecraft: Java Edition. Keep a survival world, a competitive setup and a modded experiment side by side.</p>
     <div class="controls"><a class="button primary" href="download.html">Download Morn ↓</a><a class="button repo">View source</a></div></div>
     <a class="screen" href="home.svg"><img src="home.svg" width="943" height="890" alt="Morn Home with quick launch, instance shortcuts and popular modpacks"></a>
@@ -73,14 +73,93 @@ function home() {
     <details><summary>Who makes Morn?</summary><p>Morn is an independent project. ${disclaimer}</p></details>
     </section>`
 }
+function numberOf(r) {
+  return r.tag_name.match(/\d+\.\d+\.\d+(?:-\d+)?/)?.[0] ?? "0"
+}
+function drawDownloads(root, release) {
+  const ua = navigator.userAgent
+  const current = /Android|iPhone|iPad/.test(ua) ? "" : /Windows/.test(ua) ? "windows" :
+    /Macintosh/.test(ua) ? "macos" : /Linux/.test(ua) ? "linux" : ""
+  const platforms = [
+    ["windows","Windows","64-bit · x64","exe","msi",
+      "M2 4L11 2.8V11H2ZM13 2.6L23 1V11H13ZM2 13H11V21.2L2 20ZM13 13H23V23L13 21.4Z"],
+    ["macos","macOS","Apple silicon and Intel","dmg",null,
+      "M15 4C16 3 16.4 1.7 16.4 .5C14 1 12.2 2.6 12 5C13.2 5 14.2 4.8 15 4ZM20.5 8C18 4.2 14.7 6 12.1 6.7C7.3 4 2 7.5 3 14C3.6 18 6.8 23 9 23C11.4 23 12.6 21.1 15.5 22.7C18.7 24 21 18.5 21.8 16C17.5 14.3 17 10.3 20.5 8Z"],
+    ["linux","Linux","64-bit · x64","AppImage","deb",
+      "M4 2H20Q23 2 23 5V19Q23 22 20 22H4Q1 22 1 19V5Q1 2 4 2ZM5 8L9 12L5 16L6.4 17.4L12 12L6.4 6.6ZM12 16V18H19V16Z"],
+  ]
+  const label = node("div", null, root, "build-label")
+  node("span",release.prerelease ? "Preview" : "Release",label)
+  link(label,"v"+numberOf(release).split("-")[0],release.html_url)
+  const grid=node("div",null,root,"platforms")
+  for(const [id,title,arch,ext,alt,path] of platforms){
+    const file = suffix => release.assets.find(a => a.name.endsWith("-"+id+"-"+(id==="macos"?"universal":"x64")+"."+suffix))
+    const primary=file(ext)
+    const second=alt && file(alt)
+    const match=current===id && !!primary
+    const card=node("article",null,grid,"platform"+(match?" recommended":""))
+    if(match) node("span","Your platform",card,"choice")
+    const badge=node("div",null,card,"os-icon")
+    badge.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="'+path+'"/></svg>'
+    node("h2",title,card)
+    node("p",arch,card)
+    if(primary){
+      const action = link(card,"Download ."+ext,primary.browser_download_url,"button"+(match?" primary":""))
+      action.setAttribute("aria-label","Download Morn for "+title+" (."+ext+")")
+      node("small",(primary.size/1048576).toFixed(1)+" MB",card)
+    } else link(card,"Check availability",release.html_url,"button")
+    if(second) link(card,"Also available as ."+alt,second.browser_download_url,"alternate")
+    else if(id==="macos" && primary) node("span","Universal installer",card,"alternate")
+    if(primary){
+      const check = node("details",null,card)
+      node("summary","Verify download",check)
+      for(const a of [primary,second].filter(Boolean)){
+        if(/^sha256:[0-9a-f]{64}$/i.test(a.digest||"")) {
+          node("code",a.name+" · SHA-256",check)
+          node("code",a.digest.slice(7),check)
+        }
+      }
+      const sums=release.assets.find(a=>a.name==="SHA256SUMS.txt")
+      link(check,"All checksums",sums?.browser_download_url || release.html_url)
+    }
+  }
+  const update = node("p", "Already have Morn? Open Settings → About → Check for updates. ",root,"upgrade")
+  link(update,"What's new", "changelog.html")
+  const steps = node("div",null,root,"setup")
+  node("h2","Your first launch",steps)
+  const cards=node("div",null,steps,"grid")
+  for(const [i,[name,text]] of [
+    ["Get Morn","Choose the file for your system. Check the source and SHA-256 checksum before opening it."],
+    ["Install the launcher","Run the Windows installer, drag Morn into Applications on Mac or mark the Linux AppImage executable."],
+    ["Start playing","Sign in with Microsoft, create an instance and press Play. Morn downloads the matching game files and Java runtime."],
+  ].entries()){
+    const step=node("article",null,cards)
+    node("b","0"+(i+1),step)
+    node("h3",name,step)
+    node("p",text,step)
+  }
+  const faq=node("div",null,root,"questions")
+  node("h2","Common questions",faq)
+  for(const [q,a] of [
+    ["Do I need to own Minecraft?","Yes. Use a Microsoft account with Java Edition access. Morn is free. The game is sold separately."],
+    ["Why is there a security warning?","Preview builds can show an unfamiliar publisher warning on Windows or macOS. Verify the release source and checksum. If you cannot verify the file, stop. Keep your security protections on."],
+    ["How do I update an older version?","On 0.9.1, use Settings → Check for updates. On 0.9.0, close Morn and run the matching installer in the same folder. Keep Windows EXE and MSI installations on their original format."],
+    ["Can friends join a local server?","The server listens only on this computer. Use Servers → Host locally and join from a matching instance on the same PC."],
+  ]){
+    const row=node("details",null,faq)
+    node("summary",q,row)
+    node("p",a,row)
+  }
+}
 async function releases() {
   const log = page === "changelog"
   const root = section(
     log ? "Changelog" : "Download Morn",
     log
       ? "<p>Release notes from GitHub.</p>"
-      : "<p>Choose an installer for your computer. Compare the SHA-256 checksum after downloading.</p>",
+      : "<p>Choose your platform to get started.</p>",
   )
+  if (!log) root.className = "downloads"
   if (!repo) {
     node("p", "Local preview. Published builds will appear after GitHub Pages is connected.", root)
     return
@@ -92,6 +171,7 @@ async function releases() {
     })
     if (!res.ok) throw Error()
     const data = (await res.json()).filter((r) => !r.draft)
+    data.sort((a,b) => Date.parse(b.published_at) - Date.parse(a.published_at))
     status.remove()
     if (log) {
       for (const r of data) {
@@ -102,86 +182,17 @@ async function releases() {
       }
       if (!data.length) node("p", "No releases have been published yet.", root)
     } else {
-      const release = data.find((r) => !r.prerelease) ?? data[0]
+      const release = data.filter(r => r.assets.some(a => a.name === "latest.json"))
+        .sort((a,b) => numberOf(b).localeCompare(numberOf(a), "en", {numeric:true}))[0] ?? data[0]
       if (!release) {
         node("p", "Morn is in development. No stable installer has been published yet.", root)
       } else {
-        let arm = /arm64|aarch64/i.test(navigator.userAgent)
-        try {
-          const info = await navigator.userAgentData?.getHighEntropyValues(["architecture"])
-          if (info) arm = info.architecture === "arm"
-        } catch {}
-        const os = /Windows/i.test(navigator.userAgent)
-          ? "windows"
-          : /Macintosh/.test(navigator.userAgent)
-            ? "macos"
-            : /Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent)
-              ? "linux"
-              : ""
-        const arch = arm ? "arm64" : "x64"
-        const assets = release.assets.filter((a) => /\.(exe|msi|dmg|AppImage|deb)$/i.test(a.name))
-        const score = (a) =>
-          Number(a.name.includes("-" + os + "-")) * 10 +
-          Number(a.name.includes("-" + arch + ".")) * 3 +
-          Number(/\.(exe|AppImage)$/.test(a.name))
-        assets.sort((a, b) => score(b) - score(a))
-        node("h2", release.tag_name, root)
-        if (release.prerelease)
-          node(
-            "p",
-            "Development preview. Windows may warn about an unrecognized publisher. Sign-in requires an approved Microsoft application ID. Live login and gameplay still need verification.",
-            root,
-          )
-        if (release.assets.some((a) => a.name === "latest.json")) {
-          node("h3", "Already using Morn?", root)
-          node("p", "In Morn 0.9.2 or later, open Settings → About → Check for updates. In 0.9.1, use Settings → Check for updates. Choose Update and restart. For 0.9.0, close Morn and run the matching installer once in the same folder. Keep EXE installations on EXE and MSI installations on MSI. You can leave your worlds and settings in place.", root)
-        }
-        for (const asset of assets) {
-          const match = asset.name.match(/-(windows|macos|linux)-(x64|arm64|universal)\.(\w+)$/i)
-          const recommended =
-            asset === assets[0] && match?.[1] === os && (match?.[2] === arch || match?.[2] === "universal")
-          const card = node("div", null, root, recommended ? "download" : "item")
-          const row = node("div", null, card, "bar")
-          const title = match
-            ? { windows: "Windows", linux: "Linux", macos: "macOS" }[match[1]] +
-              " · " +
-              (match[2] === "universal"
-                ? "Apple silicon and Intel"
-                : match[2] === "arm64"
-                  ? "Apple silicon"
-                  : match[1] === "macos"
-                    ? "Intel"
-                    : "x64") +
-              " · " +
-              match[3]
-            : asset.name
-          node("b", title, row)
-          link(
-            row,
-            (recommended ? "Download for this PC" : "Download") +
-              " · " +
-              (asset.size / 1048576).toFixed(1) +
-              " MB",
-            asset.browser_download_url,
-            recommended ? "button primary" : "button",
-          )
-          if (/^sha256:[0-9a-f]{64}$/i.test(asset.digest || ""))
-            node("code", "SHA-256  " + asset.digest.slice(7), card)
-          else {
-            const sums = release.assets.find((a) => a.name === "SHA256SUMS.txt")
-            if (sums) link(card, "View SHA-256 checksums", sums.browser_download_url)
-          }
-        }
-        if (!assets.length) node("p", "No installers are attached to this release.", root)
-        node(
-          "p",
-          "Mac users can check the chip under About This Mac. Windows may warn about an unsigned or unfamiliar installer. Check its source, publisher and checksum before deciding whether to run it. Never disable security protections.",
-          root,
-        )
+        drawDownloads(root, release)
       }
     }
   } catch {
-    status.textContent = "GitHub release information is unavailable. Check the releases directly."
+    status.remove()
+    node("p", "GitHub release information is unavailable. Check the releases directly.", root)
   }
   link(root, "All GitHub releases", git + "/releases", "button")
 }
@@ -193,7 +204,8 @@ function privacy() {
     <p>Session history stays on the device and can be paused or cleared in Activity. Equipping a design sends its skin PNG, including any Ears accessories, to Minecraft Services. Players can view the resulting public skin. The launcher stores preferences, public profile details, skin images, game files, backups and recent activity locally. Microsoft refresh credentials use the operating system credential store. Session tokens are held in memory while needed. Sign out in Accounts to remove local sign-in data. Your Microsoft browser session is separate.</p>
     <p>Local files remain until you remove them. Instance deletion moves files to the launcher trash folder. Moving folders leaves a safety copy. Backup counts follow your settings. To remove all local data, sign out, close Morn, then remove its launcher folder, local application data and any copies you made.</p>
     <p>Game notes and saved friend nicknames stay in the launcher’s local web storage. Remove friends in Friends or clear the note text to erase a note. Chat history stays in memory until you remove the contact, switch profiles or exit. Direct chat shares network information with the other participant. Optional Internet mode uses Google STUN for address discovery. Share connection codes privately. Morn does not verify nicknames.</p>
-    <p>Morn Companion is optional per instance. At launch up to 64 recent saved skins are copied to a temporary game folder. Mods in that game can read them. Applying a skin sends its PNG and model type directly to Minecraft Services with your game session. Refreshing nearby skins asks Mojang for your public profile and up to three nearby players by UUID. The game may cache textures. Coin balances, sound settings and unlocks stay in the instance under config/morn. Disable the companion in Skins → Emotes to stop sharing the library on future launches.</p>
+    <p>Morn Companion is optional per instance. At launch up to 64 recent saved skins are copied to a temporary game folder. Mods in that game can read them. Applying a skin sends its PNG and model type directly to Minecraft Services with your game session. Refreshing nearby skins asks Mojang for your public profile and up to three nearby players by UUID. The game may cache textures. Coin balances, sound settings, local cape designs, outfit choices and unlocks stay in the instance under config/morn. Disable the companion in Skins → Emotes to stop sharing the library on future launches.</p>
+    <p>Local servers bind to the loopback address on this computer. Their worlds, logs, player names, settings, add-ons and backups are stored locally. Hosting can request server software from Mojang, Fabric or PaperMC and add-ons from Modrinth. Minecraft verifies players online. Install only trusted server code.</p>
     <p>Music files play locally. If you select Spotify, its player and services receive your track choice, searches and connection information. Spotify authentication is separate from Microsoft. Browser sign-in stays with Spotify. Sign out there to end the browser session. On builds with connected playback, use Disconnect or quit Morn to discard the in-memory Spotify access token. Browser and embedded player cookies are managed separately by Spotify and your WebView.</p>
     <h2>Network services</h2>
     <p>Sign-in connects directly to Microsoft, Xbox and Minecraft services. Morn sends the game session to the local Minecraft process. The project website does not collect game tokens. Mods can run with your permissions. Use trusted files only.</p>
