@@ -5,6 +5,8 @@ mod emotes;
 mod extras;
 mod game;
 mod graphics;
+mod host;
+pub use host::shutdown;
 mod library;
 mod loaders;
 mod media;
@@ -225,6 +227,7 @@ struct Transfer {
 }
 #[derive(Default)]
 pub struct Work {
+    hosts: host::Fleet,
     gate: Arc<tokio::sync::Mutex<()>>,
     current: Mutex<Option<Arc<Job>>>,
     waiting: Mutex<Vec<(String, String)>>,
@@ -455,6 +458,7 @@ impl Context {
 #[serde(rename_all = "camelCase")]
 pub enum Action {
     Dashboard,
+    Host,
     Activity,
     SetActivity,
     Artwork,
@@ -522,6 +526,7 @@ impl Context {
         use Action::*;
         let a = &r.args;
         match r.action {
+            Host => return host::run(self, r),
             Dashboard => return self.dashboard(),
             Activity => return activity::read(&self.db),
             SetActivity => activity::configure(&self.db, a)?,
@@ -650,26 +655,32 @@ pub async fn operate(app: AppHandle, request: Request) -> Result<Value, String> 
     {
         return Err("Close the running game before starting another instance.".into());
     }
-    let fast = matches!(
-        request.action,
-        Dashboard
-            | Activity
-            | Artwork
-            | Versions
-            | Loaders
-            | Search
-            | Project
-            | Content
-            | Graphics
-            | Worlds
-            | Logs
-            | Ping
-            | Skins
-            | SkinTexture
-            | Folder
-            | Share
-            | Updates
-    );
+    let live_host = matches!(request.action, Host)
+        && !matches!(
+            request.args["op"].as_str(),
+            Some("start" | "import" | "install")
+        );
+    let fast = live_host
+        || matches!(
+            request.action,
+            Dashboard
+                | Activity
+                | Artwork
+                | Versions
+                | Loaders
+                | Search
+                | Project
+                | Content
+                | Graphics
+                | Worlds
+                | Logs
+                | Ping
+                | Skins
+                | SkinTexture
+                | Folder
+                | Share
+                | Updates
+        );
     #[cfg(debug_assertions)]
     let fast = fast || preview;
     let work = app.state::<Work>();
@@ -842,6 +853,7 @@ mod contracts {
     fn endpoint_names_are_accepted() {
         for op in [
             "dashboard",
+            "host",
             "activity",
             "setActivity",
             "skinDesign",
