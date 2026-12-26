@@ -66,6 +66,9 @@ public final class Catalog {
         for(int i=0;i<10;i++)BY_ID.put(UUID.fromString(Morn.PREFIX+"%04x".formatted(i)),i<8?i:104+i-8);
     }
     static UUID id(int index){return UUID.fromString("6711aa47-ddd3-48b8-8358-927f58bc%04x".formatted(index));}
+    public static Component display(UUID id,Component name){
+        return Badges.display(id,name);
+    }
     public static Component tagged(Component name) {
         if(name==null||name.getString().startsWith("\ue982"))return name;
         var icon=Component.literal("\ue982").withStyle(s->s.withFont(new FontDescription.Resource(FONT))
