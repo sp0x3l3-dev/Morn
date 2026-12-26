@@ -44,8 +44,8 @@ for(const tab of document.querySelectorAll("[data-jump]")){
 }
 const $=id=>document.getElementById(id),w=80,h=128,board=$('design'),g=board.getContext('2d',{willReadFrequently:true})
 function canvas(width,height){const c=document.createElement('canvas');c.width=width;c.height=height;return c}
-const frame=canvas(w,h),ctx=frame.getContext('2d'),model=$('model'),m=model.getContext('2d')
-let past=[],future=[],tool='pen',image=null,drag=null,yaw=.27,turn=null
+const frame=canvas(w,h),ctx=frame.getContext('2d'),model=$('model')
+let past=[],future=[],tool='pen',image=null,drag=null
 const say=s=>$('msg').textContent=s
 const snapshot=()=>g.getImageData(0,0,w,h)
 function refreshHistory(){ $('undo').disabled=!past.length;$('redo').disabled=!future.length }
@@ -71,10 +71,33 @@ function fill(c){g.fillStyle=c;g.fillRect(0,0,w,h)}
 function replace(action){mode('pen');save();action();draw()}
 $('blank').onclick=()=>replace(()=>fill('#090719'))
 $('fill').onclick=()=>replace(()=>fill($('colour').value))
-const logo=new Image()
-logo.onload=()=>{if(!past.length&&!future.length){g.drawImage(logo,0,0);draw()}}
-logo.src='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAACACAYAAACcL+6CAAAE0klEQVR4Xu3ZzWtcVRjH8a5qJmmbpCGpCXkp1SS2TQQF8aVoXVQwUJRWFFQEQbGtVVEsKqgFUcSlCxEpSjfqyj9D0IUbFy7cuxFcFFeK1ZEHeuXm95w79zn3d2cyGX+Lz2bmnOfe8yUv87JnbO9UV5rbgw9IHgUkKSBJAUkKSFJAkgKSFJCkgCQFJCkgSQFJCkhSQJICkhSQpIAkBSQpIEkBSQpIUkCSApIUkKSAJAUkKSBJAUkKSFJAkgKSFJCkgCQFJCkg6X8RcGZirvvs7Q9133/g6e4ja/e55xkjHfC7Zz7odt/8utLjR0+6PblGNuC1V79wwVLeu/9JtzfHSAb85szrLlQvRw4edjOiRjIgBqpz/Y0v3YwoBbwBZ0SNXMDJzqyLE4FzokYu4MrUsosTgXOiRi6gwTgROCNq6APuv+mge6wOxonAGVFDGfCrlSe63c3LTiexNuX31666QL1cuvusmxE1dAFPTR134QrXN95166tgpCq/vXLF7c0xdAExGsL1VabH6/8b/3LxU7cv11AFXByfd8HQz+svu329fL71ogtnTq+286FCOOBfG+9sO8hHC1tuDWN1fMnFqpIbsY6dpTzfzoprqoQC4gUKV5cfc2ubwtl1Hpw86mY0YWfA2Sb6AxIKiMPLzs3yvwo/rJ5zcyNwTi67d5yZO7824KHOnBuM7j2w5vZFnTiw7uZFMb/Kds84D9nZcR+qDXh84rAbnPL9rS+4vXW2pjbdnFxNIk6Pzbg5KXZ23ItaC2hwbx3c3xTOrYP7qww84D+b8cOsdBbc/hR78YyPoY8XT7v5VewecX+VgQc014695Wak4L6UK0tnw79utg6vgezecF8vOxLQ/LT2kptT9u0tz7s9qPy2zX7C8HlU9zbP7gn31NmxgAWcZX5cu+DWoT823nb7mIi4LmrHAz41c9e2WScnb3NrUsb3Trv7ME3+Hto94JqoHQ9o7th35L9Z+FzK+dkT7h4K0b+HxXq7Nj6XYygCmrmxue5852b3eApeH+H6FHubZ9fEx3MNTcCoyCt/g/v6ZSAB79zP/ZoUPll61F27iv2E4f4m6u59IAHt+ZyPolJyPj4q2Fs4nJPD7jlyNrwuaiWgrWPe1+5r8MWRwTlRf954mRQ9Wy+tBTSfLZ5xz9eJflFUBefVsXss9uacrUqrAY19KoNrqjw3e4+7Xq6cv4f4iVHu2VJaD2h+PXbJrUvBfU3h3BS7J9zX5GyoLwENfoeC2vw6oO5tXtU/qaZnK+tbQINrC39vpt+zMnq9zcO1BeZshb4GtH8Q9sFAef3l+VNuXVtsdvladu1e/6SYsxX6GrBsfWLZPdYv0Wu1cbaBBRxGbZxNARNnyjmbAibOlHM2BUycKedsCpg4U87ZFDBxppyzKWDiTDlnU8DEmXLOpoCJM+WcrTagvarHwWXRV/3DqI2z1QY0OLgM1+42eJ7cs4UCfrjwsBtu7HFcu9uwZwsFNPY9QpML7AYYsfjOJCIcsBD5u7BbNTlbdkDZTgFJCkhSQJICkhSQpIAkBSQpIEkBSQpIUkCSApIUkKSAJAUkKSBJAUkKSFJAkgKSFJCkgCQFJCkgSQFJCkhSQJICkhSQpIAkBSQpIEkBSQpIUkCSApIUkKSAJAUk/Qs3sm6KEplc1AAAAABJRU5ErkJggg=='
-$('logo').onclick=()=>replace(()=>g.drawImage(logo,0,0))
+// Each template is the Companion's original PNG. No drawing or recolouring.
+const chosen=Number(new URLSearchParams(location.search).get("cloak"))
+const templates=window.MORN.cloaks.map((name,id)=>{
+ const item=new Image()
+ item.alt=name
+ item.src=texture(id)
+ return item
+})
+const initial=Number.isInteger(chosen)&&templates[chosen]?chosen:0
+let active=initial
+const menu=document.createElement('select')
+menu.setAttribute("aria-label","Locker cloak")
+for(const [id,template] of templates.entries()) menu.add(new Option(template.alt,String(id)))
+menu.value=String(initial)
+$('logo').parentElement.before(menu)
+menu.onchange=()=>{active=Number(menu.value);$('logo').click()}
+$('logo').textContent='Use cloak'
+$('logo').onclick=async()=>{
+ const item=templates[active]
+ try {
+  await item.decode()
+  if(item===templates[active]) replace(()=>g.drawImage(item,0,0))
+ }catch{say("Couldn't open that cloak. Choose another design or import a PNG.")}
+}
+templates[initial].decode().then(()=>{
+ if(!past.length&&!future.length){g.drawImage(templates[initial],0,0);draw()}
+}).catch(()=>{if(!past.length){fill('#090719');draw()}})
 function layout(){
  if(!image)return
  const {src,x,y}=image,scale=Math.min(w/src.width,h/src.height)*Number($('zoom').value)/100
@@ -127,35 +150,30 @@ function paint(k){
  if(style==='shine'){ctx.globalAlpha=.16;ctx.transform(1,0,-.35,1,k*11-30,0);ctx.fillRect(0,0,10,128);ctx.fillRect(14,0,2,128)}
  ctx.restore()
 }
+let player
 function draw(){
  paint(Math.floor(performance.now()/100)%16)
- m.clearRect(0,0,800,980);m.save();m.translate(400,88);m.scale(24,24)
- m.fillStyle='#ff438831';m.beginPath();m.ellipse(0,32.5,12,2.45,0,0,Math.PI*2);m.fill()
- m.strokeStyle='#f8509d';m.lineWidth=.09;m.stroke()
- m.fillStyle='#0007';m.beginPath();m.ellipse(0,32,7,1.4,0,0,Math.PI*2);m.fill()
- const u=Math.cos(yaw),v=Math.sin(yaw)
- function block(x,y,z,a,b,d,base,side,top,cloth=false){
- const i=x*u-z*v,j=y-(x*v+z*u)*.17
- const edge=v>0?a:0
- m.save();m.transform(u,-v*.17,-v,-u*.17,i,j);m.fillStyle=top;m.fillRect(0,0,a,d);m.restore()
- m.save();m.transform(-v,-u*.17,0,1,i+edge*u,j-edge*v*.17);m.fillStyle=side;m.fillRect(0,0,d,b);m.restore()
- m.save();m.transform(u,-v*.17,0,1,i-v*d,j-u*d*.17)
- m.fillStyle=base;m.fillRect(0,0,a,b)
- if(cloth){m.imageSmoothingEnabled=false;m.drawImage(frame,0,0,a,b)}
- m.restore()
+ if(player) player.render()
+ else {
+  const m=model.getContext('2d')
+  m.imageSmoothingEnabled=false
+  m.drawImage(frame,160,106,480,768)
  }
- for(let s of [-4.1,.1]){block(s,20,-2,4,12,4,'#282535','#1d1b29','#53516a');block(s-.1,30,-2.1,4.2,2,4.2,'#ece6ef','#a399b9','#f9f5ff')}
- block(-4,8,-2,8,12,4,'#484455','#252433','#68647b')
- for(let s of [-8,4]){block(s,8,-2,4,12,4,'#454154','#282536','#615b75');block(s,17,-2,4,1,4,'#e44b8a','#9f3566','#ff98b5');block(s,18,-2,4,2,4,'#c89179','#925e55','#c89179')}
- block(-4,0,-4,8,8,8,'#332e43','#231f33','#514963')
- for(let i=0;i<8;i++){const n=[3,2,4,3,4,2,2,3][i];block(i-4,8-n,4,1,n,.03,i%2?'#453c55':'#40384d','#332d43','#494159')}
- block(-5,8,2.3,10,16,.58,'#090719','#0c0915','#4c455f',true)
- m.restore()
 }
-model.onpointerdown=e=>{turn=e.clientX;model.setPointerCapture(e.pointerId)}
-model.onlostpointercapture=()=>turn=null
-model.onpointermove=e=>{if(turn!==null){yaw=Math.max(-1.15,Math.min(1.15,yaw+(e.clientX-turn)*.012));turn=e.clientX;draw()}}
-$('reset').onclick=()=>{yaw=0;draw()};$('effect').onchange=draw
+$('reset').disabled=true
+renderer().then(module=>module.mount(model,frame)).then(p=>{
+ player=p
+ $('reset').disabled=false
+ model.setAttribute('aria-label','Your cape on _sp0x3l_. Drag or use arrow keys to rotate.')
+ draw()
+}).catch(()=>{
+ model.setAttribute('aria-label','Flat cape preview')
+ $('reset').hidden=true
+ document.querySelector('#preview .foot small').textContent="Flat preview · 3D unavailable"
+ draw()
+})
+$('reset').onclick=()=>player?.back()
+$('effect').onchange=draw
 setInterval(()=>{if(!document.hidden&&$('effect').value!=='none')draw()},100)
 const blob=c=>new Promise((ok,fail)=>c.toBlob(b=>b?ok(b):fail(Error('PNG export failed')),'image/png'))
 function download(b,ext){
