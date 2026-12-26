@@ -81,7 +81,7 @@ export function Emotes({ active, select }: { active: number; select: (index: num
       </button>
       {(eligible || enabled) && <div className="box stack">
         <div className="section-line"><b>Morn Companion</b><small>{enabled ? eligible ? "Enabled" : "Inactive" : "Optional"}</small></div>
-        <small>Fabric 26.3 · Open your inventory and select Morn for skins, emotes with sound and coins earned through play. Move while dancing. Sneak or attack to stop.</small>
+        <small>Fabric 26.3 · Click Morn Client in the bottom right of your inventory. Open Locker to try on pets, wings and more, or paint a local cape. Move while dancing. Sneak or attack to stop.</small>
         <small>Shares recent saved skins with this instance at launch. A skin change needs confirmation. Other players may need to rejoin.</small>
         <button className="soft" disabled={blocked} onClick={() => void install(enabled ? "disable" : "companion")}>
           {enabled ? "Disable companion" : "Install emotes + companion"}
