@@ -5,38 +5,6 @@ const main = document.querySelector("main")
 const page = document.body.dataset.page
 const disclaimer =
   "Not an official Minecraft product, not approved by or associated with Mojang or Microsoft."
-const features = [
-  [
-    "M3 7L12 2L21 7L12 12ZM3 12L12 17L21 12M3 17L12 22L21 17",
-    "Separate instances",
-    "Give each game its own mods, settings and worlds. Switch between Vanilla, Fabric, Quilt, Forge and NeoForge.",
-  ],
-  [
-    "M10 18a8 8 0 1 1 0-16a8 8 0 1 1 0 16M16 16L22 22",
-    "Discover on Modrinth",
-    "Install a modpack in its own instance, find compatible releases and roll back mod updates.",
-  ],
-  [
-    "M4 4H20V20H4ZM8 9H9V11H8ZM15 9H16V11H15ZM9 16H15",
-    "Skins and cosmetics",
-    "Try on a skin in 3D. On Fabric 26.3, open the in-game locker to paint a cape and pick a pet.",
-  ],
-  [
-    "M5 6A9 9 0 1 1 3 14M5 2V7H10M12 7V12L16 14",
-    "World backups",
-    "Back up automatically after a clean exit. Restore a world or a whole instance from a local copy.",
-  ],
-  [
-    "M4 3H20V21H4ZM8 8L11 11L8 14M13 15H17",
-    "Local servers",
-    "Run a Vanilla, Fabric or Paper server on this PC. Watch the console, install add-ons and back up the world.",
-  ],
-  [
-    "M12 3V16M7 11L12 16L17 11M4 16V21H20V16",
-    "Verified downloads",
-    "Morn checks file hashes and selects Java for the game version you choose.",
-  ],
-]
 function node(tag, text, parent, cls) {
   const el = document.createElement(tag)
   if (cls) el.className = cls
@@ -53,25 +21,121 @@ function section(title, html) {
   main.innerHTML = `<section class="text"><h1>${title}</h1>${html}</section>`
   return main.firstElementChild
 }
+const menu = document.getElementById("menu")
+function toggleMenu(open) {
+  menu.setAttribute("aria-expanded", String(open))
+  document.getElementById("pages").classList.toggle("open", open)
+}
+menu.onclick = () => toggleMenu(menu.getAttribute("aria-expanded") !== "true")
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && menu.getAttribute("aria-expanded")==="true") {
+    toggleMenu(false)
+    menu.focus()
+  }
+})
+document.addEventListener("click", event => {
+  if (!event.target.closest(".mast")) toggleMenu(false)
+})
+const icon = path => '<svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="'+path+'"/></svg>'
+
+// Small hand-built voxel objects, in isometric projection. One render per page load.
+function voxel(canvas, kind) {
+  const g = canvas.getContext("2d")
+  g.scale(2,2)
+  g.translate(82,81)
+  let seed=162
+  const next = () => (seed=seed*16807%2147483647)/2147483647
+  function face(x,y,z,w,h,dx,dy,sx,sy,tint,pattern) {
+    g.save()
+    g.transform(dx,dy,sx,sy,5*(x-z),2.4*(x+z)-5.5*y)
+    for (let i=0;i<w;i++) for(let j=0;j<h;j++) {
+      const palette=pattern(i,j)
+      if(!palette) continue
+      const colour=palette[Math.floor(next()*palette.length)]
+      g.fillStyle="rgb("+[16,8,0].map(shift=>Math.round(((colour>>shift)&255)*tint)).join(",")+")"
+      g.fillRect(i-.035,j-.035,1.07,1.07)
+    }
+    g.restore()
+  }
+  function cube(x,y,z,w,h,d,top,front,right=front) {
+    face(x,y,z,w,d,5,2.4,-5,2.4,1.14,top)
+    face(x,y,z+d,w,h,5,2.4,0,5.5,.97,front)
+    face(x+w,y,z+d,d,h,5,-2.4,0,5.5,.69,right)
+  }
+  if(kind==="grass") {
+    const turf = [0x8bc94e,0x7ac450,0x91cb49,0x6eb842,0x77be3b]
+    const soil = [0x8a5540,0x84503a,0x774731,0xa56850,0x694035,0x866056]
+    const side = (i,j) => j===0?turf:j<2+Math.floor(3*next())?[0x599630,0x69ac3a,0x6eb836]:soil
+    cube(-6,5,-6,12,12,12,()=>turf,side)
+    const leaf=()=>[0x4c852f,0x72b842]
+    for(const [x,z] of [[-3,0],[2,-3],[2,3]]) {
+      cube(x,8,z,1,3,1,leaf,leaf)
+      cube(x-1,9,z-1,3,1,3,()=>[0xff99bb,0xffafd0,0xffd7e1],()=>[0xff528b,0xf980ae])
+      cube(x,9.6,z,1,1,1,()=>[0xffdf73],()=>[0xff965e])
+    }
+  } else if (kind==="cape") {
+    g.transform(1,-.04,-.15,1,0,0)
+    const dusk=()=>[0x211734,0x241731,0x23162c,0x2b1c3d]
+    const mark=[".........",".......#.","....#....","#..#.#..#","###...###","#.......#","#.......#"]
+    const cloak=(i,j)=> mark[j-4]?.[i-1]==="#"?[0xff287a,0xff388e]:j>=15?[0xe92775,0xff4a93]:j>=12+2*next()?[0x8a1a54,0xaf165b]:dusk()
+    g.scale(1.35,1)
+    cube(-5,8,0,11,16,1,()=>[0xa1549c],cloak,()=>[0x7a3663])
+    cube(-5,8,0,2,1,2,()=>[0xff9bc2],()=>[0xff5099])
+    cube(4,8,0,2,1,2,()=>[0xff9bc2],()=>[0xff5099])
+  } else {
+    const rock=()=>[0x39304d,0x231c38,0x2f2746,0x4a4363]
+    const tile=(i,j)=>i%5===0||j%5===0?[0x241937]:[0x665787,0x52466e,0x554670]
+    cube(-6,-2,-6,12,5,12,tile,(i,j)=>j===2?[0x7756dd,0x9673ed]:rock())
+    const blue=()=>[0x5883ff,0x87c5ff,0x78b5fe,0x5b94ff]
+    cube(-4,0,-4,8,2,8,blue,()=>[0x493599,0x513ca4])
+    const glass=()=>[0x77d7fb,0x95dbff,0x98f6ff,0x83ddff]
+    cube(-3,8,-3,6,8,6,glass,(i,j)=>i===0||i===5||j===0?[0xc6faff]:blue())
+    cube(-2,9,-2,4,1,4,()=>[0xdffbff],glass)
+    cube(-1,10,-1,2,1,2,()=>[0xffffff],()=>[0xdfffff])
+  }
+}
 function home() {
+  const down = icon("M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4")
+  const brush = icon("m8 14 10-11a2.2 2.2 0 0 1 3 3L10 16M3 21c2-2 0-6 4-7 5-1 6 7-4 7Z")
+  const blocks = icon("m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5")
+  const arrow = icon("M4 12h16m-6-6 6 6-6 6")
+  const cards = [
+    ["grass","Instances","Keep your worlds separate, switch loaders and find compatible mods on Modrinth.","Get the launcher","download"],
+    ["cape","Cape Studio","Paint a cape, try an animation and see it on a player before you download it.","Design a cape","cape-studio"],
+    ["crystal","Local servers","Host a Vanilla, Fabric or Paper server on your PC and back up its world.","Hosting guide","support#hosting"],
+  ]
   main.innerHTML = `<section class="hero">
-    <div><div class="intro">Minecraft Java Edition</div><h1>Your worlds.<br><em>Your Morn.</em></h1>
-    <p>An independent, open-source launcher for Minecraft: Java Edition. Keep a survival world, a competitive setup and a modded experiment side by side.</p>
-    <div class="controls"><a class="button primary" href="download.html">Download Morn ↓</a><a class="button repo">View source</a></div></div>
-    <a class="screen" href="home.svg"><img src="home.svg" width="943" height="890" alt="Morn Home with quick launch, instance shortcuts and popular modpacks"></a>
-    </section>
-    <section id="features"><h2>From first install to last save.</h2><div class="grid">${features.map(([path, title, copy]) => `<article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg><h3>${title}</h3><p>${copy}</p></article>`).join("")}</div></section>
-    <section><h2>Inside the launcher</h2><div class="shots">
-      <a href="instances.svg"><img loading="lazy" src="instances.svg" alt="Morn instance library"></a>
-      <a href="settings.svg"><img loading="lazy" src="settings.svg" alt="Morn display settings with Dark, Light and Eye comfort"></a>
-    </div></section>
-    <section><h2>Questions</h2>
+    <div class="wrap">
+      <div class="kicker">${blocks} Minecraft Java Edition</div>
+      <h1>Minecraft,<br><em>your way.</em></h1>
+      <p>Manage mods, switch worlds and design your own cape in Morn, a free, open-source launcher.</p>
+      <div class="controls">
+        <a class="button primary" href="download">${down} Download Morn</a>
+        <a class="button secondary" href="cape-studio">${brush} Cape Studio</a>
+      </div>
+      <span class="availability">Available for Windows, macOS and Linux</span>
+    </div>
+    <a class="scroll" href="#features" aria-label="Explore Morn">${icon("m5 9 7 7 7-7")}</a>
+  </section>
+  <section class="wrap showcase" id="features">
+    <h2>Inside Morn</h2>
+    <div class="grid">${cards.map(([key,name,body,cta,target])=>`
+      <a class="feature ${key}" href="${target}">
+        <div class="art"><canvas aria-hidden="true" data-object="${key}" width="328" height="328"></canvas></div>
+        <div class="copy"><h3>${name}</h3><p>${body}</p><span>${cta} ${arrow}</span></div>
+      </a>`).join("")}
+    </div>
+  </section>
+  <section class="wrap faq"><div><h2>Common questions</h2><a href="support">Visit support ${arrow}</a></div>
+  <div>
+    <details><summary>How do I wear my cape?</summary><p>Open <a href="cape-studio">Cape Studio</a>, export your pack and add the ZIP in Minecraft’s Resource Packs menu. Equip the 2021 Fireworks cloak with Morn Companion on Fabric 26.3. Only you see your custom design.</p></details>
     <details><summary>Do I need to own Minecraft?</summary><p>Yes. Use a Microsoft account with verified Java Edition access. Morn does not include Minecraft, offer cracked accounts or bypass ownership checks.</p></details>
     <details><summary>Where are my worlds?</summary><p>Open Instances, select a game and click the folder icon. Saves live in that instance’s saves folder. Keep a separate copy before changing Minecraft versions.</p></details>
     <details><summary>Can I import a modpack?</summary><p>Use Instances → Import for supported Modrinth packs, CurseForge ZIPs and Prism folders. CurseForge downloads require a local API key. Install only files you trust.</p></details>
     <details><summary>What does it cost?</summary><p>Morn is free. Minecraft ownership, paid servers and other third-party services are separate.</p></details>
     <details><summary>Who makes Morn?</summary><p>Morn is an independent project. ${disclaimer}</p></details>
-    </section>`
+  </div></section>`
+  for (const c of main.querySelectorAll("canvas")) voxel(c,c.dataset.object)
 }
 function numberOf(r) {
   return r.tag_name.match(/\d+\.\d+\.\d+(?:-\d+)?/)?.[0] ?? "0"
@@ -124,7 +188,7 @@ function drawDownloads(root, release) {
     }
   }
   const update = node("p", "Already have Morn? Open Settings → About → Check for updates. ",root,"upgrade")
-  link(update,"What's new", "changelog.html")
+  link(update,"What's new", "changelog")
   const steps = node("div",null,root,"setup")
   node("h2","Your first launch",steps)
   const cards=node("div",null,steps,"grid")
@@ -149,6 +213,26 @@ function drawDownloads(root, release) {
     const row=node("details",null,faq)
     node("summary",q,row)
     node("p",a,row)
+  }
+}
+// GitHub release notes are untrusted text. Format headings, lists and inline
+// emphasis without interpreting HTML, arbitrary URLs or embedded images.
+function drawNotes(card, body) {
+  const notes = node("div", null, card, "notes")
+  let list
+  for (let line of (body || "See the release on GitHub.").split(/\r?\n/)) {
+    line = line.trim()
+    if (!line) { list=null; continue }
+    const bullet = /^[-*] /.test(line)
+    if (bullet) list ??= node("ul", null, notes)
+    else list = null
+    const heading = /^#{1,6} /.test(line)
+    const row = node(bullet ? "li" : heading ? "h3" : "p", null, list || notes)
+    for (const piece of line.replace(/^(?:#{1,6}|[-*]) /,"").split(/(\*\*[^*]+\*\*|`[^`]+`)/g)) {
+      if (piece.startsWith("**") && piece.endsWith("**")) node("strong", piece.slice(2,-2), row)
+      else if (piece.startsWith("`") && piece.endsWith("`")) node("code", piece.slice(1,-1), row)
+      else row.append(piece)
+    }
   }
 }
 async function releases() {
@@ -178,7 +262,7 @@ async function releases() {
         const card = node("article", null, root, "item")
         link(card, r.name || r.tag_name, r.html_url)
         node("small", " · " + new Date(r.published_at).toLocaleDateString(), card)
-        node("div", r.body || "See the release on GitHub.", card, "notes")
+        drawNotes(card,r.body)
       }
       if (!data.length) node("p", "No releases have been published yet.", root)
     } else {
@@ -200,6 +284,7 @@ function privacy() {
   const root = section(
     "Privacy",
     `<p>Morn is maintained by the owner of the GitHub project linked below. This policy covers the launcher and its download site.</p>
+    <h2>Cape Studio</h2><p>Your browser processes images, previews and pack exports locally. The editor does not upload designs or save them to your account. To keep an editable copy, save the PNG before leaving.</p>
     <h2>Files on your device</h2>
     <p>Session history stays on the device and can be paused or cleared in Activity. Equipping a design sends its skin PNG, including any Ears accessories, to Minecraft Services. Players can view the resulting public skin. The launcher stores preferences, public profile details, skin images, game files, backups and recent activity locally. Microsoft refresh credentials use the operating system credential store. Session tokens are held in memory while needed. Sign out in Accounts to remove local sign-in data. Your Microsoft browser session is separate.</p>
     <p>Local files remain until you remove them. Instance deletion moves files to the launcher trash folder. Moving folders leaves a safety copy. Backup counts follow your settings. To remove all local data, sign out, close Morn, then remove its launcher folder, local application data and any copies you made.</p>
@@ -237,6 +322,8 @@ function support() {
   const root = section(
     "Support",
     `<h2>Sign-in</h2><p>Use the Microsoft account that owns Java Edition. If registration is rejected, the launcher’s application ID may still require Mojang approval. Never share sign-in codes.</p>
+    <h2>Custom capes</h2><p>Open <a href="cape-studio">Cape Studio</a> to draw a design, import an image or try the Morn template. Save a PNG for editing and download the ZIP for Minecraft. Follow the three steps below the editor. The pack changes the 2021 Fireworks cloak locally on Fabric 26.3 with Morn Companion.</p>
+    <h2 id="hosting">Host a local server</h2><p>In Morn, choose <b>Servers → Host locally → New server</b>. Select Vanilla, Fabric or Paper, choose a version and create the server. Review the Minecraft EULA before starting it. Once the console shows that the server is ready, launch an instance with the same version. In Minecraft, choose <b>Multiplayer → Direct Connection</b> and enter the local address and port shown by Morn.</p><p>Local servers accept connections from this computer only. Stop the server before restoring a backup or changing add-ons.</p>
     <h2>Game crashes</h2><p>Open Instances, select the instance and choose Logs. Check the first error and the most recent crash report. Back up the instance before making changes. Try Prepare to repair missing downloads.</p>
     <h2>Report an issue</h2><p>Include the Morn version, OS, loader, game version and reproduction steps. Keep private information out of public reports.</p>`,
   )
@@ -246,7 +333,7 @@ if (page === "index") home()
 else if (page === "privacy") privacy()
 else if (page === "terms") terms()
 else if (page === "support") support()
-else void releases()
+else if(page === "download" || page === "changelog") void releases()
 document.querySelectorAll(".repo").forEach((a) => {
   if (git) a.href = git
   else a.hidden = true
