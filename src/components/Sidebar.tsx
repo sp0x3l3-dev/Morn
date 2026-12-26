@@ -1,17 +1,17 @@
-import { Users, Music2, Compass, Download, House, LibraryBig, Plus, Server, Settings, Shirt } from "lucide-react"
+import { ChartNoAxesCombined, Users, Music2, Compass, Download, House, LibraryBig, Plus, Server, Settings, Shirt } from "lucide-react"
 import { useUi, type Page } from "../lib/store"
 import { useDashboard } from "../lib/engine"
 import { Logo } from "./Logo"
 import { InstanceIcon } from "./InstanceIcon"
 
-const primary = [["Home", House], ["Discover", Compass], ["Instances", LibraryBig]] as const
+const primary = [["Home", House], ["Discover", Compass], ["Instances", LibraryBig], ["Activity", ChartNoAxesCombined]] as const
 const tools = [["Friends", Users], ["Servers", Server], ["Music", Music2], ["Skins", Shirt], ["Downloads", Download], ["Settings", Settings]] as const
 
 export function Sidebar() {
   const { page, detail, go, open } = useUi()
   const { data } = useDashboard()
   function link([name, Icon]: readonly [Page, typeof House]) {
-    return <button key={name} aria-label={name} title={name}
+    return <button key={name} aria-label={name} data-hint={name}
       aria-current={page === name ? "page" : undefined} onClick={() => go(name)}>
       <Icon />{name === "Downloads" && data?.job && <i className="activity-dot" />}
     </button>
