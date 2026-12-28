@@ -5,6 +5,8 @@ on:
       - 'companion/locker.json'
       - 'companion/emote-shop.json'
       - 'src/lib/emoteShop*'
+      - 'src/lib/studio.test.tsx'
+      - 'src-tauri/src/engine/companion.rs'
       - 'scripts/locker.mjs'
       - 'src/lib/locker*'
       - 'src/lib/studioStage.ts'
@@ -29,3 +31,12 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+  rust-format:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup component add rustfmt
+      - run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
