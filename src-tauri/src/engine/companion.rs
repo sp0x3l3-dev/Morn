@@ -386,13 +386,19 @@ fn wallet(game: &Path, profile: Uuid, buy: Option<usize>) -> Result<Value> {
         owned |= (1 << PRICES.len()) - 1;
     }
     if let Some(item) = buy {
-        let (price, index, emote) = if let Some((index, offer)) =
-            offers.iter().enumerate().find(|(_, offer)| offer.id == item)
+        let (price, index, emote) = if let Some((index, offer)) = offers
+            .iter()
+            .enumerate()
+            .find(|(_, offer)| offer.id == item)
         {
             (offer.price, index, true)
         } else {
             let index = item.checked_sub(SHOP_START).context("Unknown shop item")?;
-            (*PRICES.get(index).context("Unknown shop item")?, index, false)
+            (
+                *PRICES.get(index).context("Unknown shop item")?,
+                index,
+                false,
+            )
         };
         let unlocks = if emote { &mut emote_owned } else { &mut owned };
         let bit = 1u64 << index;
