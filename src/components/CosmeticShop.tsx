@@ -52,7 +52,6 @@ export function CosmeticShop({wallet,owner,chosen,equipped,blocked,choose,buy,bu
           <small>{group}</small>
           <Thumbnail index={id}/>
           <b>{name}</b>
-          <button className="soft" aria-label={"Preview "+offer.name} onClick={()=>showPreview(previewClip(offer.id))}><Play size={15}/> Preview emote</button>
           {unlocked?<span className="shop-owned"><Check size={13}/>{equipped.includes(id)?"Equipped":"Owned"}</span>
             :wallet&&<span><Coins size={13}/>{wallet.prices[i]} coins</span>}
         </button>
@@ -95,6 +94,7 @@ export function CosmeticShop({wallet,owner,chosen,equipped,blocked,choose,buy,bu
         return <div className="box stack" key={offer.id}>
           <div className="section-line"><b><Sparkles size={15}/> {offer.name}</b><span><Coins size={14}/> {offer.price} coins</span></div>
           <small>{offer.category} · {offer.description}</small>
+          <button className="soft" aria-label={"Preview "+offer.name} onClick={()=>showPreview(previewClip(offer.id))}><Play size={15}/> Preview emote</button>
           {unlocked?<span className="shop-owned"><Check size={14}/> Owned · Press B in game</span>:
             <button className="primary" disabled={blocked||!wallet||missing>0} onClick={()=>buyEmote(offer.id)}>
               {!wallet?"Sign in to unlock":missing>0?"Earn "+missing+" more coins":"Unlock for "+offer.price+" coins"}
