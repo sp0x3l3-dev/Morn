@@ -1,9 +1,7 @@
-## Morn 0.9.17 — Originals locker
+## Morn 0.9.18 — Premium emotes
 
-- 48 new free cosmetics, for a total of 90 items across eight categories.
-- Six coordinated collections: Aurora, Ember, Meadow, Orbit, Dusk and Tide. Equip seven matching items with one click in the launcher's Bundles category.
-- Animated wings, cloth capes, floating pets and companions, orbiting auras, and suits that follow the player’s limbs.
-- Existing outfits, owner banner, four paid shop items and wallet purchases retain their original IDs. New cosmetics do not cost coins.
-- The original emote pack from 0.9.16 remains available.
+Four new original premium emotes are available in the launcher under **Skins → Shop**: Lantern sway (100 coins), Meteor cheer (125), Clockwork hop (175), and Prism spell (200). The original eight emotes remain free.
 
-Enable Morn Companion under **Skins → In game** on Fabric 26.3 with Fabric API 0.170.x. Restart Minecraft after updating. Cosmetics and emotes render locally; multiplayer synchronization is not included. Full live gameplay verification is pending.
+Earn Morn Coins in game, close Minecraft, then buy an emote in the shop for the same Fabric 26.3 instance and Minecraft profile. Once unlocked, restart Minecraft and press **B** to play it. Every profile pays the listed coin price for premium emotes; existing cosmetic purchases and balances are retained.
+
+All 90 cosmetics remain available. Cosmetics and emotes render locally; multiplayer synchronization is not included. The shop uses earned virtual coins, not real money.

@@ -1,5 +1,6 @@
-import { Check, Coins, RotateCcw, ShoppingBag } from "lucide-react"
+import { Check, Coins, RotateCcw, ShoppingBag, Music, Sparkles } from "lucide-react"
 import { closet, ownsItem, shopStart, shopEnd } from "../lib/locker"
+import { paidEmotes, ownsEmote } from "../lib/emoteShop"
 import type { Shop } from "../lib/engine"
 import { Thumbnail } from "./Cosmetics"
 
@@ -11,6 +12,7 @@ type ShopProps = {
   blocked: boolean
   choose: (id:number) => void
   buy: () => void
+  buyEmote: (id:number) => void
   equip: () => void
 }
 
@@ -21,7 +23,7 @@ const details = [
   "Layered feathers that move with your shoulders."
 ]
 
-export function CosmeticShop({wallet,owner,chosen,equipped,blocked,choose,buy,equip}:ShopProps) {
+export function CosmeticShop({wallet,owner,chosen,equipped,blocked,choose,buy,buyEmote,equip}:ShopProps) {
   const index=chosen-shopStart
   const selected=closet[chosen]
   const owned=ownsItem(chosen,owner,wallet?.owned)
@@ -56,6 +58,21 @@ export function CosmeticShop({wallet,owner,chosen,equipped,blocked,choose,buy,eq
           {shortfall>0?"Earn "+shortfall+" more coins":"Unlock for "+price+" coins"}
         </button>}
     </div>:<small>Pick an item to try it on. Drag your character to see it from every angle.</small>}
-    <small>{owner?"All items are unlocked for your owner profile.":"Earn coins as you play with Morn Companion. Your balance and purchases stay with this profile in the selected instance."}</small>
+    <div className="section-line"><h3><Music size={17}/> Premium emotes</h3><small>8 free emotes in game</small></div>
+    <div className="stack">
+      {paidEmotes.map(offer=>{
+        const unlocked=ownsEmote(offer.id,wallet?.emoteOwned)
+        const missing=Math.max(0,offer.price-(wallet?.coins??0))
+        return <div className="box stack" key={offer.id}>
+          <div className="section-line"><b><Sparkles size={15}/> {offer.name}</b><span><Coins size={14}/> {offer.price} coins</span></div>
+          <small>{offer.description}</small>
+          {unlocked?<span className="shop-owned"><Check size={14}/> Owned · Press B in game</span>:
+            <button className="primary" disabled={blocked||!wallet||missing>0} onClick={()=>buyEmote(offer.id)}>
+              {!wallet?"Sign in to unlock":missing>0?"Earn "+missing+" more coins":"Unlock for "+offer.price+" coins"}
+            </button>}
+        </div>
+      })}
+    </div>
+    <small>Earn coins as you play with Morn Companion. Purchases stay with this Minecraft profile and instance. Premium emotes require coins for every profile.</small>
   </section>
 }

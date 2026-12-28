@@ -99,11 +99,14 @@ it("rejects stale, non-chat and malformed invitations", () => {
 describe("Cosmetic shop", () => {
   it("shows all four models and only offers purchases with a loaded wallet",async()=>{
     const { CosmeticShop } = await import("../components/CosmeticShop")
-    const props={owner:false,chosen:41,equipped:[],blocked:false,buy:vi.fn(),choose:vi.fn(),equip:vi.fn()}
-    const wallet={owned:0,coins:50,prices:[50,75,100,150]}
+    const props={owner:false,chosen:41,equipped:[],blocked:false,buy:vi.fn(),buyEmote:vi.fn(),choose:vi.fn(),equip:vi.fn()}
+    const wallet={owned:0,coins:50,prices:[50,75,100,150],emoteOwned:0}
     const guest=renderToStaticMarkup(<CosmeticShop {...props} wallet={undefined}/>)
     for(const name of ["Glacier horns","Solar shades","Tuxedo kitten","Seraph wings"])expect(guest).toContain(name)
     expect(guest).not.toContain("Unlock for")
+    for(const name of ["Lantern sway","Meteor cheer","Clockwork hop","Prism spell"])expect(guest).toContain(name)
+    expect(renderToStaticMarkup(<CosmeticShop {...props} wallet={{...wallet,coins:200}} owner/>)).toContain("Unlock for 200 coins")
+    expect(renderToStaticMarkup(<CosmeticShop {...props} wallet={{...wallet,emoteOwned:1}}/>)).toContain("Owned · Press B in game")
     const short=renderToStaticMarkup(<CosmeticShop {...props} wallet={wallet}/>)
     expect(short).toContain("Earn 100 more coins")
     expect(short).toContain("disabled")

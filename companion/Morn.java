@@ -32,13 +32,14 @@ public final class Morn implements ClientModInitializer {
     static final class Wallet {
         int coins = 50, purchases, active;
         boolean horns, wings, mute, hideInventory, hideBadge;
-        int colours=1, accent, shopUnlocks;
+        int colours=1, accent, shopUnlocks, emoteUnlocks;
         boolean hideCosmetics;
         boolean classicMenus, instantMotion;
         int head, specs, back, pet, banner, dye;
         String pixels = "";
         void normalize() {
             accent=Math.floorMod(accent,Style.ACCENTS.length);
+            emoteUnlocks=Math.max(0,emoteUnlocks);
             head=Math.floorMod(head,4);
             specs=Math.floorMod(specs,4);
             back=Math.floorMod(back,3);

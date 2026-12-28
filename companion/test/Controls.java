@@ -48,6 +48,11 @@ public final class Controls {
         Morn.creator=false;
         check(purchased.dressed().gear().length==1);
         wallet.shopUnlocks=5;
+        check(EmoteShop.owns(EmoteMotion.CLIPS[0],0));
+        check(!EmoteShop.owns(EmoteMotion.CLIPS[8],0));
+        check(EmoteShop.owns(EmoteMotion.CLIPS[8],1));
+        check(!EmoteShop.owns(EmoteMotion.CLIPS[9],1));
+        check(EmoteShop.price(EmoteMotion.CLIPS[8])==100);
         check(purchased.dressed().has(38)&&purchased.dressed().has(40)&&!purchased.dressed().has(39));
         for(int i=0;i<299;i++)check(!wallet.earn());
         check(wallet.earn()&&wallet.coins==175);
