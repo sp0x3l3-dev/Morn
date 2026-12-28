@@ -1,7 +1,9 @@
-## Morn 0.9.18 — Premium emotes
+## Morn 0.9.19 — Emote mega pack
 
-Four new original premium emotes are available in the launcher under **Skins → Shop**: Lantern sway (100 coins), Meteor cheer (125), Clockwork hop (175), and Prism spell (200). The original eight emotes remain free.
+- 24 new original premium emotes, 28 premium offers total and 36 emotes including the eight free ones.
+- Dances, gestures, prop performances (notebook, mug, microphone, drum, bubble wand, flag and crystal) and new snow, firefly, ribbon, halo and galaxy particle patterns.
+- Search and filter the launcher shop by category or locked items. The in-game B menu now has four pages.
+- Prices range from 60 to 300 earned Morn Coins. Previous offer IDs, prices, unlocks and balances stay intact.
+- Close Minecraft before purchasing and restart to play the unlocks. Enable Morn Companion for Fabric 26.3. Existing cosmetics remain available.
 
-Earn Morn Coins in game, close Minecraft, then buy an emote in the shop for the same Fabric 26.3 instance and Minecraft profile. Once unlocked, restart Minecraft and press **B** to play it. Every profile pays the listed coin price for premium emotes; existing cosmetic purchases and balances are retained.
-
-All 90 cosmetics remain available. Cosmetics and emotes render locally; multiplayer synchronization is not included. The shop uses earned virtual coins, not real money.
+Emotes use original choreography, native sound cues and the existing original Morn music loop. Cosmetics and emotes render locally; multiplayer synchronization and live gameplay verification are not included.
