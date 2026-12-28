@@ -50,13 +50,13 @@ public final class Emotes {
         if(clip.loop() && age>0 && age%160==0 && !Morn.wallet.mute)startMusic(mc);
         age++;
     }
+    private static boolean canStart(Minecraft mc){
+        return mc.player!=null && mc.level!=null && mc.player.isAlive() && mc.player.onGround()
+            && !mc.player.isPassenger() && !mc.player.isSpectator() && mc.player.getMainHandItem().isEmpty();
+    }
     static void begin(Minecraft mc,Clip next){
         stop(mc);
-        if(mc.player==null || mc.level==null || !mc.player.onGround() || mc.player.isPassenger()
-            || mc.player.isSpectator() || !mc.player.getMainHandItem().isEmpty()){
-            if(mc.player!=null)mc.player.displayClientMessage(Component.literal("Stand still with an empty main hand to emote."),true);
-            return;
-        }
+        if(!canStart(mc))return;
         clip=next;age=0;level=mc.level;entityId=mc.player.getId();
         x=mc.player.getX();y=mc.player.getY();z=mc.player.getZ();
         previousCamera=mc.options.getCameraType();
@@ -94,6 +94,7 @@ public final class Emotes {
         model.leftLeg.xRot+=p[10]*weight;model.leftLeg.zRot+=p[11]*weight;
     }
     static final class Menu extends Screen {
+        private String hint="Choose a move • B or movement stops playback";
         Menu(){super(Component.literal("Morn Emotes"));}
         @Override public boolean isPauseScreen(){return false;}
         @Override protected void init(){
@@ -101,6 +102,7 @@ public final class Emotes {
             for(int i=0;i<CLIPS.length;i++){
                 Clip c=CLIPS[i];
                 addRenderableWidget(Button.builder(Component.literal(c.name()+(c.loop()?" • Loop":"")),b->{
+                    if(!canStart(minecraft)){hint="Stand on solid ground with an empty main hand.";return;}
                     minecraft.gui.setScreen(null);begin(minecraft,c);
                 }).bounds(left+(i%2)*128,top+(i/2)*24,124,22).build());
             }
@@ -114,7 +116,7 @@ public final class Emotes {
             Style.round(g,x-136,y-96,272,166,8,0xf811131c);
             Morn.logo(g,x-124,y-92);
             g.centeredText(font,"Morn Emotes",x,y-86,0xffff75a7);
-            g.centeredText(font,"Choose a move • B or movement stops playback",x,y-77,0xffbac0d1);
+            g.centeredText(font,hint,x,y-77,0xffbac0d1);
             super.extractRenderState(g,mx,my,dt);
         }
     }
