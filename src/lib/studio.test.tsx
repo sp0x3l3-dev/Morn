@@ -31,10 +31,10 @@ describe("3D wardrobe", () => {
     expect(result.match(/<canvas/g)).toHaveLength(1)
     client.clear()
   })
-  it("has four distinct poses with working limb and cape transforms", () => {
+  it("has distinct idle and walking poses with working limb and cape transforms", () => {
     const model = new PlayerObject()
     const poses = motions.map(mode => samplePose(mode, .4))
-    expect(new Set(poses.map(p => [p.rightLift, p.armX, p.legX].join(",")))).toHaveLength(4)
+    expect(new Set(poses.map(p => [p.rightLift, p.armX, p.legX].join(",")))).toHaveLength(2)
     for (const p of poses) {
       posePlayer(model, p, 1)
       model.updateMatrixWorld(true)
@@ -94,4 +94,21 @@ it("rejects stale, non-chat and malformed invitations", () => {
   expect(readInvite(code()).ticket).toBe(ticket)
   for(const input of [code(valid,1),code(valid+"m=video 81\r\n"),code(""),"morn-chat-v1.?","x".repeat(50000)])
     expect(()=>readInvite(input)).toThrow()
+})
+
+describe("Cosmetic shop", () => {
+  it("shows all four models and only offers purchases with a loaded wallet",async()=>{
+    const { CosmeticShop } = await import("../components/CosmeticShop")
+    const props={owner:false,chosen:41,equipped:[],blocked:false,buy:vi.fn(),choose:vi.fn(),equip:vi.fn()}
+    const wallet={owned:0,coins:50,prices:[50,75,100,150]}
+    const guest=renderToStaticMarkup(<CosmeticShop {...props} wallet={undefined}/>)
+    for(const name of ["Glacier horns","Solar shades","Tuxedo kitten","Seraph wings"])expect(guest).toContain(name)
+    expect(guest).not.toContain("Unlock for")
+    const short=renderToStaticMarkup(<CosmeticShop {...props} wallet={wallet}/>)
+    expect(short).toContain("Earn 100 more coins")
+    expect(short).toContain("disabled")
+    expect(renderToStaticMarkup(<CosmeticShop {...props} wallet={wallet} chosen={38}/>)).toContain("Unlock for 50 coins")
+    expect(renderToStaticMarkup(<CosmeticShop {...props} wallet={wallet} owner/>)).toContain(">Equip<")
+    expect(renderToStaticMarkup(<CosmeticShop {...props} wallet={{...wallet,owned:8}} equipped={[41]}/>)).toContain(">Unequip<")
+  })
 })

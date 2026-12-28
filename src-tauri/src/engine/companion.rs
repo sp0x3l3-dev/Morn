@@ -1,88 +1,7 @@
 use super::*;
 use std::io::Write;
 
-const PROJECT: &str = "pZ2wrerK";
-#[derive(Deserialize)]
-struct Dance {
-    name: String,
-    slug: String,
-    // Tick, right and left arm pitch/roll, head pitch/yaw and both leg pitches.
-    poses: Vec<[i32; 9]>,
-}
-fn files() -> Result<Vec<(String, Vec<u8>)>> {
-    let catalog: Vec<Dance> = serde_json::from_str(include_str!("../../emotes.json"))?;
-    let mut output = Vec::with_capacity(catalog.len());
-    for (index, dance) in catalog.into_iter().enumerate() {
-        let end = dance.poses.last().context("Emote has no poses")?[0];
-        let mut moves = Vec::new();
-        for [tick, rp, rr, lp, lr, hp, hy, right, left] in dance.poses {
-            for (part, pitch, roll, yaw) in [
-                ("rightArm", rp, rr, 0),
-                ("leftArm", lp, lr, 0),
-                ("head", hp, 0, hy),
-                ("rightLeg", right, 0, 0),
-                ("leftLeg", left, 0, 0),
-            ] {
-                moves.push(json!({
-                    "tick": tick, "easing": "EASEINOUTQUAD", "turn": 0,
-                    (part): {"pitch": pitch, "roll": roll, "yaw": yaw}
-                }));
-            }
-        }
-        let data = json!({
-            "version": 2,
-            "name": format!("Morn · {}", dance.name),
-            "author": "sp0x3l",
-            "description": "Morn emotes",
-            "uuid": format!("6711aa47-ddd3-48b8-8358-927f58bb{index:04x}"),
-            "emote": {
-                "degrees": true, "isLoop": true, "beginTick": 0, "endTick": end,
-                "returnTick": 0, "stopTick": end + 5, "previewTick": end / 2, "moves": moves
-            }
-        });
-        let filename = format!("morn-{}.json", identifier(&dance.slug)?);
-        output.push((filename, serde_json::to_vec(&data)?));
-    }
-    Ok(output)
-}
-
-type Pending = Vec<(tempfile::NamedTempFile, PathBuf)>;
-
-fn prepare_pack(game: &Path) -> Result<Pending> {
-    let path = directory(safe(game, "emotes")?)?;
-    let mut pending = Vec::new();
-    for (name, bytes) in files()? {
-        let file = safe(&path, &name)?;
-        if file.try_exists()? {
-            ensure!(
-                fs::metadata(&file)?.len() == bytes.len() as u64 && fs::read(&file)? == bytes,
-                "{name} has been customized. Rename it before adding the Morn pack."
-            );
-            continue;
-        }
-        let mut tmp = tempfile::NamedTempFile::new_in(&path)?;
-        tmp.write_all(&bytes)?;
-        pending.push((tmp, file));
-    }
-    Ok(pending)
-}
-
-fn commit_pack(pending: Pending) -> Result<usize> {
-    let mut added = Vec::new();
-    for (tmp, destination) in pending {
-        if let Err(e) = tmp.persist_noclobber(&destination) {
-            for file in added {
-                let _ = fs::remove_file(file);
-            }
-            return Err(e.error.into());
-        }
-        added.push(destination);
-    }
-    Ok(added.len())
-}
-
 const API: &str = "P7dR8mSH";
-const ANIMATOR: &str = "ha1mEyJS";
 
 pub(super) fn enabled(db: &Connection) -> Result<Vec<String>> {
     let mut query =
@@ -121,10 +40,7 @@ fn components(dir: &Path) -> Result<std::collections::HashMap<String, String>> {
             continue;
         };
         let id = meta["id"].as_str().unwrap_or("");
-        if matches!(
-            id,
-            "fabric-api" | "emotecraft" | "player_animation_library" | "morn_companion"
-        ) {
+        if matches!(id, "fabric-api" | "morn_companion") {
             ensure!(
                 found
                     .insert(id.to_owned(), string(&meta, "version")?.to_owned())
@@ -141,16 +57,14 @@ fn compatible(mods: &std::collections::HashMap<String, String>) -> Result<()> {
         !mods.contains_key("morn_companion"),
         "Remove the extra Morn Companion JAR from mods first."
     );
-    for (id, version) in [
-        ("fabric-api", "0.170."),
-        ("emotecraft", "3.6."),
-        ("player_animation_library", "1.3."),
-    ] {
-        let actual = mods.get(id).with_context(|| {
-            format!("Enable {id} in Content or disable Morn Companion in Skins → Emotes.")
-        })?;
-        ensure!(actual.starts_with(version), "Morn Companion needs {id} {version}x. Found {actual}. Disable the companion in Skins → Emotes to play without it.");
-    }
+
+    let api = mods
+        .get("fabric-api")
+        .context("Enable Fabric API in Content or disable Morn Companion in Skins → In game.")?;
+    ensure!(
+        api.starts_with("0.170."),
+        "Morn Companion needs Fabric API 0.170.x for 26.3. Found {api}."
+    );
     Ok(())
 }
 
@@ -260,92 +174,43 @@ pub fn install(c: &Context, i: &mut Instance, args: &Value) -> Result<Value> {
         c.db.execute("DELETE FROM settings WHERE key=?1", [key])?;
         return Ok(json!(0));
     }
-    let companion = args["companion"] == true;
     ensure!(
-        !companion || supported(i),
+        supported(i),
         "Choose Fabric 26.3 with loader 0.19.5 or later."
     );
-    ensure!(i.loader != "Vanilla", "Emotes need a modded instance.");
     let dir = c.dir(i)?;
-    // Validate the whole pack before installing dependencies. Conflicting
-    // custom files can stop this operation without changing installed mods.
-    let pending = prepare_pack(&dir)?;
-    let map = content::index(&dir)?;
-    if let Some(e) = map.get(PROJECT) {
+    let mods = components(&dir)?;
+    ensure!(
+        !mods.contains_key("morn_companion"),
+        "Disable the standalone Morn Companion JAR in Content first."
+    );
+    if !mods.contains_key("fabric-api") {
         ensure!(
-            e.kind == "mod" && e.path.ends_with(".jar"),
-            "Enable Emotecraft in Content first."
+            !content::index(&dir)?.contains_key(API),
+            "Enable or repair Fabric API in Content first."
         );
-        let jar = safe(&dir, &e.path)?;
-        ensure!(
-            jar.is_file() && net::digest(&jar, 128)?.eq_ignore_ascii_case(&e.hash),
-            "Repair Emotecraft in Content first."
-        );
-    } else {
-        let local = content::scan(&dir)?
-            .into_iter()
-            .any(|p| p.to_lowercase().starts_with("mods/emotecraft") && p.ends_with(".jar"));
-        ensure!(
-            !local,
-            "A local Emotecraft file is already installed. Use Sync mods to identify it first."
-        );
-        install_project(c, i, PROJECT)?;
+        install_project(c, i, API)?;
     }
-    if companion {
-        for (id, project) in [("fabric-api", API), ("player_animation_library", ANIMATOR)] {
-            if !components(&dir)?.contains_key(id) {
-                ensure!(
-                    !content::index(&dir)?.contains_key(project),
-                    "Enable or repair {id} in Content first."
-                );
-                install_project(c, i, project)?;
-            }
-        }
-        compatible(&components(&dir)?)?;
-    }
+    compatible(&components(&dir)?)?;
     c.job.check()?;
-    let count = commit_pack(pending)?;
-    if companion {
-        c.db.execute(
-            "INSERT OR REPLACE INTO settings(key,value) VALUES (?1,'1')",
-            [key],
-        )?;
-    }
-    Ok(json!(count))
+    c.db.execute(
+        "INSERT OR REPLACE INTO settings(key,value) VALUES (?1,'1')",
+        [key],
+    )?;
+    Ok(json!(1))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn write_pack(game: &Path) -> Result<usize> {
-        commit_pack(prepare_pack(game)?)
-    }
 
     #[test]
-    fn creates_eight_readable_emotes_without_overwriting_custom_files() -> Result<()> {
-        let dir = tempfile::tempdir()?;
-        assert_eq!(write_pack(dir.path())?, 8);
-        assert_eq!(write_pack(dir.path())?, 0);
-        let mut ids = std::collections::HashSet::new();
-        for (name, _) in files()? {
-            let value = read_json(&dir.path().join("emotes").join(name))?;
-            assert!(ids.insert(Uuid::parse_str(string(&value, "uuid")?)?));
-            let motion = &value["emote"];
-            let keys = items(&motion["moves"]);
-            assert!(keys.len() >= 15);
-            assert_eq!(keys.last().unwrap()["tick"], motion["endTick"]);
-            assert!(keys
-                .windows(2)
-                .all(|pair| pair[0]["tick"].as_i64() <= pair[1]["tick"].as_i64()));
-        }
-        let first = dir.path().join("emotes/morn-salute.json");
-        fs::remove_file(&first)?;
-        let edited = dir.path().join("emotes/morn-cheer.json");
-        fs::write(&edited, b"edited")?;
-        assert!(write_pack(dir.path()).is_err());
-        assert!(!first.exists());
-        assert_eq!(fs::read(edited)?, b"edited");
-        Ok(())
+    fn only_fabric_api_is_required() {
+        let mut mods =
+            std::collections::HashMap::from([("fabric-api".into(), "0.170.0+26.3".into())]);
+        assert!(compatible(&mods).is_ok());
+        mods.insert("morn_companion".into(), "manual".into());
+        assert!(compatible(&mods).is_err());
     }
 
     #[test]
@@ -386,17 +251,14 @@ mod tests {
         let meta: Value = serde_json::from_reader(jar.by_name("fabric.mod.json")?)?;
         assert_eq!(meta["id"], "morn_companion");
         assert_eq!(meta["depends"]["minecraft"], "26.3");
+        assert!(meta["depends"].get("emotecraft").is_none());
+        assert!(jar.by_name("assets/morn/dances.json").is_err());
         for file in [
             "app/morn/client/Morn.class",
-            "app/morn/hooks/MotionMixin.class",
+            "app/morn/hooks/HudMixin.class",
+            "app/morn/hooks/ButtonMixin.class",
+            "app/morn/hooks/LandscapeMixin.class",
             "assets/morn/forms.bin",
-            "assets/morn/bonus1.json",
-            "assets/morn/tracks.json",
-            "assets/morn/sounds.json",
-            "assets/morn/sounds/pulse.ogg",
-            "assets/morn/sounds/groove.ogg",
-            "assets/morn/sounds/drums.ogg",
-            "assets/morn/sounds/keys.ogg",
             "assets/morn/textures/cloth16.png",
             "assets/morn/textures/cloth17.png",
         ] {
@@ -404,35 +266,6 @@ mod tests {
         }
         Ok(())
     }
-}
-
-// The companion snapshots the live registry. The index is a display cache,
-// never a source of paths, audio, animation code, or persistent slot numbers.
-fn installed_emotes(game: &Path) -> Result<Vec<Value>> {
-    #[derive(Deserialize)]
-    struct Entry {
-        id: String,
-        name: String,
-    }
-    let path = safe(game, "config/morn/installed-emotes.json")?;
-    let bytes = net::data(fs::File::open(path)?, 4 << 20)?;
-    let entries: Vec<Entry> = serde_json::from_slice(&bytes)?;
-    let mut seen = std::collections::HashSet::new();
-    let mut out = Vec::new();
-    for entry in entries {
-        let Ok(id) = Uuid::parse_str(&entry.id) else {
-            continue;
-        };
-        let name = entry.name.trim();
-        if !name.is_empty()
-            && name.chars().count() <= 72
-            && !name.chars().any(char::is_control)
-            && seen.insert(id)
-        {
-            out.push(json!({"id":id.to_string(),"name":name}));
-        }
-    }
-    Ok(out)
 }
 
 pub(super) fn locker(game: &Path, save: Option<&Value>) -> Result<Value> {
@@ -454,11 +287,11 @@ pub(super) fn locker(game: &Path, save: Option<&Value>) -> Result<Value> {
     for n in &gear {
         let slot = match n {
             0..=13 | 30 | 31 => "back",
-            14..=21 => "band",
-            22..=29 => "mask",
-            32 => "wings",
+            14..=21 | 38 => "band",
+            22..=29 | 39 => "mask",
+            32 | 41 => "wings",
             33 => "neck",
-            34..=36 => "pet",
+            34..=36 | 40 => "pet",
             _ => bail!("Invalid locker item."),
         };
         ensure!(occupied.insert(slot), "Pick one item per slot.");
@@ -471,11 +304,11 @@ pub(super) fn locker(game: &Path, save: Option<&Value>) -> Result<Value> {
     for id in pins.iter().flatten() {
         ensure!(
             Uuid::parse_str(id)?.to_string() == *id,
-            "Invalid Emotecraft slot."
+            "Invalid saved slot."
         );
     }
     let banner = fit["banner"].as_bool().unwrap_or(false);
-    let mut clean = json!({"wheel":wheel,"gear":gear,"pins":pins,"banner":banner});
+    let clean = json!({"wheel":wheel,"gear":gear,"pins":pins,"banner":banner});
     if save.is_some() {
         let dir = directory(safe(game, "config/morn")?)?;
         let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
@@ -483,38 +316,7 @@ pub(super) fn locker(game: &Path, save: Option<&Value>) -> Result<Value> {
         tmp.as_file().sync_all()?;
         tmp.persist(path)?;
     }
-    clean["installed"] = json!(installed_emotes(game).unwrap_or_default());
     Ok(clean)
-}
-
-#[test]
-fn installed_emotes_are_optional_and_local_to_the_instance() -> Result<()> {
-    let dir = tempfile::tempdir()?;
-    let game = dir.path();
-    let cfg = directory(game.join("config/morn"))?;
-    let path = cfg.join("installed-emotes.json");
-    let id = Uuid::new_v4().to_string();
-    let imported = json!({"id":id,"name":"Turn"});
-    fs::write(
-        &path,
-        serde_json::to_vec(&json!([imported,imported,{"id":"bad","name":"ignore"}]))?,
-    )?;
-    let mut fit = locker(game, None)?;
-    assert_eq!(fit["installed"], json!([imported]));
-    fit["pins"][3] = json!(id);
-    fit["banner"] = json!(true);
-    locker(game, Some(&fit))?;
-    assert_eq!(locker(game, None)?, fit);
-    assert!(read_json(&cfg.join("studio.json"))?
-        .get("installed")
-        .is_none());
-    fs::write(path, b"incomplete")?;
-    let mut empty = locker(game, None)?;
-    assert_eq!(empty["installed"], json!([]));
-    assert_eq!(empty["pins"][3], id);
-    empty["pins"][3] = json!("invalid");
-    assert!(locker(game, Some(&empty)).is_err());
-    Ok(())
 }
 
 #[test]
@@ -532,5 +334,126 @@ fn saved_locker_rejects_conflicts_and_preserves_the_previous_outfit() -> Result<
     invalid["wheel"][4] = json!(176);
     assert!(locker(dir.path(), Some(&invalid)).is_err());
     assert_eq!(locker(dir.path(), None)?, fit);
+    Ok(())
+}
+// Stable catalogue IDs. Purchases are local to one Minecraft profile and instance.
+// Prices never come from the webview. The engine's job gate serialises writes with play.
+const SHOP_START: usize = 38;
+const PRICES: [u64; 4] = [50, 75, 100, 150];
+
+fn wallet(game: &Path, profile: Uuid, buy: Option<usize>) -> Result<Value> {
+    let path = safe(game, &format!("config/morn/{profile}.json"))?;
+    let mut record: Value = if path.try_exists()? {
+        serde_json::from_slice(&net::data(fs::File::open(&path)?, 16384)?)?
+    } else {
+        json!({})
+    };
+    ensure!(record.is_object(), "Invalid Morn wallet");
+    let number = |name: &str, default: u64| -> Result<u64> {
+        record.get(name).map_or(Ok(default), |value| {
+            value.as_u64().context("Invalid Morn wallet")
+        })
+    };
+    let mut coins = number("coins", 50)?;
+    let mut owned = number("shopUnlocks", 0)?;
+    ensure!(
+        coins <= 999999 && owned <= i32::MAX as u64,
+        "Invalid Morn wallet"
+    );
+    if profile.simple().to_string() == auth::OWNER {
+        owned |= (1 << PRICES.len()) - 1;
+    }
+    if let Some(item) = buy {
+        let index = item.checked_sub(SHOP_START).context("Unknown shop item")?;
+        let price = *PRICES.get(index).context("Unknown shop item")?;
+        let bit = 1u64 << index;
+        if owned & bit == 0 {
+            coins = coins
+                .checked_sub(price)
+                .context("You need more coins for this item.")?;
+            owned |= bit;
+            record["coins"] = json!(coins);
+            record["shopUnlocks"] = json!(owned);
+            let data = serde_json::to_vec(&record)?;
+            ensure!(data.len() <= 16384, "Wallet too large");
+            let mut tmp = tempfile::NamedTempFile::new_in(directory(safe(game, "config/morn")?)?)?;
+            tmp.write_all(&data)?;
+            tmp.as_file().sync_all()?;
+            tmp.persist(path)?;
+        }
+    }
+    Ok(json!({"coins":coins,"owned":owned,"prices":PRICES}))
+}
+
+pub(super) fn shop(c: &Context, game: &Path, args: &Value, buy: bool) -> Result<Value> {
+    let view = tauri::async_runtime::block_on(auth::auth_state(c.app.clone()))
+        .map_err(|_| anyhow!("Cannot read accounts"))?;
+    let player = view
+        .accounts
+        .into_iter()
+        .find(|p| p.active && p.signed_in && !p.removing)
+        .context("Sign in to your Minecraft profile first.")?;
+    ensure!(
+        args["account"] == player.profile.id,
+        "Account changed. Reopen the shop."
+    );
+    let item = if buy {
+        Some(serde_json::from_value::<usize>(args["item"].clone())?)
+    } else {
+        None
+    };
+    wallet(game, Uuid::parse_str(&player.profile.id)?, item)
+}
+
+pub(super) fn save_outfit(c: &Context, game: &Path, args: &Value) -> Result<Value> {
+    let gear: Vec<usize> = serde_json::from_value(args["gear"].clone())?;
+    if gear.iter().any(|&n| n >= SHOP_START) {
+        let owned = shop(c, game, args, false)?["owned"]
+            .as_u64()
+            .context("Invalid wallet")?;
+        for id in gear.into_iter().filter(|&n| n >= SHOP_START) {
+            let index = id - SHOP_START;
+            ensure!(
+                index < PRICES.len() && owned & (1 << index) != 0,
+                "Unlock this item in the shop first."
+            );
+        }
+    }
+    locker(game, Some(args))
+}
+
+#[test]
+fn purchases_are_atomic_idempotent_and_profile_bound() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let root = tmp.path();
+    let a = Uuid::new_v4();
+    let b = Uuid::new_v4();
+    let path = directory(root.join("config/morn"))?.join(format!("{a}.json"));
+    let initial = wallet(root, a, None)?;
+    assert_eq!(initial["coins"], 50);
+    assert!(!path.exists());
+    fs::write(
+        &path,
+        br#"{"coins":230,"active":29,"hideBadge":true,"colours":2}"#,
+    )?;
+    let once = wallet(root, a, Some(40))?;
+    assert_eq!(once["coins"], 130);
+    assert_eq!(once["owned"], 4);
+    assert_eq!(wallet(root, a, Some(40))?, once);
+    assert_eq!(wallet(root, b, None)?, initial);
+    assert!(wallet(root, a, Some(37)).is_err());
+    assert!(wallet(root, a, Some(41)).is_err());
+    assert!(wallet(root, a, Some(42)).is_err());
+    assert_eq!(wallet(root, a, None)?, once);
+    let record: Value = serde_json::from_slice(&fs::read(&path)?)?;
+    assert_eq!(record["hideBadge"], true);
+    assert_eq!(record["active"], 29);
+    assert_eq!(record["colours"], 2);
+    let owner = wallet(root, Uuid::parse_str(auth::OWNER)?, Some(41))?;
+    assert_eq!(owner["owned"], 15);
+    assert_eq!(owner["coins"], 50);
+    fs::write(&path, b"broken")?;
+    assert!(wallet(root, a, Some(38)).is_err());
+    assert_eq!(fs::read(&path)?, b"broken");
     Ok(())
 }

@@ -53,17 +53,23 @@ cargo test --manifest-path src-tauri/Cargo.toml --locked --lib -- large_asset_in
 Remove-Item Env:MORN_BENCH_INDEX
 ```
 
+## Returning to a saved account
+
+Morn refreshes the selected account using the system credential store. It can reselect an enrolled owner profile at startup when there is no active account. Manual sign-out removes the saved credential. Microsoft can require a new sign-in. For a GitHub-linked Microsoft account, choose **Use a linked GitHub account** and follow the options offered on Microsoft’s verification page. A GitHub connection alone does not establish ownership of Java Edition.
+
 ## Activity and player customisation
 
 Open **Activity** for a seven-day or thirty-day chart, instance rankings and local history. Select **Playtime settings** to pause or clear recording. Timing starts when Java launches and includes the menu. All accounts on this computer share the same local history.
 
-Choose **Skins → Emotes**, select a Fabric 26.3 instance and install **Emotes + companion**. The companion uses loader 0.19.5 or newer, Fabric API 0.170.x, Emotecraft 3.6.x and Player Animation Library 1.3.x. Relaunch the instance. The basic eight-emote pack is still available separately for other supported modded instances.
+Choose **Skins → In game**, select a Fabric 26.3 instance and enable **Morn Companion**. It uses Java 25, Fabric Loader 0.19.5 or newer and Fabric API 0.170.x. An integrated launch shares up to 64 saved skins with the instance. Turning off the companion takes effect on your next launch.
 
-Press **B** in game, then click a wedge or press **1–8**. Use the arrows or scroll to change pages and categories. Select **Equip Emotes**, choose a routine, select a slot and press **Save**. Equipping a routine already on your wheel swaps the two slots. **Native** opens Emotecraft’s own wheel with its original assignments. Rebind B under **Options → Controls → Key Binds → Open Emote Wheel**.
+Press **Right Shift** in a world or click **Morn Client** in your inventory. Remap **Open Morn Locker** in Minecraft’s key binds if needed. The new companion leaves separately installed mods, files and key bindings alone.
 
-Use **Skins → Cosmetics** in Morn or click **Morn Client** in the inventory. Preview an item, rotate the model and choose **Equip**. Click the in-game preview to turn it around. A new item replaces only the one in the same slot. Outfits and favourites are instance-local in `config/morn/studio.json`. Other clients do not receive your outfit. Compatible emote support is needed to see remote dances, and the custom joint rig and instruments need this companion.
+Press **Right Ctrl** or open **Settings** in the locker to choose Vanilla, Fresh or Vivid colours. The menu and hotbar theme is separate from the motion setting. Select Vanilla for the theme and Instant for motion to restore the original buttons and slot marker. Choose a Rose, Honey, Mint or Iris accent. You can hide your cosmetics and the inventory button, or disable Morn badge sharing.
 
-Open **B → Settings** to hide the inventory button or switch off showing and sharing in-game badges. These are independent choices stored per profile in the instance. The wheel still opens when the inventory shortcut is hidden. Use **Settings → Display** in Morn for your launcher name badge.
+Open **Skins → Shop** to preview and unlock four extra items. A new local wallet starts with 50 coins and earns 25 every five active minutes of play. Awards are silent. Close Minecraft before buying or equipping in the launcher. Balances and purchases are local to each profile and instance. The owner profile has all items unlocked.
+
+Choose **Skins → Cosmetics** in Morn or select a category in the game locker. Preview an item, rotate the model and choose **Equip**. A new item replaces only the one in its slot. Outfits are local in `config/morn/studio.json`. Morn retains previous slot assignments in the file for compatibility with 0.9.14.
 
 The pink M in game is a presence indicator. Other players need a running Morn companion and a compatible Fabric 26.3 server that relays the signal. A regular server leaves remote names unmarked. No player list is sent to a third party. This signal is self-reported and should never be used for permissions. See [the companion notes](companion/REVIEW.md) to build the optional server mod.
 

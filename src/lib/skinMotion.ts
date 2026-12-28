@@ -1,54 +1,21 @@
-import catalog from "../../companion/dances.json"
 import type { PlayerObject } from "skinview3d"
 import { BufferGeometry, Vector3, Float32BufferAttribute, BoxGeometry, type Mesh } from "three"
 
-export const motions = ["Idle", "Walk", "Wave", "Dance"] as const
-export type Motion = typeof motions[number] | number
+export const motions = ["Idle", "Walk"] as const
+export type Motion = typeof motions[number]
 export type Pose = ReturnType<typeof samplePose>
 
 export function samplePose(mode: Motion, t: number) {
   const { sin, cos, abs } = Math
-  if (typeof mode === "number" && catalog[mode]) {
-    const frames = catalog[mode].poses
-    const tick = t * 20 % frames.at(-1)![0]!
-    const next = frames.findIndex(frame => frame[0]! > tick)
-    const a = frames[next-1]!, b = frames[next]!
-    const blend = (tick-a[0]!)/(b[0]!-a[0]!)
-    const q = blend < .5 ? 2*blend*blend : 1 - 2*(1-blend)**2
-    const angle = (n:number) => (a[n]! + (b[n]!-a[n]!)*q) * Math.PI/180
-    const extension=(hip:number,knee:number)=>6*(cos(angle(hip))+cos(angle(hip)+angle(knee)))
-    const drop=Math.max(0,12-Math.max(extension(7,11),extension(8,12)))
-    return {
-      rightElbow:angle(9),leftElbow:angle(10),rightKnee:angle(11),leftKnee:angle(12),
-      hitRight:angle(14)*180/Math.PI,hitLeft:angle(15)*180/Math.PI,
-      yaw:angle(13), roll:0, x:0, y:drop>2 ? 2-drop : 0, headX:-angle(5), headY:-angle(6), armX:0,
-      rightLift:angle(2), leftLift:angle(4), rightReach:angle(1), leftReach:angle(3),
-      legX:0, rightStep:angle(7), leftStep:angle(8), legZ:0, cape:.26 + .07*sin(5*t),
-    }
-  }
   const stride = mode === "Walk" ? sin(5.4 * t) : 0
-  const wave = mode === "Wave" ? 1 : 0
-  const dancing = mode === "Dance" ? 1 : 0
-  const beat = 5.7 * t
-  const sway = dancing * sin(beat)
-  const bounce = dancing * (1 - cos(beat * 2)) / 2
   const rest = 0.105 + 0.037 * sin(t * 2.1)
   return {
-    rightElbow:0,leftElbow:0,rightKnee:0,leftKnee:0,hitRight:0,hitLeft:0,
-    yaw: sway * 0.26,
-    roll: -0.04 * sway,
-    x: 1.22 * sway,
-    y: 0.8 * bounce + 0.45 * stride ** 2,
-    headX: -0.045 + 0.047 * sin(1.9 * t) + 0.16 * bounce,
-    headY: 0.13 * sin(t * 1.05) + 0.13 * wave - 0.23 * sway,
+    yaw: 0, roll: 0, x: 0, y: 0.45 * stride ** 2,
+    headX: -0.045 + 0.047 * sin(1.9 * t), headY: 0.13 * sin(t * 1.05),
     armX: 0.045 * cos(t * 1.6) + 0.66 * stride,
-    rightLift: -wave * (2.35 + 0.27 * sin(t * 7.9)) - dancing * (1.12 + 0.87 * sway) - rest,
-    leftLift: dancing * (1.12 - 0.87 * sway) + rest,
-    rightReach: wave * -0.45 - dancing * (0.54 + 0.34 * cos(beat)),
-    leftReach: -dancing * (0.54 - 0.34 * cos(beat)),
-    rightStep: 0, leftStep: 0, legX: 0.59 * stride,
-    legZ: 0.12 * sway,
-    cape: 0.2 + 0.052 * sin(t * 2.3) + (mode === "Walk" ? 0.37 : 0) + 0.15 * abs(stride) + 0.34 * bounce,
+    rightLift: -rest, leftLift: rest, rightReach: 0, leftReach: 0,
+    rightStep: 0, leftStep: 0, legX: 0.59 * stride, legZ: 0,
+    cape: 0.2 + 0.052 * sin(t * 2.3) + (mode === "Walk" ? 0.37 : 0) + 0.15 * abs(stride),
   }
 }
 

@@ -11,6 +11,7 @@ use std::{
     sync::{Arc, Mutex},
     time::Duration,
 };
+pub(crate) use store::OWNER;
 use store::{Attempt, Progress, Prompt, Store, View};
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::{
@@ -203,7 +204,14 @@ async fn refresh(app: AppHandle, id: String, force: bool) -> Result<()> {
         let next = tokens.refresh_token.ok_or(Issue::Reauthenticate)?;
         let account = id.clone();
         with_store(&app, move |s| s.rotate(&account, ticket, &next)).await?;
-        api.verify(&tokens.access_token, |_| {}).await
+        // The Microsoft refresh succeeded. A rejection by a downstream Minecraft
+        // endpoint invalidates its session, not the newly rotated Microsoft grant.
+        api.verify(&tokens.access_token, |_| {})
+            .await
+            .map_err(|e| match e {
+                Issue::Reauthenticate => Issue::Minecraft,
+                other => other,
+            })
     }
     .await;
     let done = with_store(&app, move |s| s.complete_refresh(&id, ticket, result)).await;
@@ -245,20 +253,27 @@ pub async fn logout_all(app: AppHandle) -> Result<()> {
 
 pub fn background(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
-        let _ = with_store(&app, |s| {
+        let restored = with_store(&app, |s| {
             for player in s.view()?.accounts {
                 if player.removing {
                     let _ = s.logout(&player.profile.id);
                 }
             }
-            Ok(())
+            s.restore_owner()
         })
         .await;
+        if restored == Ok(true) {
+            changed(&app);
+        }
         loop {
+            let mut delay = 60;
             if let Ok(Some(id)) = with_store(&app, |s| s.active()).await {
+                if id == OWNER {
+                    delay = 20;
+                }
                 let _ = refresh(app.clone(), id, false).await;
             }
-            sleep(Duration::from_secs(60)).await;
+            sleep(Duration::from_secs(delay)).await;
         }
     });
 }
@@ -282,6 +297,44 @@ pub(crate) async fn identity(app: &AppHandle) -> std::result::Result<LaunchIdent
     refresh(app.clone(), active.clone(), false)
         .await
         .map_err(|_| error())?;
+    // A startup refresh might already own the ticket. Join it instead of showing
+    // a sign-in prompt while the vault and Xbox Live requests are still running.
+    timeout(Duration::from_secs(45), async {
+        loop {
+            let id = active.clone();
+            let waiting = with_store(app, move |s| {
+                Ok(s.refreshing.contains_key(&id)
+                    && !s.sessions.get(&id).is_some_and(|v| v.valid_for(45)))
+            })
+            .await?;
+            if !waiting {
+                return Ok::<(), Issue>(());
+            }
+            sleep(Duration::from_millis(150)).await;
+        }
+    })
+    .await
+    .map_err(|_| "Account refresh is taking longer than usual. Retry in a moment.".to_string())?
+    .map_err(|_| error())?;
+    let selected = active.clone();
+    if with_store(app, move |s| {
+        Ok(!s.sessions.get(&selected).is_some_and(|v| v.valid_for(45))
+            && matches!(
+                s.issues.get(&selected),
+                Some(
+                    Issue::Network
+                        | Issue::Service
+                        | Issue::Vault
+                        | Issue::RateLimited
+                        | Issue::Minecraft
+                )
+            ))
+    })
+    .await
+    .unwrap_or(false)
+    {
+        return Err("Your account is saved. Check your connection or unlock your keychain, then retry Refresh under Accounts.".to_string());
+    }
     with_store(app, move |s| {
         let view = s.view()?;
         let player = view

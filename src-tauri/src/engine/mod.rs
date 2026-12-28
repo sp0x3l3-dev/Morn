@@ -1,7 +1,7 @@
 mod activity;
 mod artwork;
+mod companion;
 mod content;
-mod emotes;
 mod extras;
 mod game;
 mod graphics;
@@ -450,7 +450,7 @@ impl Context {
             .as_ref()
             .map(|j| (j.key.clone(), j.metrics.lock().unwrap().clone()));
         Ok(
-            json!({"instances":entries,"companions":emotes::enabled(&self.db)?,"archived":library::archived(&self.db)?,"settings":self.config,"root":self.root,"history":history,"queue":queue,"job":metrics,"discordConfigured":option_env!("MORN_DISCORD_ID").is_some(),"support":option_env!("MORN_REPOSITORY").is_some(),"launcherVersion":env!("CARGO_PKG_VERSION"),"updater":updates::enabled()}),
+            json!({"instances":entries,"companions":companion::enabled(&self.db)?,"archived":library::archived(&self.db)?,"settings":self.config,"root":self.root,"history":history,"queue":queue,"job":metrics,"discordConfigured":option_env!("MORN_DISCORD_ID").is_some(),"support":option_env!("MORN_REPOSITORY").is_some(),"launcherVersion":env!("CARGO_PKG_VERSION"),"updater":updates::enabled()}),
         )
     }
 }
@@ -506,9 +506,11 @@ pub enum Action {
     SkinTexture,
     SkinFile,
     SkinDesign,
-    InstallEmotes,
+    SetCompanion,
     Locker,
     SaveLocker,
+    Shop,
+    BuyCosmetic,
     SkinFind,
     SkinApply,
     SkinDelete,
@@ -600,10 +602,16 @@ impl Context {
                         i.icon = skins::icon(&pick(&self.app, &["png"])?)?;
                         self.save(&i)?;
                     }
-                    Locker | SaveLocker => {
-                        return emotes::locker(&dir, matches!(r.action, SaveLocker).then_some(a))
+                    Locker => return companion::locker(&dir, None),
+                    SaveLocker => return companion::save_outfit(self, &dir, a),
+                    Shop | BuyCosmetic => {
+                        ensure!(
+                            i.loader == "Fabric" && i.version == "26.3",
+                            "Choose a Fabric 26.3 instance."
+                        );
+                        return companion::shop(self, &dir, a, matches!(r.action, BuyCosmetic));
                     }
-                    InstallEmotes => return emotes::install(self, &mut i, a),
+                    SetCompanion => return companion::install(self, &mut i, a),
                     Folder => open::that(dir)?,
                     Graphics => return graphics::preview(&dir),
                     TuneGraphics => return graphics::apply(&dir, a),
@@ -649,7 +657,7 @@ pub async fn operate(app: AppHandle, request: Request) -> Result<Value, String> 
     let preview = matches!(request.action, DemoLaunch) && request.args["dryRun"] == true;
     #[cfg(debug_assertions)]
     let is_game = is_game || (matches!(request.action, DemoLaunch) && !preview);
-    if is_game
+    if (is_game || matches!(request.action, BuyCosmetic | SaveLocker))
         && app
             .state::<Work>()
             .current
@@ -658,6 +666,9 @@ pub async fn operate(app: AppHandle, request: Request) -> Result<Value, String> 
             .as_ref()
             .is_some_and(|j| j.metrics.lock().unwrap().label == "Playing")
     {
+        if !is_game {
+            return Err("Close Minecraft before editing the locker or buying items.".into());
+        }
         return Err("Close the running game before starting another instance.".into());
     }
     let live_host = matches!(request.action, Host)
@@ -681,6 +692,7 @@ pub async fn operate(app: AppHandle, request: Request) -> Result<Value, String> 
                 | Logs
                 | Ping
                 | Locker
+                | Shop
                 | Skins
                 | SkinTexture
                 | Folder
@@ -865,7 +877,9 @@ mod contracts {
             "skinDesign",
             "locker",
             "saveLocker",
-            "installEmotes",
+            "shop",
+            "buyCosmetic",
+            "setCompanion",
             "artwork",
             "archive",
             "unarchive",

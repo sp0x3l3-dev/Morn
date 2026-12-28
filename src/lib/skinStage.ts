@@ -179,7 +179,7 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
       clock += delta
       if (options.spin && !dragging) target += delta * 0.72
       const sample = samplePose(options.motion, clock)
-      for (const k of fields) pose[k] += (sample[k] - pose[k]) * (typeof options.motion==="number" && clock>.12 ? 1 : 1 - Math.exp(-delta * 26))
+      for (const k of fields) pose[k] += (sample[k] - pose[k]) * (1 - Math.exp(-delta * 26))
     }
     const turning = Math.abs(target - yaw) > 0.002
     if (!turning || dragging || options.reduced || options.paused) yaw = target
@@ -187,7 +187,7 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
     posePlayer(player, pose, yaw)
     look.pose(clock,pose)
     if (player.cape.visible) waveCape(clock, pose.cape)
-    pieces.animate(clock, options.motion === "Walk" || options.motion === "Dance")
+    pieces.animate(clock, options.motion === "Walk")
     logo.pose(clock)
     arcs.rotation.y = -clock * 0.32
     dust.rotation.y = clock * 0.036
@@ -216,14 +216,13 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
     look.reset()
     for (const mesh of raised.splice(0)) { mesh.removeFromParent(); mesh.geometry.dispose() }
     player.skin.setOuterLayerVisible(true)
-    look.mount(gear, options.motion)
+    look.mount(gear)
     const texture = player.skin.map?.image
     if (!options.layers || !(texture instanceof HTMLCanvasElement)) return
     const pixels = texture.getContext("2d")?.getImageData(0, 0, 64, 64).data
     if (!pixels) return
     const { head, body, rightArm, leftArm, rightLeg, leftLeg } = player.skin
     for (const part of [head, body, rightArm, leftArm, rightLeg, leftLeg]) {
-      if(typeof options.motion==="number" && part!==head && part!==body)continue
       const original = part.outerLayer
       if (!(original instanceof THREE.Mesh) || !original.parent) continue
       const mesh = new THREE.Mesh(raisedLayer(original, pixels), original.material)
@@ -237,7 +236,7 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
 
   function mount(clothes: ModelClothes | null) {
     gear=clothes?.gear??[]
-    look.mount(gear,options.motion)
+    look.mount(gear)
     logo.mesh.material.color.setHex(gear.length>0?0x492c47:0xbb8da5)
     resize()
     request()
@@ -327,14 +326,13 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
   return {
     mount,
     set(next: StageOptions) {
-      if (options.motion !== next.motion && typeof next.motion === "number") clock = 0
       if (next.paused && (options.motion !== next.motion || next.reduced && !options.reduced)) {
-        Object.assign(pose, samplePose(next.motion, typeof next.motion === "number" ? .55 : 0))
+        Object.assign(pose, samplePose(next.motion, 0))
       }
-      const changed = next.layers !== options.layers || typeof next.motion !== typeof options.motion
+      const changed = next.layers !== options.layers
       options = next
       if (changed) updateLayers()
-      else look.mount(gear,next.motion)
+      else look.mount(gear)
       request()
     },
     face(back: boolean) {

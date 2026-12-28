@@ -1,16 +1,21 @@
 public class Smoke{
  public static void main(String[] args)throws Exception{
  var cl=new net.fabricmc.loader.impl.launch.knot.Knot(net.fabricmc.api.EnvType.CLIENT).init(new String[0]);
- for(String name:new String[]{"io.github.kosmx.emotes.main.EmoteHolder","net.minecraft.client.renderer.texture.SkinTextureDownloader","net.minecraft.client.multiplayer.PlayerInfo","net.minecraft.client.gui.Gui","net.minecraft.client.model.player.PlayerModel","net.minecraft.client.renderer.entity.EntityRenderer","net.minecraft.client.gui.components.PlayerTabOverlay"}){
+ for(String name:new String[]{"net.minecraft.client.renderer.SkyRenderer","net.minecraft.world.level.biome.Biome","net.minecraft.client.renderer.texture.SkinTextureDownloader","net.minecraft.client.multiplayer.PlayerInfo","net.minecraft.client.gui.Hud","net.minecraft.client.gui.components.AbstractButton","net.minecraft.client.renderer.entity.EntityRenderer","net.minecraft.client.gui.components.PlayerTabOverlay"}){
  var clazz=Class.forName(name,false,cl);var methods=java.util.Arrays.stream(clazz.getDeclaredMethods()).map(m->m.getName()).filter(n->n.contains("morn$")).toList();System.out.println(name+" "+methods); if(methods.isEmpty())throw new AssertionError(name);
  }
  var main=Class.forName("app.morn.client.Presence",true,cl);main.getMethod("onInitialize").invoke(main.getConstructor().newInstance());
+ // Fabric calls this after allocating Minecraft but before loading options. No rendering device needed.
+ var mc=Class.forName("net.minecraft.client.Minecraft",true,cl);
+ var singleton=mc.getDeclaredField("instance");singleton.setAccessible(true);
+ var u=Class.forName("sun.misc.Unsafe");var uf=u.getDeclaredField("theUnsafe");uf.setAccessible(true);
+ singleton.set(null,u.getMethod("allocateInstance",Class.class).invoke(uf.get(null),mc));
  var entry=Class.forName("app.morn.client.Morn",true,cl);entry.getMethod("onInitializeClient").invoke(entry.getConstructor().newInstance());
  var catalog=Class.forName("app.morn.client.Catalog",true,cl);
- for(String field:new String[]{"ALL","ITEMS"}){
+ for(String field:new String[]{"ITEMS"}){
     var f=catalog.getDeclaredField(field);f.setAccessible(true);
     int count=java.lang.reflect.Array.getLength(f.get(null));
-    System.out.println(field+"="+count); if(count!=(field.equals("ALL")?176:40))throw new AssertionError();
+    System.out.println(field+"="+count); if(count!=42)throw new AssertionError();
  }
  var taggedType=Class.forName("net.minecraft.network.chat.Component",true,cl);
  var tag=catalog.getMethod("tagged",taggedType);

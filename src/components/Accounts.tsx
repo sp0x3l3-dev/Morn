@@ -35,7 +35,7 @@ function Warning({ text }: { text: string }) {
   )
 }
 
-function Verification({ prompt, openPage }: { prompt: Prompt; openPage: () => void }) {
+function Verification({ prompt, openPage, linked }: { prompt: Prompt; openPage: () => void; linked:boolean }) {
   const [time, setTime] = useState(() => Math.floor(Date.now() / 1000))
   const [copy, setCopy] = useState<"none" | "done" | "failed">("none")
   const remaining = Math.max(0, prompt.expiresAt - time)
@@ -62,7 +62,8 @@ function Verification({ prompt, openPage }: { prompt: Prompt; openPage: () => vo
   if (!remaining) return <Warning text={problems.expired} />
   return (
     <>
-      <p>Enter this code on the Microsoft page. Use the personal account that owns Minecraft.</p>
+      {linked ? <p>Enter this code on Microsoft’s page. Choose <b>Sign-in options → Sign in with GitHub</b> if offered, or enter your linked GitHub email. Confirm the Microsoft account that owns Minecraft.</p> :
+        <p>Enter this code on the Microsoft page. Use the personal account that owns Minecraft.</p>}
       <div className="device-code">
         <code>{prompt.userCode}</code>
         <button
@@ -174,6 +175,7 @@ export function Accounts() {
   const client = useQueryClient()
   const open = useUi((state) => state.open)
   const dialog = useRef<HTMLDialogElement>(null)
+  const [linked, setLinked] = useState(false)
   const [pending, setPending] = useState(false)
   const [issue, setIssue] = useState("")
   const notice = useUi((state) => state.notice)
@@ -301,6 +303,7 @@ export function Accounts() {
             </div>
             {progress.prompt && (
               <Verification
+                linked={linked}
                 prompt={progress.prompt}
                 openPage={() => run(() => authCall("open_login_page", {}))}
               />
@@ -338,10 +341,15 @@ export function Accounts() {
             <button
               className="account-primary"
               disabled={pending}
-              onClick={() => run(() => authCall("begin_login", {}))}
+              onClick={() => {setLinked(false);void run(() => authCall("begin_login", {}))}}
             >
               <Plus size={16} /> {data.accounts.length ? "Add a Microsoft account" : "Sign in with Microsoft"}
             </button>
+            <button className="account-secondary" disabled={pending}
+              onClick={() => {setLinked(true);void run(() => authCall("begin_login", {}))}}>
+              Use a linked GitHub account
+            </button>
+            <small>Microsoft verifies your Minecraft licence and offers GitHub where supported. Morn remembers signed-in accounts on this device.</small>
             {data.accounts.length > 1 && (
               <button
                 className="account-secondary"

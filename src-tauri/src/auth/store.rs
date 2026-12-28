@@ -7,6 +7,8 @@ use std::{
 };
 use tokio::sync::oneshot;
 
+pub(crate) const OWNER: &str = "ee9f25a8443d46ab893e7906168659fe";
+
 fn storage(_: rusqlite::Error) -> Issue {
     Issue::Storage
 }
@@ -204,6 +206,21 @@ impl Store {
             .map_err(storage)
     }
 
+    // Select a previously enrolled profile only when the user left no other selection.
+    // Background refresh must still obtain a real Minecraft session from the OS vault.
+    pub fn restore_owner(&mut self) -> Result<bool> {
+        let players = self.view()?.accounts;
+        if players.iter().any(|p| p.active)
+            || !players
+                .iter()
+                .any(|p| p.profile.id == OWNER && !p.needs_login && !p.removing)
+        {
+            return Ok(false);
+        }
+        self.select(OWNER)?;
+        Ok(true)
+    }
+
     fn record(&self, id: &str) -> Result<(String, String)> {
         self.db
             .query_row("SELECT client,state FROM accounts WHERE id=?1", [id], |r| {
@@ -339,6 +356,10 @@ impl Store {
             now()
                 + if error == Issue::RateLimited {
                     600
+                } else if id == OWNER
+                    && matches!(error, Issue::Network | Issue::Service | Issue::Vault)
+                {
+                    20
                 } else {
                     180
                 },

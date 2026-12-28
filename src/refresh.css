@@ -198,28 +198,9 @@ main[data-page="Skins"] .page { max-width: 1250px; }
 }
 
 .surface .creator { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 15px; border-radius: 12px; border: var(--edge); background: linear-gradient(120deg,var(--tint),var(--field)); }
-.creator .soft svg,.mod-version,.emotes .row svg { color: var(--active); }
-.surface .emotes { gap: 10px; animation: reveal .24s ease-out; }
-.wheel {
-  width: min(100%, 332px); margin: 4px auto 10px;
-  aspect-ratio: 1; position: relative; border-radius: 50%;
-  background:
-    radial-gradient(circle at center, transparent 0 43%,var(--tint) 67%,transparent 69%),
-    repeating-conic-gradient(from -22.5deg, var(--line) 0deg .6deg,transparent .6deg 45deg),
-    var(--field);
-  border: var(--edge); box-shadow: inset 0 0 29px var(--shadow);
-}
-.wheel > button { position: absolute; width: 24%; aspect-ratio: 1; translate: -50% -50%; display: grid; place-items: center; border-radius: 50%; color: var(--muted); }
-.wheel > button svg { width: 59%; }
-.wheel > button:hover { transform: scale(1.1); color: var(--ink); background: var(--tile); }
-.wheel > button[aria-pressed=true] { color: var(--on-accent); background: linear-gradient(135deg,var(--active),var(--accent)); box-shadow: 0 0 20px #ff40854d; }
-.wheel > button[aria-pressed=true] svg { animation: tab-enter .25s; }
-.wheel-center { position: absolute; inset: 29%; background: var(--panel); box-shadow: 0 0 0 4px var(--field); border: var(--edge); border-radius: 50%; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 5px; }
-.wheel-center button,.key-help { display:flex; align-items:center; gap: 5px; }
-.wheel-center button { font-size: 11px; font-weight: 600; color: var(--active); }
+.creator .soft svg,.mod-version { color: var(--active); }
 .surface .key-help { display: flex; flex-wrap: wrap; color: var(--ink); }
 .key-help kbd { padding: 2px 7px; border: var(--edge); border-radius: 6px; background: var(--tile); }
 @media (max-width: 940px) {
   .surface .wardrobe-mode button { padding-inline: 6px; }
-  .surface .emotes small { font-size: 11px; }
 }

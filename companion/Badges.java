@@ -10,7 +10,7 @@ final class Badges {
     private static boolean sharing;
     private static int cooldown;
     // Morn sets this path at launch. Manually loading the jar doesn't opt in.
-    private static final boolean launched=!System.getProperty("morn.wardrobe","").isBlank();
+    static final boolean launched=!System.getProperty("morn.wardrobe","").isBlank();
     private static boolean enabled(){return launched && Morn.wallet!=null && !Morn.wallet.hideBadge;}
     static void reset(){peers.clear();sharing=false;cooldown=0;}
     static void register(){

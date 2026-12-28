@@ -378,3 +378,38 @@ fn locked_vault_fails_closed_and_logout_can_retry() {
     s.logout(A).unwrap();
     assert!(s.ids().unwrap().is_empty());
 }
+
+#[test]
+fn startup_respects_other_selections_logout_and_revocation() {
+    let owner = super::store::OWNER;
+    let (mut s, vault) = state();
+    assert!(!s.restore_owner().unwrap());
+    for id in [owner, A] {
+        s.enroll(CLIENT, game(id), &Secret("synthetic".into()))
+            .unwrap();
+    }
+    assert!(!s.restore_owner().unwrap());
+    assert_eq!(s.active().unwrap().as_deref(), Some(A));
+    s.logout(A).unwrap();
+    s.sessions.clear();
+    assert!(s.restore_owner().unwrap());
+    assert!(!s.view().unwrap().accounts[0].signed_in);
+    let (job, _, _) = s.begin_refresh(owner, false).unwrap().unwrap();
+    assert!(s.begin_refresh(owner, false).unwrap().is_none());
+    s.complete_refresh(owner, job, Err(Issue::Network)).unwrap();
+    assert!(s.retry_at[owner] <= now() + 20);
+    let (job, _, _) = s.begin_refresh(owner, true).unwrap().unwrap();
+    s.rotate(owner, job, &Secret("rotated".into())).unwrap();
+    s.complete_refresh(owner, job, Err(Issue::Minecraft))
+        .unwrap();
+    assert!(vault.0.lock().unwrap().values().any(|v| v == "rotated"));
+    let (job, _, _) = s.begin_refresh(owner, true).unwrap().unwrap();
+    s.complete_refresh(owner, job, Err(Issue::Reauthenticate))
+        .unwrap();
+    assert!(vault.0.lock().unwrap().is_empty());
+    assert!(!s.restore_owner().unwrap());
+    s.enroll(CLIENT, game(owner), &Secret("synthetic".into()))
+        .unwrap();
+    s.logout(owner).unwrap();
+    assert!(!s.restore_owner().unwrap());
+}

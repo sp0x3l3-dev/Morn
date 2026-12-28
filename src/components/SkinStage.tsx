@@ -1,16 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
-import { Hand, Footprints, Music2, Pause, Play, Rotate3D, PersonStanding, RotateCcw } from "lucide-react"
+import { Footprints, Pause, Play, Rotate3D, PersonStanding, RotateCcw } from "lucide-react"
 import { useReducedMotion } from "framer-motion"
 import { useUi } from "../lib/store"
 import { useDashboard } from "../lib/engine"
 import type { ModelClothes, SkinStage as Scene } from "../lib/skinStage"
 import type { Motion } from "../lib/skinMotion"
 
-const poses = [["Idle", PersonStanding], ["Walk", Footprints], ["Wave", Hand], ["Dance", Music2]] as const
+const poses = [["Idle", PersonStanding], ["Walk", Footprints]] as const
 
-export function SkinStage({ clothes, title, preview, turn, children, emote, stopEmote }: {
-  emote: number
-  stopEmote: () => void
+export function SkinStage({ clothes, title, preview, turn, children }: {
   clothes: ModelClothes | null
   title: string
   preview: boolean
@@ -27,10 +25,6 @@ export function SkinStage({ clothes, title, preview, turn, children, emote, stop
   const [paused, pause] = useState(reduced)
   const [layers, raise] = useState(true)
   const [spin, rotate] = useState(false)
-  useEffect(() => {
-    if (emote >= 0) { animate(emote); pause(reduced) }
-    else animate(last => typeof last === "number" ? "Idle" : last)
-  }, [emote, reduced])
   useEffect(() => { pause(reduced); rotate(false) }, [reduced])
   useEffect(() => {
     let gone = false
@@ -74,9 +68,9 @@ export function SkinStage({ clothes, title, preview, turn, children, emote, stop
       </div>
       <div className="skin-controls" role="group" aria-label="Animation">
         {poses.map(([name, Icon]) => <button key={name} aria-pressed={name === motion} disabled={unavailable}
-          onClick={() => { stopEmote(); animate(name); if (!reduced) pause(false) }}><Icon size={16} />{name}</button>)}
+          onClick={() => { animate(name); if (!reduced) pause(false) }}><Icon size={16} />{name}</button>)}
         <div className="push" />
-        <button disabled={unavailable} onClick={() => { stopEmote(); face(false); animate("Idle"); pause(reduced) }}
+        <button disabled={unavailable} onClick={() => { face(false); animate("Idle"); pause(reduced) }}
           title="Reset pose" aria-label="Reset pose"><RotateCcw size={16}/></button>
         <button disabled={unavailable} onClick={() => pause(!paused)}
           title={paused ? "Play animation" : "Pause animation"} aria-label={paused ? "Play animation" : "Pause animation"}>

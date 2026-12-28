@@ -9,7 +9,7 @@
 .locker-page .skin-options { grid-row:1; grid-column:1; min-width:0 }
 .locker-grid { display:grid; grid-template-columns:minmax(96px,24%) minmax(0,1fr); gap:12px; align-items:start }
 .locker-grid nav { display:grid; gap:4px; padding:5px; border:var(--edge); border-radius:13px; background:var(--panel) }
-.locker-grid nav button,.wheel-edit {
+.locker-grid nav button {
   padding:10px 8px; border-radius:8px; font-weight:600; display:flex; justify-content:space-between;
   gap:3px; font-size:12px; color:var(--muted); align-items:center
 }
@@ -33,16 +33,6 @@
 .locker-tiles button:hover .locker-thumb { transform:translateY(-2px) scale(1.06) }
 .locker-thumb .film { animation:cloth-strip 1.6s steps(16,end) infinite; }
 @keyframes cloth-strip { to { transform:translateY(-2048px) } }
-.emote-tiles { max-height:266px }
-.emote-tiles button svg { width:48%;height:60px }
-.emotes .wheel { width:min(100%,365px); margin:1px auto }
-.emotes .wheel > button small { position:absolute; translate:-50% -50%; color:var(--muted); font-size:10px; font-weight:bold }
-.emotes .wheel > button svg { width:65%; height:65% }
-.emotes .wheel-center { inset:30%; line-height:1.18; font-size:12px; gap:3px }
-.emotes .wheel-center .badge-icon { width:62%;height:62%;margin:0 }
-.emotes .wheel-center:has(b) .badge-icon {height:40%}
-.surface .wheel-edit { justify-content:center; background:#043e52; color:#57dcf6; padding:11px; font-size:14px }
-.surface .wheel-edit:hover { background:#08516a }
 @media (max-width:1060px) {
   .locker-grid { grid-template-columns:minmax(0,1fr) }
   .locker-grid nav { display:flex; overflow:auto; }
@@ -55,6 +45,46 @@
   .locker-page .skin-options {grid-row:2}
 }
 @media (prefers-reduced-motion:reduce) { .locker-thumb .film { animation:none } }
-.emotes .wheel-center b,.native-emote { overflow:hidden; max-width:94%; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow-wrap:anywhere }
-.emotes .native-emote { font-size:11px; line-height:1.16; padding:0 4px; font-weight:650 }
-.emotes .wheel-center:has(b) .badge-icon { flex-shrink:1; min-height:12px }
+.game-appearance .row { align-items:flex-start; gap:12px; padding:4px }
+.game-appearance .row svg { flex-shrink:0; color:var(--active); margin-top:1px }
+.game-appearance .row small { display:block; margin-top:4px; line-height:1.5; color:var(--muted) }
+.game-sample { display:grid; place-items:center; min-height:98px; border-radius:12px; overflow:hidden;
+  background:radial-gradient(ellipse at 18% -30%,#245d66,transparent 70%),radial-gradient(ellipse at 75% 120%,#883056,transparent 70%),#151726 }
+.game-bar { width:83%; max-width:296px; display:flex; gap:3px; padding:4px; border-radius:9px; background:#10131eec; box-shadow:0 6px 16px #0003 }
+.game-bar span { flex:1; aspect-ratio:1; background:#202434; border-radius:5px }
+.game-bar span:nth-child(4) { background:#472439; outline:2px solid #ff699e }
+
+.cosmetic-shop :is(h3,.shop-balance,.shop-shelf span) {
+  display:flex; align-items:center; gap:6px; font-variant-numeric:tabular-nums
+}
+.cosmetic-shop h3 svg { color:var(--active) }
+.cosmetic-shop .shop-balance {
+  font-size:12px; border-radius:20px; padding:6px 11px;
+  background:color-mix(in srgb,#ffc458 12%,var(--panel)); white-space:nowrap
+}
+.shop-balance svg,.shop-shelf span svg { color:#ebaa36 }
+.shop-shelf { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
+.shop-shelf button {
+  --glint:#63cfe4; display:flex; flex-direction:column; padding:12px; border:var(--edge);
+  gap:4px; align-items:center; position:relative; border-radius:15px; color:var(--ink);
+  background:radial-gradient(ellipse at 50% 36%,color-mix(in srgb,var(--glint) 18%,transparent),transparent 72%),var(--panel);
+  transition:border-color .18s ease,box-shadow .18s ease
+}
+.shop-shelf button:nth-child(2) { --glint:#fa895a }
+.shop-shelf button:nth-child(3) { --glint:#ad9ce6 }
+.shop-shelf button:nth-child(4) { --glint:#f3ce80 }
+.shop-shelf button:hover { border-color:var(--glint) }
+.shop-shelf button[aria-pressed=true] { border-color:var(--active); box-shadow:inset 0 0 0 1px var(--active) }
+.shop-shelf button small { align-self:flex-start; font-size:10px; font-weight:550 }
+.shop-shelf button b { font-size:13px }
+.shop-shelf button span { font-size:12px; font-weight:560 }
+.shop-shelf button .shop-owned svg { color:#42c19b }
+.shop-shelf .locker-thumb {
+  width:76%;height:clamp(72px,11vh,128px);overflow:visible; margin-bottom:4px;
+  filter:drop-shadow(0 6px 6px #0003)
+}
+@media (prefers-reduced-motion:no-preference) {
+  .shop-shelf .locker-thumb { transition:transform .24s ease }
+  .shop-shelf button:is(:hover,:focus-visible) .locker-thumb { transform:translateY(-3px) scale(1.05) }
+}
+.shop-detail { padding:14px; border:var(--edge); border-radius:14px; background:var(--panel) }

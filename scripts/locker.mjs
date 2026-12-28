@@ -92,35 +92,69 @@ for(const [i,name] of ["Dark glider","Blue glider","Goldfish"].entries()){
  }
 }
 piece("Crown banner","Cloaks","back","body")(0,-8,2.71,10,16,.60,0x62538c,1,16)
-for(const drums of [true,false]){
- const b=piece(drums?"drums":"keys","Instruments","prop","body")
- if(drums){
-  b(0,-18,-10,9,9,4,0x235279);b(0,-18,-12.2,8,8,.46,0xeff6ff)
-  for(let j=-1;j<=1;j++)b(j,-18-Math.abs(j),-12.5,.8,.78,.28,0x292536)
-  for(const s of [-1,1]){
-    b(s*5,-12.37,-9.1,5.5,4.28,5.71,0x0b91c4)
-    b(s*5,-9.8,-9.1,5.74,.45,5.9,0xcedef0,s<0?6:7)
-    for(const y of [-10.4,-14.39])b(s*5,y,-9.1,5.86,.28,5.92,0x366185)
-    for(const k of [-1,1])b(s*5+k*2,-12.36,-12,.24,3.98,.25,0xcedef0)
-    b(s*10,-15.6,-7,.31,16,.31,0xb2c3da)
-    b(s*10,-7.64,-7,5,.32,4.4,0xe4ad54)
-    b(s*10,-7.26,-7,1.88,.42,1.9,0xf5c677)
-    b(s*10,-7,-7,.53,.75,.53,0x58381b)
-    b(s*10,-23.6,-7,2,.45,2,0x263043)
-    b(s*5,-19,-8,.47,9.88,.47,0x858895)
+// SHOP
+// The indices in old outfits are permanent. The four shop slots start after the owner cloak.
+{
+ const b=piece("Glacier horns","Headwear","band","head")
+ for(const s of [-1,1]){
+  b(s*4.55,5,0,1,3,3.6,0x15213c)
+  b(s*5.10,5,0,.38,2.18,2.65,0x347294)
+  b(s*5.34,5,0,.21,1.34,1.65,0x68f3ff)
+  const steps=[[4.2,6.4,-.41,1.9,0x153959],[4.84,7.41,-.35,1.63,0x177294],
+    [5.35,8.46,0,1.4,0x26abc4],[5.41,9.54,.32,1.13,0x4ed7dd],
+    [5.02,10.5,.55,.91,0x7cf4f2],[4.49,11.15,.74,.61,0xd0ffff]]
+  for(const [x,y,z,w,c] of steps){
+   b(s*x,y,z,w,w+.32,w,c)
+   b(s*(x-.12),y+.08,z-w*.5,w*.25,w*.68,.06,0xadfaf2)
   }
- }else{
-  b(0,-9.84,-8.15,19,1.5,5,0xa71732)
-  for(const s of [-1,1]) {
-    b(s*6.6,-23.67,-8,2,.59,4,0x383d53)
-    b(s*9.22,-9.41,-8.15,.58,1.27,5,0x831126)
-    for(let i=0;i<3;i++)b(s*(7.98-i*.51),-8.95,-6.34,.33,.38,.47,0xf7ce42)
+ }
+}
+{
+ const b=piece("Solar shades","Headwear","mask","head")
+ b(0,3.88,-4.66,8.96,.3,.28,0xf6c670)
+ b(0,3.41,-4.66,1.55,.24,.23,0xd1994c)
+ for(const s of [-1,1]){
+  b(s*4.47,3.64,-1.67,.27,.35,6.21,0x20212c)
+  b(s*4.53,3.64,-3.92,.39,.38,1.42,0xe8b15a)
+  b(s*2.41,3.05,-4.64,3.87,1.68,.26,0x24202a)
+  b(s*2.41,2.17,-4.64,3.08,.34,.26,0xba8240)
+  for(const [j,c] of [0x391c46,0x702655,0xbb4451,0xf49058].entries())
+   b(s*2.41,3.53-j*.34,-4.81,3.43-(j===3?.47:0),.35,.13,c)
+  for(let j=0;j<3;j++) b(s*2.41-.83+.23*j,3.47-.23*j,-4.91,.29,.23,.06,0xffdeba)
+ }
+}
+{
+ const b=piece("Tuxedo kitten","Pets","pet","head")
+ b(0,9.6,.41,4.86,2.29,5.08,0x25273a)
+ b(0,10.23,-2.22,4.69,3.38,3.18,0x191b27)
+ for(const s of [-1,1]){
+  b(s*1.68,11.96,-2.57,1.27,1.58,1.05,0x25273a)
+  b(s*1.8,12.83,-2.52,.86,.55,.87,0x191b27)
+  b(s*1.68,12.11,-3.12,.72,.89,.11,0xd0818d)
+  b(s*1.18,10.31,-3.86,.67,.74,.2,0x95dbb0)
+  b(s*1.15,10.5,-3.98,.23,.28,.1,0xf4fff7)
+  b(s*.49,9.37,-3.9,.98,.67,.34,0xf9f2eb)
+  b(s*1.57,8.64,-3.32,1.3,.81,1.8,0xf4eee8)
+  for(let k=0;k<2;k++)b(s*1.64,9.31+k*.27,-4.03,1.38,.09,.09,0xbfc4d6)
+ }
+ b(0,9.71,-4.13,.51,.36,.29,0xf0949f)
+ for(let i=0;i<7;i++) b(-2.22-i*.22,9.5+Math.sin(i*.49)*1.13,2.34-i*.69,.81,.87,.91,i>4?0xe4e7f1:0x37394e)
+}
+{
+ const b=piece("Seraph wings","Bodywear","wings","body")
+ for(const s of [-1,1]){
+  const feather=(x,y,z,w,h,d,c)=>b(s*x,y,z,w,h,d,c,2*s)
+  for(let i=0;i<14;i++){
+   const x=2.45+i,z=2.74+i*.18,top=-1.5+i*.75
+   const length=2+Math.sin(i/13*Math.PI)*12
+   feather(x,top-length*.5,z,1.19,length+1,.82,0x8594b4)
+   for(let j=0;j<3;j++){
+    const span=length*(1-.31*j)
+    feather(x,top-span*.5+.22*j,z,1.1,span+1.2,1.06+j*.35,[0xbdcae0,0xe0eafa,0xfffaf1][j])
+    if(i>2)feather(x+.45,top-span+.21*j,z,.89,1.76,1.03+j*.35,[0xb0bfd8,0xd2e0f4,0xfffdf5][j])
+   }
+   if(i<6)feather(x,top+.22,z,1.22,1.13,1.94,i%2?0xfbecba:0xeabb67)
   }
-  for(let j=-8;j<=8;j++){
-    b(j,-9,-9,.91,.38,2.96,0xffffff,j===-6?6:j===6?7:0)
-    if(j%3)b(j+.42,-8.72,-9.81,.35,.4,1.5,0x11121a)
-  }
-  for(const s of [-1,1])for(let j=0;j<14;j++)b(s*(6.5-j),-10.5-j,-8,1.39,1.4,1,0xb1b1b6)
  }
 }
 writeFileSync(new URL("../companion/locker.json",import.meta.url),JSON.stringify(items)+"\n")

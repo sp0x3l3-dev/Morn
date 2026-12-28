@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { Check, RotateCcw, Search } from "lucide-react"
-import { closet, cloth, bannerIndex } from "../lib/locker"
+import { closet, cloth, bannerIndex, ownsItem } from "../lib/locker"
 import type { Fit } from "../lib/engine"
 
 const groups=["All items",...new Set(closet.map(item=>item.group))]
@@ -34,15 +34,15 @@ export function Thumbnail({index}:{index:number}){
   </svg>
 }
 
-export function Cosmetics({fit,owner,chosen,choose,save,blocked,enabled}:{
-  fit:Fit;owner:boolean;chosen:number;choose:(n:number)=>void;save:()=>void;blocked:boolean;enabled:boolean
+export function Cosmetics({fit,owner,unlocks,chosen,choose,save,blocked,enabled}:{
+  fit:Fit;owner:boolean;unlocks:number;chosen:number;choose:(n:number)=>void;save:()=>void;blocked:boolean;enabled:boolean
 }){
   const [group,category]=useState(groups[0]!)
   const [term,search]=useState("")
   const [sort,order]=useState(false)
   const current=closet[chosen]
-  const available=closet.map((item,i)=>({...item,i})).filter(m=>owner||m.i!==bannerIndex)
-  if(owner)available.unshift(available.pop()!)
+  const available=closet.map((item,i)=>({...item,i})).filter(m=>ownsItem(m.i,owner,unlocks))
+  if(owner)available.unshift(...available.splice(bannerIndex,1))
   const filtered=available.filter(m=>(group===groups[0]||m.group===group)
     &&(m.name+" "+m.slot).toLowerCase().includes(term.trim().toLowerCase()))
   if(sort)filtered.sort((a,b)=>a.name.localeCompare(b.name))
@@ -69,7 +69,7 @@ export function Cosmetics({fit,owner,chosen,choose,save,blocked,enabled}:{
         {chosen===bannerIndex&&<small>Owner banner · Glowing crown on lavender fabric. Unequip to restore your previous back item.</small>}
         <button className="primary" disabled={blocked} onClick={save}>{wearing?"Unequip":"Equip"}</button>
       </div>:<small>Pick an item to try it on. Drag the model to rotate.</small>}
-      <small>{enabled?"Local to this instance. The companion loads changes at launch.":"Enable Morn Companion under Emotes to wear these items in Fabric 26.3."}</small>
+      <small>{enabled?"Local to this instance. The companion loads changes at launch.":"Enable Morn Companion under In game to wear these items in Fabric 26.3."}</small>
     </section>
   </div>
 }

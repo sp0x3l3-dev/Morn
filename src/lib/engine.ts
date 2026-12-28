@@ -105,15 +105,16 @@ export function callHost<K extends HostAction>(id:string, op:K, args:HostInput={
   return call("host",id,{op,...args}) as Promise<HostData[K]>
 }
 
+export type Shop = { coins:number; owned:number; prices:number[] }
 export type Fit = {
   gear: number[]
   wheel: number[]
   banner?: boolean
   pins?: (string|null)[]
-  installed?: {id:string;name:string}[]
 }
 type Queries = {
   locker: [Empty, Fit]
+  shop: [{account:string}, Shop]
   activity: [Empty, { enabled: boolean; sessions: import("./activity").Session[] }]
   graphics: [Empty, GraphicsPlan]
   dashboard: [Empty, Dashboard]
@@ -145,7 +146,8 @@ type Queries = {
   ping: [{ server: string }, { ms: number; online: number; max: number; motd: string }]
 }
 type Results = Queries & {
-  saveLocker: [Fit, Fit]
+  saveLocker: [Fit & {account:string}, Fit]
+  buyCosmetic: [{account:string;item:number}, Shop]
   host: [HostInput & { op: HostAction }, HostData[HostAction]]
   setActivity: [{ enabled: boolean } | { clear: true }, null]
   create: [Instance, string]
@@ -177,7 +179,7 @@ type Results = Queries & {
   receive: [{ code: string }, string]
   backup: [{ world: string }, null]
   restore: [{ key: string }, null]
-  installEmotes: [{ companion?: boolean; disable?: boolean }, number]
+  setCompanion: [{ disable: boolean }, number]
   skinDesign: [{ name: string; image: string; original: string; variant: Skin["variant"]; extended: boolean }, string]
   skinFile: [{ name: string; tags: string; variant: string }, string]
   skinFind: [{ name: string; tags: string }, string]

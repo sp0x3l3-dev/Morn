@@ -180,30 +180,8 @@ class LockerArt {
             g.setColor(Color.getHSBColor(rand.nextFloat(),.85f,1));g.fillRect(rand.nextInt(80),(rand.nextInt(128)+8*frame)%128,2,4);
         }
     }
-    static void wheels()throws Exception{
-        for(int j=0;j<=8;j++){
-            var sheet=new BufferedImage(512,512,BufferedImage.TYPE_INT_ARGB);
-            var g=draw(sheet);
-            for(int slot=0;slot<8;slot++){
-                boolean active=j==slot;
-                if(j!=8&&!active)continue;
-                double angle=112.5-slot*45;
-                g.setColor(new Color(active?0xdd41566b:0xe0161821,true));
-                g.fill(new Arc2D.Double(2,2,508,508,angle-.26,-44.48,Arc2D.PIE));
-                if(active){
-                    g.setColor(Color.WHITE);
-                    g.setStroke(new BasicStroke(9));
-                    g.draw(new Arc2D.Double(153,153,206,206,angle,-45,Arc2D.OPEN));
-                }
-            }
-            g.setComposite(AlphaComposite.Clear);
-            g.fillOval(157,157,198,198);
-            g.dispose();save(sheet,"ring"+j);
-        }
-    }
     public static void main(String[] args)throws Exception{
         java.nio.file.Files.createDirectories(java.nio.file.Path.of("companion/art"));
-        wheels();
         save(logo(PINK,true),"badge");
         for(int id=0;id<18;id++){
             int frames=id<5?1:16;

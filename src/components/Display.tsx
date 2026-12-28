@@ -41,7 +41,7 @@ export function Display() {
     <div className="comfort row">
       <div className="grow">
         <h3>Launcher name badge</h3>
-        <p>Show the pink M next to your name. For in-game badges and the inventory button, open the emote wheel and choose Settings.</p>
+        <p>Show the pink M next to your name. For in-game badges and the inventory button, press Right Shift in a world and choose Settings.</p>
       </div>
       <button className="switch" role="switch" aria-label="Launcher name badge" aria-checked={badges} onClick={toggleBadge}><i /></button>
     </div>

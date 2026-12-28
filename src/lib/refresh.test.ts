@@ -2,7 +2,6 @@ import { PlayerObject } from "skinview3d"
 import { dressStage } from "./accessoryStage"
 import { forms, crests, plumes } from "./forms"
 import { describe, expect, it } from "vitest"
-import catalog from "../../src-tauri/emotes.json"
 import { breakdown, dayStart, duration, type Session } from "./activity"
 import { storeWing, extractWing } from "./cosmetics"
 import { samplePose } from "./skinMotion"
@@ -54,22 +53,9 @@ describe("Cosmetics and motion", () => {
     expect(() => storeWing(pixels, new Uint8Array(4096))).toThrow(/too large/)
     expect(pixels.every(v => v === 255)).toBe(true)
   })
-  it("uses eight distinct loops with finite limb angles", () => {
-    expect(new Set(catalog.map(item => item.slug)).size).toBe(8)
-    const sequences = catalog.map(({ poses }, index) => {
-      expect(poses[0]![0]).toBe(0)
-      expect(poses.at(-1)!.slice(1)).toEqual(poses[0]!.slice(1))
-      const samples = poses.map((pose, n) => {
-        expect(pose).toHaveLength(9)
-        if (n) expect(pose[0]!).toBeGreaterThan(poses[n - 1]![0]!)
-        const frame = samplePose(index, pose[0]! / 20)
-        expect(Object.values(frame).every(Number.isFinite)).toBe(true)
-        expect(frame.rightReach).toBeCloseTo(pose[1]! * Math.PI / 180)
-        return [frame.rightReach, frame.leftLift, frame.rightStep]
-      })
-      return JSON.stringify(samples)
-    })
-    expect(new Set(sequences).size).toBe(8)
+  it("keeps idle and walking poses finite", () => {
+    for (const pose of ["Idle","Walk"] as const) for (let t=0;t<5;t+=.01)
+      expect(Object.values(samplePose(pose,t)).every(Number.isFinite)).toBe(true)
   })
 })
 

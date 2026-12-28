@@ -1,54 +1,8 @@
 import * as T from "three"
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js"
 import type { PlayerObject } from "skinview3d"
-import { cloth, closet, instruments, routines } from "./locker"
-import type { Motion, Pose } from "./skinMotion"
-
-// Divide each of the four side UV islands at pixel row 6. Keep the top
-// and bottom faces closed, including on slim arms and transparent sleeves.
-export function segment(source:T.Mesh, lower:boolean) {
-  const geometry=source.geometry.clone()
-  const uv=geometry.getAttribute("uv")
-  for(const face of [0,1,4,5]){
-    for(let j=0;j<2;j++){
-      const a=face*4+j, b=a+2
-      uv.setXY(lower?a:b,(uv.getX(a)+uv.getX(b))/2,(uv.getY(a)+uv.getY(b))/2)
-    }
-  }
-  const part=new T.Mesh(geometry,source.material)
-  part.scale.copy(source.scale)
-  part.scale.y*=.5
-  part.position.y=lower?-3:3
-  return part
-}
-export function articulate(player:PlayerObject){
-  const {rightArm,leftArm,rightLeg,leftLeg}=player.skin
-  const originals:T.Mesh[]=[], pieces:T.Mesh[]=[]
-  const joints=[rightArm,leftArm,rightLeg,leftLeg].map(part=>{
-    const joint=new T.Group()
-    part.innerLayer.parent!.add(joint)
-    for(const source of [part.innerLayer,part.outerLayer]){
-      if(!(source instanceof T.Mesh))continue
-      originals.push(source);source.visible=false
-      const upper=segment(source,false), lower=segment(source,true)
-      source.parent!.add(upper);joint.add(lower)
-      pieces.push(upper,lower)
-    }
-    return joint
-  })
-  return {
-    joints,
-    pose(p:Pose){
-      const angles=[p.rightElbow,p.leftElbow,p.rightKnee,p.leftKnee]
-      joints.forEach((joint,index)=>joint.rotation.x=angles[index]!)
-    },
-    clear(){
-      pieces.forEach(m=>{m.removeFromParent();m.geometry.dispose()})
-      originals.forEach(m=>m.visible=true)
-      joints.forEach(j=>j.removeFromParent())
-    }
-  }
-}
+import { cloth, closet } from "./locker"
+import type { Pose } from "./skinMotion"
 
 type Model=typeof closet[number]
 type Box=[number,number,number,number,number,number,number,number,number]
@@ -76,7 +30,7 @@ function bendCloth(geometry:T.BufferGeometry,depth:number){
 }
 export function buildLook(player:PlayerObject, redraw:()=>void) {
   const roots:T.Group[]=[], sheets:T.Texture[]=[], moves:((t:number,p:Pose)=>void)[]=[]
-  let key="", rig: ReturnType<typeof articulate>|undefined
+  let key=""
   function clear(){
     for(const obj of roots){
       obj.removeFromParent()
@@ -156,30 +110,19 @@ export function buildLook(player:PlayerObject, redraw:()=>void) {
         moves.push(t=>mesh.scale.y=1+.47*Math.sin(26*t))
       }
       if(channel===4||channel===5)moves.push(t=>mesh.position.y=.83*Math.sin(t*1.8)+(channel===5?.57*Math.sin(t*8.2):0))
-      if(channel>=6)moves.push((_,p)=>mesh.position.y=-.35*(channel===6?p.hitRight:p.hitLeft))
     }
   }
   return {
     reset(){
-      clear();rig?.clear();rig=undefined
+      clear()
     },
-    mount(gear:number[],motion:Motion){
-      const dancing=typeof motion==="number"
-      const prop=dancing?routines[motion]?.prop:""
-      const next=JSON.stringify([gear,prop,dancing])
+    mount(gear:number[]){
+      const next=JSON.stringify(gear)
       if(next===key)return
-      clear();key=next
-      if(!dancing){rig?.clear();rig=undefined}
-      else rig??=articulate(player)
+      clear()
+      key=next
       for(const i of gear)if(closet[i])add(closet[i]!)
-      if(prop==="drums"||prop==="keys")add(instruments[prop])
-      if(prop==="drums")for(const joint of rig!.joints.slice(0,2)){
-        const stick=new T.Group()
-        stick.position.y=-5.35;stick.rotation.x=-.15
-        const tip=new T.Mesh(new T.BoxGeometry(.34,5,.32),new T.MeshStandardMaterial({color:0xeab778}))
-        tip.position.y=-1.5;stick.add(tip);joint.add(stick);roots.push(stick)
-      }
     },
-    pose(t:number,p:Pose){rig?.pose(p);moves.forEach(fn=>fn(t,p))}
+    pose(t:number,p:Pose){moves.forEach(fn=>fn(t,p))}
   }
 }

@@ -85,37 +85,13 @@ public final class Attachments extends RenderLayer<AvatarRenderState,PlayerModel
         var player=Minecraft.getInstance().player;
         var wallet=Morn.wallet;
         boolean local=player!=null && state.id==player.getId() && wallet!=null;
-        var frame=Catalog.motion(state);
-        if(frame!=null)Locker.limbs(stack,collector,light,state,getParentModel(),frame);
-        if(local)Locker.submit(stack,collector,light,state,getParentModel(),Catalog.visible(),frame);
-        if(!local && frame!=null)Locker.instrument(stack,collector,light,state,getParentModel(),frame);
+        if(local && wallet.hideCosmetics && Catalog.selection<0)return;
+        if(local)Locker.submit(stack,collector,light,state,getParentModel(),Catalog.visible());
         // Respect legacy skin attachments without recolouring the equipped items.
         int crest=EARS && look.crest!=3?0:look.crest;
-        int plume=EARS || local && Catalog.visible().has(32)?0:look.plume;
+        int plume=EARS || local && (Catalog.visible().has(32)||Catalog.visible().has(41))?0:look.plume;
         if(crest!=0)draw(stack,collector,light,crest,look.tint,0);
         if(plume!=0 && !state.isFallFlying)draw(stack,collector,light,3+plume,look.tint,.34f+.14f*(float)Math.sin(.11*state.ageInTicks));
-    }
-    public static void rig(PlayerModel model,AvatarRenderState state){
-        var frame=Catalog.motion(state);
-        boolean active=frame!=null;
-        model.rightArm.skipDraw=model.leftArm.skipDraw=model.rightLeg.skipDraw=model.leftLeg.skipDraw=active;
-        model.rightSleeve.skipDraw=model.leftSleeve.skipDraw=model.rightPants.skipDraw=model.leftPants.skipDraw=active;
-        if(active){
-            var a=frame.values();
-            float r=(float)Math.PI/180;
-            model.rightArm.setRotation(a[1]*r,0,a[2]*r);
-            model.leftArm.setRotation(a[3]*r,0,a[4]*r);
-            model.rightLeg.setRotation(a[7]*r,0,0);
-            model.leftLeg.setRotation(a[8]*r,0,0);
-            model.head.setRotation(a[5]*r,a[6]*r,0);
-            model.body.yRot=a[13]*r;
-            double left=Math.cos(a[8]*r)+Math.cos((a[8]+a[12])*r);
-            double right=Math.cos(a[7]*r)+Math.cos((a[7]+a[11])*r);
-            float drop=(float)Math.max(0,10-6*Math.max(left,right));
-            model.body.y+=drop; model.head.y+=drop;
-            model.rightArm.y+=drop; model.leftArm.y+=drop;
-            model.rightLeg.y+=drop; model.leftLeg.y+=drop;
-        }
     }
     private void draw(PoseStack stack,SubmitNodeCollector collector,int light,int id,int tint,float flap) {
         var shape=SHAPES[id];
@@ -169,64 +145,10 @@ final class Locker {
             face(x,y+h,z,w,0,0,0,0,d,0,1,0,top,u+c,v,a,c);
             face(x,y,z+d,w,0,0,0,0,-d,0,-1,0,dark,u+c+a,v,a,c);
         }
-        void half(float x,float y,float w,float inflate,int u,int v,int offset) {
-            float left=x-w/2-inflate, bottom=y-6-inflate, front=-2-inflate;
-            float width=w+2*inflate, deep=4+2*inflate, height=6+2*inflate;
-            int row=v+4+offset;
-            face(left,bottom,front,width,0,0,0,height,0,0,0,-1,-1,u+4,row,w,6);
-            face(left+width,bottom,-front,-width,0,0,0,height,0,0,0,1,-1,u+8+w,row,w,6);
-            face(left,bottom,-front,0,0,-deep,0,height,0,-1,0,0,-1,u,row,4,6);
-            face(left+width,bottom,front,0,0,deep,0,height,0,1,0,0,-1,u+4+w,row,4,6);
-            face(left,bottom+height,front,width,0,0,0,0,deep,0,1,0,-1,u+4,v,w,4);
-            face(left,bottom,-front,width,0,0,0,0,-deep,0,-1,0,-1,u+4+w,v,w,4);
-        }
-    }
-    static void limbs(PoseStack s,SubmitNodeCollector c,int light,AvatarRenderState st,PlayerModel p,Catalog.Frame frame) {
-        boolean slim=st.skin.model()==net.minecraft.world.entity.player.PlayerModelType.SLIM;
-        var tex=RenderTypes.entityCutout(st.skin.body().texturePath());
-        var parts=new net.minecraft.client.model.geom.ModelPart[]{p.rightArm,p.leftArm,p.rightLeg,p.leftLeg};
-        boolean[] outer={st.showRightSleeve,st.showLeftSleeve,st.showRightPants,st.showLeftPants};
-        int[][] uv={{40,16,40,32},{32,48,48,48},{0,16,0,32},{16,48,0,48}};
-        for(int i=0;i<4;i++){
-            int j=i;
-            boolean arm=j<2;
-            float width=arm&&slim?3:4;
-            float center=arm?(j==0?-1:1)*(slim?.5f:1):0;
-            float top=arm?2:0;
-            s.pushPose();
-            parts[i].translateAndRotate(s);
-            s.scale(1/16f,-1/16f,1/16f);
-            for(int k=0;k<2;k++){
-                int half=k;
-                if(k==1) {
-                    s.translate(0,top-6,0);
-                    s.rotateDegrees(Axis.XP,-frame.values()[9+j]);
-                }
-                c.submitCustomGeometry(s,tex,(pose,v)->{
-                    Blocks b=new Blocks(pose,v,light);
-                    float y=half==0?top:0;
-                    b.half(center,y,width,.015f,uv[j][0],uv[j][1],half*6);
-                    if(outer[j]) b.half(center,y,width,.25f,uv[j][2],uv[j][3],half*6);
-                });
-            }
-            if(arm && Catalog.ALL[frame.n()].prop().equals("drums")){
-                s.translate(center,-5.35f,0);
-                s.rotateDegrees(Axis.XP,8.6f);
-                c.submitCustomGeometry(s,RenderTypes.entityCutout(Attachments.WHITE),
-                    (pose,v)->new Blocks(pose,v,light).box(-.17f,-4,-.16f,.34f,5,.32f,0xeab778));
-            }
-            s.popPose();
-        }
-    }
-
-    static void instrument(PoseStack s,SubmitNodeCollector c,int light,AvatarRenderState state,PlayerModel model,Catalog.Frame frame){
-        String prop=Catalog.ALL[frame.n()].prop();
-        if(!prop.isEmpty()) item(s,c,light,state,model,Catalog.ITEMS[Catalog.WEAR+(prop.equals("keys")?1:0)],frame);
     }
     static void submit(PoseStack s,SubmitNodeCollector c,int light,AvatarRenderState state,PlayerModel model,
-                       Catalog.Fit fit,Catalog.Frame frame){
-        for(int i:fit.gear())item(s,c,light,state,model,Catalog.ITEMS[i],frame);
-        if(frame!=null)instrument(s,c,light,state,model,frame);
+                       Catalog.Fit fit){
+        for(int i:fit.gear())item(s,c,light,state,model,Catalog.ITEMS[i]);
     }
     private static final CapeMotion capeMotion=new CapeMotion();
     private static void cape(PoseStack s, SubmitNodeCollector c,int light,AvatarRenderState state,float[] a){
@@ -265,7 +187,7 @@ final class Locker {
         });
     }
     static void item(PoseStack s,SubmitNodeCollector c,int light,AvatarRenderState state,PlayerModel model,
-                     Catalog.Item item,Catalog.Frame frame){
+                     Catalog.Item item){
         if(state.isFallFlying && (item.slot().equals("wings") || item.slot().equals("back")))return;
         s.pushPose();
         (item.bone().equals("head")?model.head:model.body).translateAndRotate(s);
@@ -297,7 +219,6 @@ final class Locker {
                 int n=(int)a[7];
                 if(n==3)h*=1.1f+.57f*(float)Math.sin(t*1.3+a[0]);
                 if(n==4||n==5)y+=.83f*(float)Math.sin(t*.09)+(n==5?.57f*(float)Math.sin(t*.41):0);
-                if(n>=6 && frame!=null)y-=.35f*frame.values()[n+8];
                 b.box(a[0]-a[3]/2,y-h/2,a[2]-a[5]/2,a[3],h,a[5],(int)a[6]);
             }
         });
