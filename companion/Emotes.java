@@ -94,13 +94,17 @@ public final class Emotes {
         model.leftLeg.xRot+=p[10]*weight;model.leftLeg.zRot+=p[11]*weight;
     }
     static final class Menu extends Screen {
+        private static final int PAGE_SIZE=10;
+        private int page;
+        private int pages(){return (CLIPS.length+PAGE_SIZE-1)/PAGE_SIZE;}
+        private void changePage(int delta){page=Math.floorMod(page+delta,pages());hint="Choose a move • B or movement stops playback";rebuildWidgets();}
         private String hint="Choose a move • B or movement stops playback";
         Menu(){super(Component.literal("Morn Emotes"));}
         @Override public boolean isPauseScreen(){return false;}
         @Override protected void init(){
-            int left=width/2-126,top=height/2-78;
-            for(int i=0;i<CLIPS.length;i++){
-                Clip c=CLIPS[i];
+            int left=width/2-126,top=height/2-70;
+            for(int i=0;i<PAGE_SIZE && page*PAGE_SIZE+i<CLIPS.length;i++){
+                Clip c=CLIPS[page*PAGE_SIZE+i];
                 boolean owned=EmoteShop.owns(c);
                 addRenderableWidget(Button.builder(Component.literal(c.name()+(owned?(c.loop()?" • Loop":""):" · "+EmoteShop.price(c))),b->{
                     if(!EmoteShop.owns(c)){hint="Locked — buy in launcher Shop for "+EmoteShop.price(c)+" coins.";return;}
@@ -108,17 +112,20 @@ public final class Emotes {
                     minecraft.gui.setScreen(null);begin(minecraft,c);
                 }).bounds(left+(i%2)*128,top+(i/2)*24,124,22).build());
             }
+            addRenderableWidget(Button.builder(Component.literal("Previous"),b->changePage(-1)).bounds(left,top+122,86,20).build());
+            addRenderableWidget(Button.builder(Component.literal("Next"),b->changePage(1)).bounds(left+166,top+122,86,20).build());
             addRenderableWidget(Button.builder(Component.literal(Morn.wallet.mute?"Emote audio: Off":"Emote audio: On"),b->{
                 Morn.wallet.mute=!Morn.wallet.mute;Morn.persist();rebuildWidgets();
-            }).bounds(left,top+150,124,20).build());
-            addRenderableWidget(Button.builder(Component.literal("Close"),b->onClose()).bounds(left+128,top+150,124,20).build());
+            }).bounds(left,top+145,124,20).build());
+            addRenderableWidget(Button.builder(Component.literal("Close"),b->onClose()).bounds(left+128,top+145,124,20).build());
         }
         @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float dt){
             int x=width/2,y=height/2;
-            Style.round(g,x-136,y-111,272,208,8,0xf811131c);
-            Morn.logo(g,x-124,y-107);
-            g.centeredText(font,"Morn Emotes",x,y-101,0xffff75a7);
-            g.centeredText(font,hint,x,y-91,0xffbac0d1);
+            Style.round(g,x-136,y-105,272,203,8,0xf811131c);
+            Morn.logo(g,x-124,y-101);
+            g.centeredText(font,"Morn Emotes",x,y-95,0xffff75a7);
+            g.centeredText(font,hint,x,y-84,0xffbac0d1);
+            g.centeredText(font,(page+1)+" / "+pages(),x,y+58,0xffbac0d1);
             super.extractRenderState(g,mx,my,dt);
         }
     }
