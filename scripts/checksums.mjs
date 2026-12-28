@@ -6,6 +6,9 @@ import { join } from "node:path"
 const { version } = JSON.parse(await readFile("package.json", "utf8"))
 const repo = process.env.GITHUB_REPOSITORY
 const stable = process.env.GITHUB_REF_TYPE === "tag"
+const partial = process.env.MORN_WINDOWS_LINUX_RECOVERY === "true"
+if (partial && (stable || process.env.GITHUB_REF_NAME !== "main" || process.env.MORN_PUBLISH !== "true"))
+  throw Error("Partial recovery is only permitted for signed previews from main")
 const root = "release-assets"
 const files = (await readdir(root)).sort()
 const outputs = [
@@ -13,8 +16,7 @@ const outputs = [
   "windows-x64.msi",
   "linux-x64.deb",
   "linux-x64.AppImage",
-  "macos-universal.dmg",
-  "macos-universal.app.tar.gz",
+  ...(!partial ? ["macos-universal.dmg", "macos-universal.app.tar.gz"] : []),
 ]
 const name = (suffix) => "Morn-" + version + "-" + suffix
 for (const file of outputs) if (!files.includes(name(file))) throw Error("Missing " + file)
@@ -22,8 +24,9 @@ if (files.length !== outputs.length) throw Error("Unexpected release assets")
 if (process.env.MORN_PUBLISH === "true") {
   if (!process.env.MORN_UPDATE_SIGNING_KEY) throw Error("Missing update signing key")
   if (!repo || !/^[a-z0-9_.-]+\/[a-z0-9_.-]+$/i.test(repo)) throw Error("Invalid repository")
-  const tag = stable ? "v" + version : "preview-" + version + "-" + process.env.GITHUB_RUN_NUMBER
-  if (!stable && !/^\d+$/.test(process.env.GITHUB_RUN_NUMBER || "")) throw Error("Missing run number")
+  const sequence = partial ? process.env.MORN_RECOVERY_SEQUENCE : process.env.GITHUB_RUN_NUMBER
+  const tag = stable ? "v" + version : "preview-" + version + "-" + sequence
+  if (!stable && !/^\d+$/.test(sequence || "")) throw Error("Missing run number")
   if (stable && tag !== process.env.GITHUB_REF_NAME) throw Error("Mismatched release tag")
   const platforms = {}
   const targets = {
@@ -31,8 +34,10 @@ if (process.env.MORN_PUBLISH === "true") {
     "windows-x86_64-msi": "windows-x64.msi",
     "linux-x86_64-appimage": "linux-x64.AppImage",
     "linux-x86_64-deb": "linux-x64.deb",
-    "darwin-x86_64": "macos-universal.app.tar.gz",
-    "darwin-aarch64": "macos-universal.app.tar.gz",
+    ...(!partial ? {
+      "darwin-x86_64": "macos-universal.app.tar.gz",
+      "darwin-aarch64": "macos-universal.app.tar.gz",
+    } : {}),
   }
   for (const suffix of new Set(Object.values(targets))) {
     const file = name(suffix)

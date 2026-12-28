@@ -1,0 +1,100 @@
+name: Recover Morn 0.9.16 Windows and Linux preview
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: morn-build-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  SOURCE_RUN: '52319105372'
+  SOURCE_SHA: '6c9a573612b27c204e811d04752befc46f37d76f'
+  SOURCE_SEQUENCE: '25'
+jobs:
+  verify-source:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require the exact completed source run and successful platform jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" |
+            jq -e --arg sha "$SOURCE_SHA" '.head_sha == $sha and .head_branch == "main" and .path == ".github/workflows/release.yml" and .event == "workflow_dispatch" and .status == "completed"'
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN/jobs?per_page=100" |
+            jq -e 'any(.jobs[]; .name == "build (windows, windows-latest)" and .conclusion == "success") and any(.jobs[]; .name == "build (linux, ubuntu-24.04)" and .conclusion == "success") and any(.jobs[]; .name == "build (macos, macos-15-intel)" and .conclusion == "cancelled")'
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN/artifacts" |
+            jq -e 'any(.artifacts[]; .id == 18060422450 and .name == "installer-windows" and .expired == false and .digest == "sha256:664780ebdd671a3cf8ae2cb06285e0a9669dc9271c070e0bca5f939296a5be2f") and any(.artifacts[]; .id == 18059729848 and .name == "installer-linux" and .expired == false and .digest == "sha256:8113b7cda6a7a4729cc8fb09982a80c9b6e26522570c81427aaa6caca2129abd")'
+  upgrade:
+    needs: verify-source
+    runs-on: windows-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        installer: [exe, msi]
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: installer-windows
+          github-token: ${{ github.token }}
+          run-id: ${{ env.SOURCE_RUN }}
+          path: release-assets
+      - name: Check installed app, theme, instances and world files across upgrade
+        run: python scripts/test-upgrade.py ${{ matrix.installer }}
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: [verify-source, upgrade]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: installer-windows
+          github-token: ${{ github.token }}
+          run-id: ${{ env.SOURCE_RUN }}
+          path: release-assets
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: installer-linux
+          github-token: ${{ github.token }}
+          run-id: ${{ env.SOURCE_RUN }}
+          path: release-assets
+      - run: npm ci --ignore-scripts
+      - name: Sign only the recovered Windows and Linux installers
+        env:
+          MORN_PUBLISH: 'true'
+          MORN_WINDOWS_LINUX_RECOVERY: 'true'
+          MORN_RECOVERY_SEQUENCE: ${{ env.SOURCE_SEQUENCE }}
+          MORN_UPDATE_SIGNING_KEY: ${{ secrets.MORN_UPDATE_SIGNING_KEY }}
+        run: |
+          test "$(node -p 'require("./package.json").version')" = "0.9.16"
+          node scripts/checksums.mjs
+          node --input-type=module -e 'import {readFileSync} from "node:fs"; const m=JSON.parse(readFileSync("release-assets/latest.json")); if(m.version!=="0.9.16" || Object.keys(m.platforms).length!==6 || Object.keys(m.platforms).some(k=>k.startsWith("darwin"))) throw Error("Invalid partial preview manifest")'
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: windows-linux-signed-preview
+          path: release-assets/
+          if-no-files-found: error
+      - name: Publish Windows and Linux development preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test -s release-assets/latest.json
+          { cat RELEASE-NOTES.md; printf '\n**Platform availability:** Windows and Linux only. GitHub could not allocate a macOS build runner. Mac users should stay on 0.9.15 until the full 0.9.16 preview is available.\n'; } > recovered-notes.md
+          gh release create "preview-0.9.16-$SOURCE_SEQUENCE" release-assets/* --prerelease --target "$SOURCE_SHA" --title "Morn 0.9.16 development preview (Windows and Linux)" --notes-file recovered-notes.md
