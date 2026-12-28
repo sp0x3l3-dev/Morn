@@ -24,7 +24,11 @@ jobs:
       - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
-      - run: java companion/EmoteMotion.java
+      - name: Test emote timelines
+        run: |
+          mkdir -p "$RUNNER_TEMP/emote-test"
+          javac -d "$RUNNER_TEMP/emote-test" companion/EmoteMotion.java
+          java -cp "$RUNNER_TEMP/emote-test" app.morn.client.EmoteMotion
       - run: python3 companion/build.py --fetch
       - uses: actions/upload-artifact@v7.0.2
         with:
