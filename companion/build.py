@@ -80,6 +80,9 @@ def build(path):
     classes=path/"classes"
     classes.mkdir()
     cp=fetch(path) if "--fetch" in sys.argv else os.environ["CLASSPATH"]
+    model = subprocess.check_output(["javap","-classpath",cp,"-s","net.minecraft.client.model.player.PlayerModel"],text=True)
+    if "setupAnim(net.minecraft.client.renderer.entity.state.AvatarRenderState)" not in model:
+        raise RuntimeError("PlayerModel no longer declares the emote injection target")
     subprocess.run(["javac","-proc:none","--release","25","-encoding","UTF-8","-g:none","-cp",cp,
                     "-d",str(classes),*map(str,sorted(HERE.glob("*.java")))],check=True)
     files={p.relative_to(classes).as_posix():p.read_bytes() for p in classes.rglob("*.class")}

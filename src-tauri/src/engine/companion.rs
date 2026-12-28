@@ -255,6 +255,11 @@ mod tests {
         assert!(jar.by_name("assets/morn/dances.json").is_err());
         for file in [
             "app/morn/client/Morn.class",
+            "app/morn/client/EmoteMotion.class",
+            "app/morn/client/Emotes.class",
+            "app/morn/hooks/EmoteModelMixin.class",
+            "assets/morn/sounds.json",
+            "assets/morn/sounds/moon_bounce.ogg",
             "app/morn/hooks/HudMixin.class",
             "app/morn/hooks/ButtonMixin.class",
             "app/morn/hooks/LandscapeMixin.class",

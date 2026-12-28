@@ -19,4 +19,4 @@ The Smoke test starts Fabric Knot with the Minecraft client libraries, Fabric Lo
 
 ## Emote pack
 
-Eight original keyframed moves with interpolated joints, rendered voxel effects and original prop geometry. The two looping dances use the same original generated instrumental (8 seconds); other moves use a native game sound cue. No store assets or music are used. Run `java companion/EmoteMotion.java` for the dependency-free timeline checks. Before release run the normal companion rebuild and verify the generated embedded JAR.
+Eight original keyframed moves with interpolated joints, rendered voxel effects and original prop geometry. The two looping dances use the same original generated instrumental (8 seconds); other moves use a native game sound cue. No store assets or music are used. For the dependency-free timeline checks, run `javac -d out companion/EmoteMotion.java` followed by `java -cp out app.morn.client.EmoteMotion`. Before release run the normal companion rebuild and verify the generated embedded JAR.
