@@ -88,6 +88,7 @@ public final class Morn implements ClientModInitializer {
         locker=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.morn.locker",InputConstants.KEY_RSHIFT,KeyMapping.Category.INVENTORY));
         preferences=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.morn.settings",InputConstants.KEY_RCONTROL,KeyMapping.Category.INVENTORY));
         Badges.register();
+        Emotes.register();
         ScreenEvents.AFTER_INIT.register((client,screen,w,h) -> {
             if (!(screen instanceof InventoryScreen || screen instanceof CreativeModeInventoryScreen)) return;
             if (wallet==null || wallet.hideInventory) return;
@@ -121,6 +122,7 @@ public final class Morn implements ClientModInitializer {
 
     private static void tick(Minecraft mc) {
         Badges.tick(mc);
+        Emotes.tick(mc);
         while(preferences.consumeClick()){
             if(wallet!=null && mc.player!=null && mc.level!=null && mc.gui.screen()==null && mc.player.isAlive())
                 mc.gui.setScreen(new Wardrobe.Preferences(null));
@@ -141,3 +143,4 @@ public final class Morn implements ClientModInitializer {
         }
     }
 }
+

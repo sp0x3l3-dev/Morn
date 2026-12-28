@@ -89,7 +89,7 @@ def build(path):
         "depends":{"minecraft":"26.3","fabricloader":">=0.19.5","fabric-api":"*","java":">=25",
                    "mixinextras":">=0.5.0"}}
     files["morn.mixins.json"]={"required":True,"compatibilityLevel":"JAVA_25","package":"app.morn.hooks",
-        "client":["SkinMixin","TextureMixin","TagMixin","TabMixin","LandscapeMixin","SkyMixin","HudMixin","ButtonMixin"],"injectors":{"defaultRequire":1}}
+        "client":["SkinMixin","TextureMixin","TagMixin","TabMixin","LandscapeMixin","SkyMixin","HudMixin","ButtonMixin","EmoteModelMixin"],"injectors":{"defaultRequire":1}}
     files["assets/morn/forms.bin"]=mesh()
     files["assets/morn/textures/white.png"]=white()
     art=HERE/"art"
@@ -100,7 +100,9 @@ def build(path):
     files["assets/morn/font/badge.json"]={"providers":[{"type":"bitmap","file":"morn:badge.png",
         "height":11,"ascent":9,"chars":[chr(0xe982)]}]}
     files["assets/morn/locker.json"]=json.loads((HERE/"locker.json").read_bytes())
-    files["assets/morn/lang/en_us.json"]={"key.morn.locker":"Open Morn Locker","key.morn.settings":"Open Morn Settings"}
+    files["assets/morn/sounds.json"]={"moon_bounce":{"sounds":[{"name":"morn:moon_bounce","stream":False}]}}
+    files["assets/morn/sounds/moon_bounce.ogg"]=(HERE/"audio/moon_bounce.ogg").read_bytes()
+    files["assets/morn/lang/en_us.json"]={"key.morn.locker":"Open Morn Locker","key.morn.settings":"Open Morn Settings","key.morn.emotes":"Open / stop Morn Emotes"}
     # Dedicated servers need no client mods or custom animation libraries.
     if "--server" in sys.argv:
         server={"schemaVersion":1,"id":"morn_presence","version":VERSION,
@@ -129,3 +131,4 @@ def build(path):
 if __name__=="__main__":
     with tempfile.TemporaryDirectory() as folder:
         build(Path(folder))
+

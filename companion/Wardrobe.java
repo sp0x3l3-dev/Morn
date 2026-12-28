@@ -193,6 +193,7 @@ public final class Wardrobe extends Screen {
         }
         btn("Skins",x+4,y+121,l-8,16,false,()->minecraft.gui.setScreen(new Studio(this)));
         btn("Settings",x+4,y+139,l-8,16,false,this::settings);
+        btn("Emotes",x+4,y+157,l-8,16,false,()->minecraft.gui.setScreen(new Emotes.Menu()));
         btn("Done",x+4,y+h-24,l-8,19,true,this::onClose);
         btn(sort?"Reset":"A-Z",end-34,y+4,30,18,sort,()->{sort=!sort;page=0;});
         var list=items();
@@ -256,3 +257,4 @@ public final class Wardrobe extends Screen {
         g=null;
     }
 }
+
