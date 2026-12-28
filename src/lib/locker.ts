@@ -9,9 +9,14 @@ export function chooseItem(gear: number[], n: number) {
 }
 export const bannerIndex = 37
 export const shopStart = bannerIndex+1
+export const shopEnd = 42
+export const bundles = ["Aurora","Ember","Meadow","Orbit","Dusk","Tide"].map((name,i)=>({name,gear:[0,1,2,4,5,6,7].map(offset=>shopEnd+i*8+offset)}))
+export function applyBundle(fit:Fit,gear:number[]):Fit {
+  return {...fit,banner:false,gear:[...fit.gear.filter(n=>!gear.some(id=>closet[n]?.slot===closet[id]?.slot)),...gear]}
+}
 export function ownsItem(id:number,owner:boolean,unlocks=0) {
-  return id>=0 && id<closet.length && (owner || id<bannerIndex ||
-    (id>=shopStart && (unlocks & (1<<(id-shopStart)))!==0))
+  return id>=0 && id<closet.length && (owner || id<bannerIndex || id>=shopEnd ||
+    (id>=shopStart && id<shopEnd && (unlocks & (1<<(id-shopStart)))!==0))
 }
 export const ownsBanner = (id:string) => id.replaceAll("-","").toLowerCase()==="ee9f25a8443d46ab893e7906168659fe"
 export function displayedGear(fit:Fit,owner:boolean) {

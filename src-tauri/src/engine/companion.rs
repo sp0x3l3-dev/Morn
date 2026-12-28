@@ -288,17 +288,11 @@ pub(super) fn locker(game: &Path, save: Option<&Value>) -> Result<Value> {
     let wheel: [usize; 8] = serde_json::from_value(fit["wheel"].clone())?;
     let gear: Vec<usize> = serde_json::from_value(fit["gear"].clone())?;
     ensure!(wheel.iter().all(|&n| n < 176), "Invalid wheel slot.");
+    let items: Vec<Value> = serde_json::from_str(include_str!("../../../companion/locker.json"))?;
     let mut occupied = std::collections::HashSet::new();
-    for n in &gear {
-        let slot = match n {
-            0..=13 | 30 | 31 => "back",
-            14..=21 | 38 => "band",
-            22..=29 | 39 => "mask",
-            32 | 41 => "wings",
-            33 => "neck",
-            34..=36 | 40 => "pet",
-            _ => bail!("Invalid locker item."),
-        };
+    for &n in &gear {
+        ensure!(n != 37, "Invalid locker item.");
+        let slot = items.get(n).and_then(|item| item["slot"].as_str()).context("Invalid locker item.")?;
         ensure!(occupied.insert(slot), "Pick one item per slot.");
     }
     let pins: [Option<String>; 8] = if fit["pins"].is_null() {
@@ -339,6 +333,14 @@ fn saved_locker_rejects_conflicts_and_preserves_the_previous_outfit() -> Result<
     invalid["wheel"][4] = json!(176);
     assert!(locker(dir.path(), Some(&invalid)).is_err());
     assert_eq!(locker(dir.path(), None)?, fit);
+    fit["gear"] = json!([42,43,44,48,46,47,49,22,33]);
+    locker(dir.path(), Some(&fit))?;
+    assert_eq!(locker(dir.path(), None)?, fit);
+    invalid = fit.clone();
+    invalid["gear"] = json!([90]);
+    assert!(locker(dir.path(), Some(&invalid)).is_err());
+    invalid["gear"] = json!([42,45]);
+    assert!(locker(dir.path(), Some(&invalid)).is_err());
     Ok(())
 }
 // Stable catalogue IDs. Purchases are local to one Minecraft profile and instance.
@@ -412,11 +414,11 @@ pub(super) fn shop(c: &Context, game: &Path, args: &Value, buy: bool) -> Result<
 
 pub(super) fn save_outfit(c: &Context, game: &Path, args: &Value) -> Result<Value> {
     let gear: Vec<usize> = serde_json::from_value(args["gear"].clone())?;
-    if gear.iter().any(|&n| n >= SHOP_START) {
+    if gear.iter().any(|&n| (SHOP_START..SHOP_START + PRICES.len()).contains(&n)) {
         let owned = shop(c, game, args, false)?["owned"]
             .as_u64()
             .context("Invalid wallet")?;
-        for id in gear.into_iter().filter(|&n| n >= SHOP_START) {
+        for id in gear.into_iter().filter(|&n| (SHOP_START..SHOP_START + PRICES.len()).contains(&n)) {
             let index = id - SHOP_START;
             ensure!(
                 index < PRICES.len() && owned & (1 << index) != 0,

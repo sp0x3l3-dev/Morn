@@ -1,5 +1,5 @@
 import { Check, Coins, RotateCcw, ShoppingBag } from "lucide-react"
-import { closet, ownsItem, shopStart } from "../lib/locker"
+import { closet, ownsItem, shopStart, shopEnd } from "../lib/locker"
 import type { Shop } from "../lib/engine"
 import { Thumbnail } from "./Cosmetics"
 
@@ -33,7 +33,7 @@ export function CosmeticShop({wallet,owner,chosen,equipped,blocked,choose,buy,eq
       {wallet&&<b className="shop-balance" aria-live="polite"><Coins size={16}/>{wallet.coins.toLocaleString()} coins</b>}
     </header>
     <div className="shop-shelf">
-      {closet.slice(shopStart).map(({name,group},i)=>{
+      {closet.slice(shopStart,shopEnd).map(({name,group},i)=>{
         const id=i+shopStart
         const unlocked=ownsItem(id,owner,wallet?.owned)
         return <button key={id} aria-pressed={id===chosen} onClick={()=>choose(id)}>
@@ -45,7 +45,7 @@ export function CosmeticShop({wallet,owner,chosen,equipped,blocked,choose,buy,eq
         </button>
       })}
     </div>
-    {selected && index>=0 ? <div className="stack shop-detail">
+    {selected && index>=0 && chosen<shopEnd ? <div className="stack shop-detail">
       <div className="section-line">
         <b>{selected.name}</b>
         <button className="back" onClick={()=>choose(-1)}><RotateCcw size={13}/> Reset preview</button>

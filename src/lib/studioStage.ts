@@ -54,18 +54,20 @@ export function buildLook(player:PlayerObject, redraw:()=>void) {
     for(const [x,y,z,w,h,d,rgb,channel,pattern] of model.boxes as Box[]){
       if(model.group==="Cloaks"){
         root.position.z=-2.86
-        const map=new T.TextureLoader().load(cloth(pattern),redraw)
-        map.colorSpace=T.SRGBColorSpace;map.magFilter=T.NearestFilter
-        map.minFilter=T.LinearFilter;map.generateMipmaps=false
-        sheets.push(map)
-        if(pattern>=5)map.repeat.y=1/16
+        const map=pattern>=0?new T.TextureLoader().load(cloth(pattern),redraw):null
+        if(map){
+          map.colorSpace=T.SRGBColorSpace;map.magFilter=T.NearestFilter
+          map.minFilter=T.LinearFilter;map.generateMipmaps=false
+          sheets.push(map)
+          if(pattern>=5)map.repeat.y=1/16
+        }
         const body=new T.BoxGeometry(w,h,.60,1,8,1)
         const print=new T.PlaneGeometry(w,h,1,8).rotateY(Math.PI)
         const lining=bendCloth(body,0),outer=bendCloth(print,-.31)
         root.add(new T.Mesh(body,new T.MeshStandardMaterial({color:rgb,roughness:.86})))
-        root.add(new T.Mesh(print,new T.MeshBasicMaterial({map})))
+        root.add(new T.Mesh(print,new T.MeshBasicMaterial({map,color:map?0xffffff:rgb})))
         moves.push((t,p)=>{
-          if(pattern>=5)map.offset.y=(15-Math.floor(t*10)%16)/16
+          if(map&&pattern>=5)map.offset.y=(15-Math.floor(t*10)%16)/16
           const rows=capeCurve(t,Math.abs(p.leftStep-p.rightStep)+2*Math.abs(p.legX))
           lining(rows);outer(rows)
         })
@@ -96,7 +98,16 @@ export function buildLook(player:PlayerObject, redraw:()=>void) {
       const geometry=mergeGeometries(parts)
       parts.forEach(g=>g.dispose())
       const mesh=new T.Mesh(geometry,new T.MeshStandardMaterial({vertexColors:true,roughness:.72,metalness:.08}))
-      root.add(mesh)
+      if(model.bone==="suit"){
+        const bones=[player.skin.body,player.skin.head,player.skin.rightArm,player.skin.leftArm,player.skin.rightLeg,player.skin.leftLeg]
+        const part=bones[channel-10]
+        const joint=new T.Group()
+        roots.push(joint)
+        part?.add(joint)
+        if(channel===10||channel>=12)joint.position.y=6
+        joint.add(mesh)
+      }else root.add(mesh)
+      if(channel===6)moves.push(t=>{mesh.rotation.y=t*1.5;mesh.position.y=.6*Math.sin(t*2)})
       if(Math.abs(channel)===2){
         const s=Math.sign(channel)
         mesh.position.set(s*2.45,-2,-2.74)

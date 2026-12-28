@@ -1,4 +1,4 @@
-import { chooseItem, closet, emptyFit, displayedGear, equipItem, ownsBanner, ownsItem, shopStart } from "../lib/locker"
+import { applyBundle, chooseItem, closet, emptyFit, displayedGear, equipItem, ownsBanner, ownsItem, shopStart } from "../lib/locker"
 import { useMemo, useState } from "react"
 import { Check, Plus, RefreshCw, Search, Shirt, UserRound, X } from "lucide-react"
 import { authCall, describeError, useAccounts, type Player } from "../lib/auth"
@@ -212,7 +212,7 @@ function Wardrobe({ player }: { player: Player | undefined }) {
             choose={inspect} buy={()=>void purchase()} equip={()=>void save(equipItem(fit,chosen,owner))} blocked={busy||blocked}/>
         </>:panel==="game"?<GameAppearance key={item?.id} instance={item?.id} name={item?.name} enabled={enabled} eligible={eligible}/> : studio ?
           <Cosmetics key={item?.id} owner={owner} unlocks={wallet?.owned??0} fit={{...fit,gear:wornGear}} chosen={chosen} choose={inspect}
-           save={()=>void save(equipItem(fit,chosen,owner))} blocked={busy||blocked} enabled={enabled&&eligible}/> : <>
+           save={()=>void save(equipItem(fit,chosen,owner))} saveBundle={gear=>void save(applyBundle(fit,gear))} blocked={busy||blocked} enabled={enabled&&eligible}/> : <>
         {profile && <section className="box stack">
           <div className="row"><h3 className="grow">Now wearing</h3>
             {preview && <button className="back" onClick={reset}>Reset preview</button>}

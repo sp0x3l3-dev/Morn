@@ -15,7 +15,7 @@ public final class Catalog {
         Fit { if(pins==null)pins=new UUID[8]; }
         static Fit initial(){return new Fit(new int[]{0,1,2,3,4,5,96,88},new int[0]);}
         boolean valid(){
-            if(pins.length!=8 || wheel==null || wheel.length!=8 || gear==null || gear.length>6)return false;
+            if(pins.length!=8 || wheel==null || wheel.length!=8 || gear==null || gear.length>9)return false;
             Set<String> used=new HashSet<>();
             for(int n:gear)if(n<0 || n==BANNER || n>=ITEMS.length || !used.add(ITEMS[n].slot()))return false;
             return true;
@@ -49,10 +49,10 @@ public final class Catalog {
         catch(IOException e){throw new UncheckedIOException(e);}
     }
     static final Item[] ITEMS=read("locker.json",Item[].class);
-    static final int BANNER=37, SHOP=38;
+    static final int BANNER=37, SHOP=38, SHOP_END=42;
     static boolean owned(int n){
         if(n<0 || n>=ITEMS.length)return false;
-        return n<BANNER || Morn.creator || (n>=SHOP && Morn.wallet!=null && (Morn.wallet.shopUnlocks & (1<<(n-SHOP)))!=0);
+        return n<BANNER || n>=SHOP_END || Morn.creator || (n>=SHOP && n<SHOP_END && Morn.wallet!=null && (Morn.wallet.shopUnlocks & (1<<(n-SHOP)))!=0);
     }
     static final Identifier BADGE=Identifier.fromNamespaceAndPath("morn","textures/badge.png");
     static final Identifier FONT=Identifier.fromNamespaceAndPath("morn","badge");
