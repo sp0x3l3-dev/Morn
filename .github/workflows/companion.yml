@@ -1,0 +1,39 @@
+name: Build companion
+on:
+  pull_request:
+    paths:
+      - 'companion/**'
+      - '.github/workflows/companion.yml'
+      - 'src/lib/forms.ts'
+      - 'scripts/LockerArt.java'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  companion:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+      - name: Test emote timelines
+        run: |
+          mkdir -p "$RUNNER_TEMP/emote-test"
+          javac -d "$RUNNER_TEMP/emote-test" companion/EmoteMotion.java
+          java -cp "$RUNNER_TEMP/emote-test" app.morn.client.EmoteMotion
+      - run: python3 companion/build.py --fetch
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: rebuilt-morn-companion
+          path: |
+            src-tauri/companion.b64
+            src-tauri/companion-part2.b64
+          if-no-files-found: error

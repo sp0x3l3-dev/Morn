@@ -85,6 +85,7 @@ public final class Attachments extends RenderLayer<AvatarRenderState,PlayerModel
         var player=Minecraft.getInstance().player;
         var wallet=Morn.wallet;
         boolean local=player!=null && state.id==player.getId() && wallet!=null;
+        if(local)Locker.emote(stack,collector,light,state,getParentModel());
         if(local && wallet.hideCosmetics && Catalog.selection<0)return;
         if(local)Locker.submit(stack,collector,light,state,getParentModel(),Catalog.visible());
         // Respect legacy skin attachments without recolouring the equipped items.
@@ -145,6 +146,64 @@ final class Locker {
             face(x,y+h,z,w,0,0,0,0,d,0,1,0,top,u+c,v,a,c);
             face(x,y,z+d,w,0,0,0,0,-d,0,-1,0,dark,u+c+a,v,a,c);
         }
+    }
+    static void emote(PoseStack s,SubmitNodeCollector c,int light,AvatarRenderState state,PlayerModel model){
+        var clip=Emotes.active(state);
+        if(clip==null)return;
+        float t=Emotes.time(state),weight=EmoteMotion.blend(clip,t);
+        if(weight<.02f)return;
+        if(clip.prop()!=EmoteMotion.Prop.NONE){
+            s.pushPose();
+            model.rightArm.translateAndRotate(s);
+            s.scale(.0625f,-.0625f,.0625f);
+            s.translate(0,-10,-2);
+            s.scale(weight,weight,weight);
+            c.submitCustomGeometry(s,RenderTypes.entityCutout(Attachments.WHITE),(pose,v)->{
+                var b=new Blocks(pose,v,light);
+                switch(clip.prop()){
+                    case WAND -> {
+                        b.box(-.45f,-1,-.45f,.9f,9,.9f,0x70459b);
+                        b.box(-1.7f,7,-1.7f,3.4f,1.2f,3.4f,0xffb8ea);
+                        b.box(-.6f,5.9f,-.6f,1.2f,3.4f,1.2f,0xe5e6ff);
+                    }
+                    case LANTERN -> {
+                        b.box(-1.7f,-3,-1.7f,3.4f,4,3.4f,0x544162);
+                        b.box(-1.25f,-2.65f,-1.8f,2.5f,3.1f,.2f,0xffcf85);
+                        b.box(-1.8f,-2.65f,-1.25f,.2f,3.1f,2.5f,0xffe6a0);
+                        b.box(-.35f,1,-.35f,.7f,2,.7f,0xb8a7ca);
+                    }
+                    case MARACA -> {
+                        b.box(-.45f,-2,-.45f,.9f,6,.9f,0x8b532d);
+                        b.box(-1.8f,3,-1.8f,3.6f,4,3.6f,0xff855e);
+                        b.box(-1.9f,4.5f,-1.9f,3.8f,1,3.8f,0xffe29d);
+                    }
+                    default -> {}
+                }
+            });
+            s.popPose();
+        }
+        if(clip.effect()==EmoteMotion.Effect.NONE)return;
+        s.pushPose();
+        model.body.translateAndRotate(s);
+        s.scale(.0625f,-.0625f,.0625f);
+        c.submitCustomGeometry(s,RenderTypes.entityCutout(Attachments.WHITE),(pose,v)->{
+            var b=new Blocks(pose,v,0xf000f0);
+            int count=clip.effect()==EmoteMotion.Effect.CONFETTI?24:12;
+            int[] colors={0xff83bd,0xa595ff,0x80f6dc,0xffd071};
+            for(int i=0;i<count;i++){
+                double phase=(t*.05+i/(double)count)%1;
+                double angle=2*Math.PI*i/count+t*.045;
+                float radius=10+(float)(phase*7);
+                float y=(float)(6+phase*15);
+                if(clip.effect()==EmoteMotion.Effect.CONFETTI)y=20-(float)(phase*27);
+                if(clip.effect()==EmoteMotion.Effect.BEAT){radius=9+(float)(phase*13);y=-13+(float)(phase*4);}
+                if(clip.effect()==EmoteMotion.Effect.SPARK){radius=8+(float)(phase*5);y=8+(float)(phase*11);}
+                float size=(float)(Math.sin(Math.PI*phase)*.9+.15)*weight;
+                float px=(float)Math.cos(angle)*radius,pz=(float)Math.sin(angle)*radius;
+                b.box(px-size/2,y-size/2,pz-size/2,size,size,size,colors[i%colors.length]);
+            }
+        });
+        s.popPose();
     }
     static void submit(PoseStack s,SubmitNodeCollector c,int light,AvatarRenderState state,PlayerModel model,
                        Catalog.Fit fit){
@@ -235,3 +294,4 @@ final class Locker {
         s.popPose();
     }
 }
+
