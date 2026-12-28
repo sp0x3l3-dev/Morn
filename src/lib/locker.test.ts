@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest"
 import { PlayerObject } from "skinview3d/libs/model.js"
-import { displayedGear, equipItem, ownsBanner, ownsItem, bannerIndex, closet, emptyFit, chooseItem } from "./locker"
+import { displayedGear, equipItem, ownsBanner, ownsItem, bannerIndex, bundles, applyBundle, closet, emptyFit, chooseItem } from "./locker"
 import { samplePose, motions } from "./skinMotion"
 import { buildLook } from "./studioStage"
 
@@ -21,7 +21,7 @@ describe("Morn Locker",()=>{
     expect(displayedGear(equipItem(owner,31,true),true)).toEqual([14,31])
   })
   it("replaces only matching slots and keeps both props out of the selectable catalog",()=>{
-    expect(closet).toHaveLength(42)
+    expect(closet).toHaveLength(90)
     const fit=[0,14,22,32,33,36]
     expect(chooseItem(fit,31)).toEqual([14,22,32,33,36,31])
     expect(chooseItem(fit,32)).toEqual([0,14,22,33,36])
@@ -32,8 +32,17 @@ describe("Morn Locker",()=>{
     expect(ownsItem(37,false,15)).toBe(false)
     expect([38,39,40,41].map(i=>ownsItem(i,false,5))).toEqual([true,false,true,false])
     expect(closet.every((_,i)=>ownsItem(i,true))).toBe(true)
-    expect(ownsItem(42,true)).toBe(false)
-    expect(closet.slice(38).map(m=>m.slot)).toEqual(["band","mask","pet","wings"])
+    expect(ownsItem(90,true)).toBe(false)
+    expect(closet.slice(38,42).map(m=>m.slot)).toEqual(["band","mask","pet","wings"])
+  })
+  it("supports every new category and equips bundles without unlocking shop items",()=>{
+    expect(new Set(closet.slice(42).map(x=>x.group)).size).toBe(8)
+    expect(closet.slice(42).every((_,i)=>ownsItem(i+42,false))).toBe(true)
+    for(const b of bundles){
+      const fit=applyBundle({...emptyFit,gear:[0,14,32,36]},b.gear)
+      expect(new Set(fit.gear.map(n=>closet[n]!.slot)).size).toBe(fit.gear.length)
+      expect(fit.gear).toEqual(b.gear)
+    }
   })
   it("switches from wings and pets to the original character without leaving geometry behind",()=>{
     const player=new PlayerObject()
@@ -43,6 +52,7 @@ describe("Morn Locker",()=>{
     for(const index of motions){
       look.mount([32,33,35])
       look.mount([38,39,40,41])
+      look.mount(bundles[0]!.gear)
       look.pose(.45,samplePose(index,.45))
       expect(count()).toBeGreaterThan(before)
     }

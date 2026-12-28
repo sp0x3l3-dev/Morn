@@ -1,0 +1,29 @@
+name: Check Morn locker
+on:
+  pull_request:
+    paths:
+      - 'companion/locker.json'
+      - 'scripts/locker.mjs'
+      - 'src/lib/locker*'
+      - 'src/lib/studioStage.ts'
+      - 'src/components/Cosmetics.tsx'
+      - 'src/components/CosmeticShop.tsx'
+      - 'src/components/Skins.tsx'
+      - '.github/workflows/locker-check.yml'
+permissions:
+  contents: read
+jobs:
+  locker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+      - run: node scripts/locker.mjs && git diff --exit-code -- companion/locker.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test

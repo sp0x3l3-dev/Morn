@@ -1,10 +1,9 @@
-## Morn 0.9.16
+## Morn 0.9.17 — Originals locker
 
-- Press **B** in a world, or select **Emotes** in your locker, to try eight original full-body animations.
-- Moon Bounce and Festival Shake loop with an original instrumental track. Victory Burst, Comet Spell and other gestures feature timed sound cues, animated props and voxel particle effects.
-- Morn automatically switches to third person when needed. Press **B** again or move to stop playback. Toggle emote audio in the menu.
-- Emotes currently render locally; multiplayer synchronization is not included in this preview.
+- 48 new free cosmetics, for a total of 90 items across eight categories.
+- Six coordinated collections: Aurora, Ember, Meadow, Orbit, Dusk and Tide. Equip seven matching items with one click in the launcher's Bundles category.
+- Animated wings, cloth capes, floating pets and companions, orbiting auras, and suits that follow the player’s limbs.
+- Existing outfits, owner banner, four paid shop items and wallet purchases retain their original IDs. New cosmetics do not cost coins.
+- The original emote pack from 0.9.16 remains available.
 
-Enable Morn Companion under **Skins → In game** on Fabric 26.3 with Fabric API 0.170.x. Stand on solid ground with an empty main hand to start an emote. Restart Minecraft after updating.
-
-This development preview has passed the companion build and timeline tests; live in-game verification is still pending.
+Enable Morn Companion under **Skins → In game** on Fabric 26.3 with Fabric API 0.170.x. Restart Minecraft after updating. Cosmetics and emotes render locally; multiplayer synchronization is not included. Full live gameplay verification is pending.

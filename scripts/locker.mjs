@@ -55,7 +55,7 @@ for(const mask of [false,true])for(const i of [0,1,2,3,4,14,15,5]){
  }
 }
 {
- const b=piece("Crimson wings","Bodywear","wings","body")
+ const b=piece("Crimson wings","Wings","wings","body")
  // Each wing rotates as one assembly around the shoulder, including its webbing.
  for(const s of [-1,1]){
   const wing=(x,y,z,w,h,d,c)=>b(s*x,y,z,w,h,d,c,s*2)
@@ -141,7 +141,7 @@ piece("Crown banner","Cloaks","back","body")(0,-8,2.71,10,16,.60,0x62538c,1,16)
  for(let i=0;i<7;i++) b(-2.22-i*.22,9.5+Math.sin(i*.49)*1.13,2.34-i*.69,.81,.87,.91,i>4?0xe4e7f1:0x37394e)
 }
 {
- const b=piece("Seraph wings","Bodywear","wings","body")
+ const b=piece("Seraph wings","Wings","wings","body")
  for(const s of [-1,1]){
   const feather=(x,y,z,w,h,d,c)=>b(s*x,y,z,w,h,d,c,2*s)
   for(let i=0;i<14;i++){
@@ -157,4 +157,91 @@ piece("Crown banner","Cloaks","back","body")(0,-8,2.71,10,16,.60,0x62538c,1,16)
   }
  }
 }
+
+// Morn Originals: six coordinated collections. Existing indices 0–41 are immutable.
+const collections=[
+ ["Aurora",0x243c62,0x65e8ce,0xb3faff],
+ ["Ember",0x492639,0xff8155,0xffd68c],
+ ["Meadow",0x284b42,0x86c875,0xf3e9a4],
+ ["Orbit",0x34305b,0x9caaff,0xe8deff],
+ ["Dusk",0x3d294e,0xd67abb,0xffc8e6],
+ ["Tide",0x153e51,0x4cc3e6,0xa9f2ff]
+]
+for(const [i,[name,base,accent,light]] of collections.entries()){
+ // Fabric cloaks are animated in both renderers, without a borrowed texture.
+ piece(name+" mantle","Cloaks","back","body")(0,-8,2.71,10,16,.6,base,1)
+ const wing=piece(name+" fan wings","Wings","wings","body")
+ for(const s of [-1,1]){
+   const add=(x,y,z,w,h,d,c)=>wing(s*x,y,z,w,h,d,c,s*2)
+   for(let j=0;j<12;j++){
+     const x=3+j,z=3+j*.22,top=1+j*.58+(i%3)*Math.sin(j*.3)
+     const length=2+Math.sin((j+1)/13*Math.PI)*(7+i%3*2)
+     add(x,top-length/2,z,1.18,length,.7,base)
+     add(x,top-length*.3,z-.15,.9,length*.59,.84,accent)
+     add(x,top+.25,z,1.1,.85,1.1,light)
+     if(j%3===0)add(x,top-length+.4,z,1,.9,.85,light)
+   }
+ }
+ const head=piece(name+" circlet","Headwear","band","head")
+ for(const s of [-1,1]){
+   head(s*4.4,6.7,0,.55,1.2,8.9,base)
+   head(s*3.2,7.65,-4.45,1.3,1.95,.65,accent)
+   head(s*3.2,8.75,-4.45,.65,.65,.65,light)
+ }
+ head(0,6.7,-4.45,9,1.2,.55,base)
+ head(0,6.7,4.45,9,1.2,.55,base)
+ head(0,8.15,-4.65,2.2,2.5,.7,accent)
+ head(0,8.65,-5.05,.85,.9,.22,light)
+ const bag=piece(name+" expedition pack","Bodywear","back","body")
+ bag(0,-5.4,4,7.5,8.4,3.4,base);bag(0,-2.6,5.85,7.2,2.4,.5,accent)
+ bag(0,-6.6,6.1,5.8,2.7,1,accent);bag(0,-6,6.65,4.5,.35,.15,light)
+ for(const s of [-1,1]){
+   bag(s*3.3,-.2,0,1,.8,5.3,base);bag(s*3.3,-4,-2.5,1,8,.5,accent)
+   bag(s*3.3,-4,-2.85,1.2,.9,.23,light)
+   bag(s*4.15,-5.8,4,1.1,4,2.4,accent)
+ }
+ const pet=piece(["Snow sprout","Cinder fox","Moss turtle","Star moth","Plum owl","Bubble ray"][i],"Pets","pet","body")
+ const px=-10
+ pet(px,-3,0,4.3,3.5,4.5,base,4);pet(px,-1.45,-.25,3.8,2,3.8,accent,4)
+ pet(px,-2,-2.25,3.2,1.35,.6,light,4)
+ for(const s of [-1,1]){
+   pet(px+s*1.12,-1.93,-2.61,.58,.66,.18,0x151b2e,4)
+   pet(px+s*1.12,-1.77,-2.73,.19,.19,.08,0xffffff,4)
+   pet(px+s*1.45,.1,-.4,1.1,1.5+(i%3)*.4,1.1,accent,4)
+   pet(px+s*2.4,-3,0,1.2,.75,2.7,accent,5)
+   pet(px+s*1.15,-4.6,-.8,1.05,.75,1.25,base,4)
+ }
+ pet(px,-2.6,2.6,1.15,1.3,2.2,accent,5)
+ const buddy=piece(name+" beacon","Companions","companion","body")
+ buddy(10,-2,1,3.8,3.8,3.8,base,4)
+ buddy(10,-2,-1.05,3,2.7,.5,accent,4)
+ buddy(10,-2,-1.35,1.8,.65,.18,light,4)
+ buddy(10,.25,1,.75,1.5,.75,light,4)
+ for(const s of [-1,1]){
+   buddy(10+s*2.3,-2,1,.9,2.15,2.1,accent,5)
+   buddy(10+s*1.1,-4.2,1,1.05,.85,1.05,light,5)
+ }
+ const suit=piece(name+" explorer suit","Suits","suit","suit")
+ // Channels 10–15 follow body, head, right/left arms and right/left legs.
+ suit(0,-4,-2.45,7.6,6.9,.7,base,10)
+ suit(0,-3.4,-2.86,6.6,1.1,.25,accent,10)
+ suit(0,-5.1,-2.86,2,2,.26,light,10)
+ suit(0,-9,0,8.3,1.15,4.3,accent,10)
+ suit(0,5.3,-4.45,7.6,.55,.42,light,11)
+ for(const n of [12,13]){
+   suit(n===12?-1:1,-2,0,4.35,3.5,4.35,base,n)
+   suit(n===12?-1:1,-7.6,0,4.35,2.1,4.35,accent,n)
+ }
+ for(const n of [14,15]){
+   suit(0,-4.2,-2.2,3.7,2.6,.55,base,n)
+   suit(0,-10.5,0,4.35,2.3,4.4,accent,n)
+   suit(0,-10.5,-2.3,2.9,.75,.25,light,n)
+ }
+ const aura=piece(name+" orbit","Auras","aura","body")
+ for(let j=0;j<16;j++){
+   const a=j*Math.PI/8,y=-17+(j%4)*.65,r=8.5+(j%2)*1.2
+   aura(Math.cos(a)*r,y,Math.sin(a)*r,.6+(j%3)*.2,.6+(j%3)*.2,.6+(j%3)*.2,j%3===0?light:accent,6)
+ }
+}
+
 writeFileSync(new URL("../companion/locker.json",import.meta.url),JSON.stringify(items)+"\n")

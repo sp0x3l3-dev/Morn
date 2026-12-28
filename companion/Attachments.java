@@ -230,7 +230,14 @@ final class Locker {
                 b.face(5,y[j],z[j]-half,0,0,depth,0,dy,dz,1,0,0,side,0,0,1,1);
             }
         });
-        printCape(s,c,light,id,half,y,z,frame,count);
+        if(id>=0)printCape(s,c,light,id,half,y,z,frame,count);
+        else c.submitCustomGeometry(s,RenderTypes.entityCutout(Attachments.WHITE),(pose,v)->{
+            Blocks b=new Blocks(pose,v,light);
+            for(int j=1;j<=CapeMotion.N;j++){
+                float dy=y[j-1]-y[j],dz=z[j-1]-z[j];
+                b.face(5,y[j],z[j]+half,-10,0,0,0,dy,dz,0,-dz/2,dy/2,rgb,0,0,1,1);
+            }
+        });
         if(id==16)printCape(s,c,0xf000f0,17,half+.012f,y,z,frame,count);
     }
     private static void printCape(PoseStack s,SubmitNodeCollector c,int light,int id,float half,
@@ -248,6 +255,22 @@ final class Locker {
     static void item(PoseStack s,SubmitNodeCollector c,int light,AvatarRenderState state,PlayerModel model,
                      Catalog.Item item){
         if(state.isFallFlying && (item.slot().equals("wings") || item.slot().equals("back")))return;
+        if(item.bone().equals("suit")){
+            var bones=new net.minecraft.client.model.geom.ModelPart[]{model.body,model.head,model.rightArm,model.leftArm,model.rightLeg,model.leftLeg};
+            for(int k=0;k<bones.length;k++){
+                final int channel=k+10;
+                s.pushPose();
+                bones[k].translateAndRotate(s);
+                s.scale(.0625f,-.0625f,.0625f);
+                c.submitCustomGeometry(s,RenderTypes.entityCutout(Attachments.WHITE),(pose,v)->{
+                    Blocks b=new Blocks(pose,v,light);
+                    for(float[] a:item.boxes())if(a[7]==channel)
+                        b.box(a[0]-a[3]/2,a[1]-a[4]/2,a[2]-a[5]/2,a[3],a[4],a[5],(int)a[6]);
+                });
+                s.popPose();
+            }
+            return;
+        }
         s.pushPose();
         (item.bone().equals("head")?model.head:model.body).translateAndRotate(s);
         s.scale(.0625f,-.0625f,.0625f);
@@ -272,13 +295,17 @@ final class Locker {
             s.popPose();return;
         }
         c.submitCustomGeometry(s,RenderTypes.entityCutout(Attachments.WHITE),(pose,v)->{
-            Blocks b=new Blocks(pose,v,light);
+            Blocks b=new Blocks(pose,v,item.slot().equals("aura")?0xf000f0:light);
             for(float[] a:item.boxes()){
-                float y=a[1], h=a[4];
+                float x=a[0],y=a[1],z=a[2],h=a[4];
                 int n=(int)a[7];
                 if(n==3)h*=1.1f+.57f*(float)Math.sin(t*1.3+a[0]);
                 if(n==4||n==5)y+=.83f*(float)Math.sin(t*.09)+(n==5?.57f*(float)Math.sin(t*.41):0);
-                b.box(a[0]-a[3]/2,y-h/2,a[2]-a[5]/2,a[3],h,a[5],(int)a[6]);
+                if(n==6){
+                    float angle=t*.075f,cos=(float)Math.cos(angle),sin=(float)Math.sin(angle);
+                    x=a[0]*cos-a[2]*sin;z=a[0]*sin+a[2]*cos;y+=.6f*(float)Math.sin(t*.1f+a[0]);
+                }
+                b.box(x-a[3]/2,y-h/2,z-a[5]/2,a[3],h,a[5],(int)a[6]);
             }
         });
         for(float[] a:item.boxes())if(a[8]>=0){

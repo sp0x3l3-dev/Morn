@@ -37,7 +37,7 @@ public final class Controls {
         check(royal.toggle(37).dressed().has(0)&&royal.toggle(1).dressed().has(1));
         Morn.creator=false;
         check(!royal.dressed().has(37)&&royal.dressed().has(0));
-        check(Catalog.ITEMS.length==42 && coat.valid());
+        check(Catalog.ITEMS.length==90 && coat.valid());
         var wallet=Morn.JSON.fromJson("{\"coins\":150}",Morn.Wallet.class);
         check(wallet.colours==1 && !wallet.classicMenus && !wallet.instantMotion && wallet.coins==150);
         Morn.wallet=wallet;
