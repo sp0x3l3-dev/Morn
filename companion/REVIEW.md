@@ -1,4 +1,4 @@
-# Morn Companion 0.9.15
+# Morn Companion 0.9.16
 
 ## Quick start
 
