@@ -292,7 +292,10 @@ pub(super) fn locker(game: &Path, save: Option<&Value>) -> Result<Value> {
     let mut occupied = std::collections::HashSet::new();
     for &n in &gear {
         ensure!(n != 37, "Invalid locker item.");
-        let slot = items.get(n).and_then(|item| item["slot"].as_str()).context("Invalid locker item.")?;
+        let slot = items
+            .get(n)
+            .and_then(|item| item["slot"].as_str())
+            .context("Invalid locker item.")?;
         ensure!(occupied.insert(slot), "Pick one item per slot.");
     }
     let pins: [Option<String>; 8] = if fit["pins"].is_null() {
@@ -347,6 +350,7 @@ fn saved_locker_rejects_conflicts_and_preserves_the_previous_outfit() -> Result<
 // Prices never come from the webview. The engine's job gate serialises writes with play.
 const SHOP_START: usize = 38;
 const PRICES: [u64; 4] = [50, 75, 100, 150];
+const SHOP_END: usize = SHOP_START + PRICES.len();
 
 fn wallet(game: &Path, profile: Uuid, buy: Option<usize>) -> Result<Value> {
     let path = safe(game, &format!("config/morn/{profile}.json"))?;
@@ -414,11 +418,11 @@ pub(super) fn shop(c: &Context, game: &Path, args: &Value, buy: bool) -> Result<
 
 pub(super) fn save_outfit(c: &Context, game: &Path, args: &Value) -> Result<Value> {
     let gear: Vec<usize> = serde_json::from_value(args["gear"].clone())?;
-    if gear.iter().any(|&n| (SHOP_START..SHOP_START + PRICES.len()).contains(&n)) {
+    if gear.iter().any(|&n| (SHOP_START..SHOP_END).contains(&n)) {
         let owned = shop(c, game, args, false)?["owned"]
             .as_u64()
             .context("Invalid wallet")?;
-        for id in gear.into_iter().filter(|&n| (SHOP_START..SHOP_START + PRICES.len()).contains(&n)) {
+        for id in gear.into_iter().filter(|&n| (SHOP_START..SHOP_END).contains(&n)) {
             let index = id - SHOP_START;
             ensure!(
                 index < PRICES.len() && owned & (1 << index) != 0,
