@@ -38,7 +38,7 @@ public final class Emotes {
                 mc.gui.setScreen(new Menu());
         }
         if(clip==null)return;
-        if(mc.player==null || mc.level!=level || mc.player.getId()!=entityId || !mc.player.isAlive()
+        if(!EmoteShop.owns(clip) || mc.player==null || mc.level!=level || mc.player.getId()!=entityId || !mc.player.isAlive()
             || mc.player.isSpectator() || mc.player.isPassenger() || !mc.player.onGround()
             || mc.gui.screen()!=null || !mc.player.getMainHandItem().isEmpty()
             || Math.abs(mc.player.getX()-x)>.09 || Math.abs(mc.player.getY()-y)>.09 || Math.abs(mc.player.getZ()-z)>.09){
@@ -55,8 +55,8 @@ public final class Emotes {
             && !mc.player.isPassenger() && !mc.player.isSpectator() && mc.player.getMainHandItem().isEmpty();
     }
     static void begin(Minecraft mc,Clip next){
+        if(!EmoteShop.owns(next) || !canStart(mc))return;
         stop(mc);
-        if(!canStart(mc))return;
         clip=next;age=0;level=mc.level;entityId=mc.player.getId();
         x=mc.player.getX();y=mc.player.getY();z=mc.player.getZ();
         previousCamera=mc.options.getCameraType();
@@ -98,25 +98,27 @@ public final class Emotes {
         Menu(){super(Component.literal("Morn Emotes"));}
         @Override public boolean isPauseScreen(){return false;}
         @Override protected void init(){
-            int left=width/2-126,top=height/2-67;
+            int left=width/2-126,top=height/2-78;
             for(int i=0;i<CLIPS.length;i++){
                 Clip c=CLIPS[i];
-                addRenderableWidget(Button.builder(Component.literal(c.name()+(c.loop()?" • Loop":"")),b->{
+                boolean owned=EmoteShop.owns(c);
+                addRenderableWidget(Button.builder(Component.literal(c.name()+(owned?(c.loop()?" • Loop":""):" · "+EmoteShop.price(c))),b->{
+                    if(!EmoteShop.owns(c)){hint="Locked — buy in launcher Shop for "+EmoteShop.price(c)+" coins.";return;}
                     if(!canStart(minecraft)){hint="Stand on solid ground with an empty main hand.";return;}
                     minecraft.gui.setScreen(null);begin(minecraft,c);
                 }).bounds(left+(i%2)*128,top+(i/2)*24,124,22).build());
             }
             addRenderableWidget(Button.builder(Component.literal(Morn.wallet.mute?"Emote audio: Off":"Emote audio: On"),b->{
                 Morn.wallet.mute=!Morn.wallet.mute;Morn.persist();rebuildWidgets();
-            }).bounds(left,top+106,124,20).build());
-            addRenderableWidget(Button.builder(Component.literal("Close"),b->onClose()).bounds(left+128,top+106,124,20).build());
+            }).bounds(left,top+150,124,20).build());
+            addRenderableWidget(Button.builder(Component.literal("Close"),b->onClose()).bounds(left+128,top+150,124,20).build());
         }
         @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float dt){
             int x=width/2,y=height/2;
-            Style.round(g,x-136,y-96,272,166,8,0xf811131c);
-            Morn.logo(g,x-124,y-92);
-            g.centeredText(font,"Morn Emotes",x,y-86,0xffff75a7);
-            g.centeredText(font,hint,x,y-77,0xffbac0d1);
+            Style.round(g,x-136,y-111,272,208,8,0xf811131c);
+            Morn.logo(g,x-124,y-107);
+            g.centeredText(font,"Morn Emotes",x,y-101,0xffff75a7);
+            g.centeredText(font,hint,x,y-91,0xffbac0d1);
             super.extractRenderState(g,mx,my,dt);
         }
     }

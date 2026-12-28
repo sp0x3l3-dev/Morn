@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'companion/locker.json'
+      - 'companion/emote-shop.json'
+      - 'src/lib/emoteShop*'
       - 'scripts/locker.mjs'
       - 'src/lib/locker*'
       - 'src/lib/studioStage.ts'

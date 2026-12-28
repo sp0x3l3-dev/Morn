@@ -105,7 +105,7 @@ export function callHost<K extends HostAction>(id:string, op:K, args:HostInput={
   return call("host",id,{op,...args}) as Promise<HostData[K]>
 }
 
-export type Shop = { coins:number; owned:number; prices:number[] }
+export type Shop = { coins:number; owned:number; prices:number[]; emoteOwned:number }
 export type Fit = {
   gear: number[]
   wheel: number[]

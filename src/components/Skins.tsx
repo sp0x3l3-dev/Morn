@@ -1,5 +1,6 @@
 import { applyBundle, chooseItem, closet, emptyFit, displayedGear, equipItem, ownsBanner, ownsItem, shopStart } from "../lib/locker"
 import { useMemo, useState } from "react"
+import { paidEmotes, ownsEmote } from "../lib/emoteShop"
 import { Check, Plus, RefreshCw, Search, Shirt, UserRound, X } from "lucide-react"
 import { authCall, describeError, useAccounts, type Player } from "../lib/auth"
 import { useUi } from "../lib/store"
@@ -108,16 +109,18 @@ function Wardrobe({ player }: { player: Player | undefined }) {
       }
     }finally{wait(false)}
   }
-  async function purchase(){
-    const model=closet[chosen]
-    const price=wallet?.prices[chosen-shopStart]
-    if(!item||!wallet||!model||busy||blocked||price===undefined||ownsItem(chosen,owner,wallet.owned))return
+  async function purchase(id=chosen){
+    const emote=paidEmotes.find(offer=>offer.id===id)
+    const model=emote??closet[id]
+    const price=emote?.price??wallet?.prices[id-shopStart]
+    if(!item||!wallet||!model||busy||blocked||price===undefined||wallet.coins<price||
+      (emote?ownsEmote(id,wallet.emoteOwned):ownsItem(id,owner,wallet.owned)))return
     if(!window.confirm("Unlock "+model.name+" for "+price+" coins in "+item.name+"? You’ll have "+(wallet.coins-price)+" left."))return
     wait(true)
     try{
-      const result=await run("buyCosmetic",item.id,{account,item:chosen})
+      const result=await run("buyCosmetic",item.id,{account,item:id})
       await shop.refetch()
-      if(result)notify(model.name+" is now in your locker.")
+      if(result)notify(model.name+(emote?" is available in the in-game Emotes menu.":" is now in your locker."))
     }finally{wait(false)}
   }
   const [adding, add] = useState(false)
@@ -209,7 +212,7 @@ function Wardrobe({ player }: { player: Player | undefined }) {
             :!enabled?<button className="soft" onClick={()=>switchPanel("game")}>Enable Morn Companion to wear items in game</button>
             :shop.isLoading?<small>Loading wallet…</small>:null}
           <CosmeticShop wallet={wallet} owner={owner} chosen={chosen} equipped={wornGear}
-            choose={inspect} buy={()=>void purchase()} equip={()=>void save(equipItem(fit,chosen,owner))} blocked={busy||blocked}/>
+            choose={inspect} buy={()=>void purchase()} buyEmote={id=>void purchase(id)} equip={()=>void save(equipItem(fit,chosen,owner))} blocked={busy||blocked}/>
         </>:panel==="game"?<GameAppearance key={item?.id} instance={item?.id} name={item?.name} enabled={enabled} eligible={eligible}/> : studio ?
           <Cosmetics key={item?.id} owner={owner} unlocks={wallet?.owned??0} fit={{...fit,gear:wornGear}} chosen={chosen} choose={inspect}
            save={()=>void save(equipItem(fit,chosen,owner))} saveBundle={gear=>void save(applyBundle(fit,gear))} blocked={busy||blocked} enabled={enabled&&eligible}/> : <>

@@ -1,0 +1,26 @@
+[
+  {
+    "id": 1008,
+    "name": "Lantern sway",
+    "price": 100,
+    "description": "A slow, glowing lantern flourish with orbiting sparks."
+  },
+  {
+    "id": 1009,
+    "name": "Meteor cheer",
+    "price": 125,
+    "description": "A dramatic wind-up and two bursts of colourful confetti."
+  },
+  {
+    "id": 1010,
+    "name": "Clockwork hop",
+    "price": 175,
+    "description": "A looping mechanical dance with rhythmic steps and music."
+  },
+  {
+    "id": 1011,
+    "name": "Prism spell",
+    "price": 200,
+    "description": "A dramatic wand performance with a ring of magical particles."
+  }
+]

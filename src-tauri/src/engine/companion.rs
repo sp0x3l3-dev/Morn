@@ -266,6 +266,8 @@ mod tests {
             "assets/morn/forms.bin",
             "assets/morn/textures/cloth16.png",
             "assets/morn/textures/cloth17.png",
+            "assets/morn/emote-shop.json",
+            "app/morn/client/EmoteShop.class",
         ] {
             assert!(jar.by_name(file)?.size() > 0);
         }
@@ -352,6 +354,12 @@ const SHOP_START: usize = 38;
 const PRICES: [u64; 4] = [50, 75, 100, 150];
 const SHOP_END: usize = SHOP_START + PRICES.len();
 
+#[derive(serde::Deserialize)]
+struct EmoteOffer {
+    id: usize,
+    price: u64,
+}
+
 fn wallet(game: &Path, profile: Uuid, buy: Option<usize>) -> Result<Value> {
     let path = safe(game, &format!("config/morn/{profile}.json"))?;
     let mut record: Value = if path.try_exists()? {
@@ -367,24 +375,35 @@ fn wallet(game: &Path, profile: Uuid, buy: Option<usize>) -> Result<Value> {
     };
     let mut coins = number("coins", 50)?;
     let mut owned = number("shopUnlocks", 0)?;
+    let mut emote_owned = number("emoteUnlocks", 0)?;
+    let offers: Vec<EmoteOffer> =
+        serde_json::from_str(include_str!("../../../companion/emote-shop.json"))?;
     ensure!(
-        coins <= 999999 && owned <= i32::MAX as u64,
+        coins <= 999999 && owned <= i32::MAX as u64 && emote_owned < (1u64 << offers.len()),
         "Invalid Morn wallet"
     );
     if profile.simple().to_string() == auth::OWNER {
         owned |= (1 << PRICES.len()) - 1;
     }
     if let Some(item) = buy {
-        let index = item.checked_sub(SHOP_START).context("Unknown shop item")?;
-        let price = *PRICES.get(index).context("Unknown shop item")?;
+        let (price, index, emote) = if let Some((index, offer)) =
+            offers.iter().enumerate().find(|(_, offer)| offer.id == item)
+        {
+            (offer.price, index, true)
+        } else {
+            let index = item.checked_sub(SHOP_START).context("Unknown shop item")?;
+            (*PRICES.get(index).context("Unknown shop item")?, index, false)
+        };
+        let unlocks = if emote { &mut emote_owned } else { &mut owned };
         let bit = 1u64 << index;
-        if owned & bit == 0 {
+        if *unlocks & bit == 0 {
             coins = coins
                 .checked_sub(price)
                 .context("You need more coins for this item.")?;
-            owned |= bit;
+            *unlocks |= bit;
             record["coins"] = json!(coins);
             record["shopUnlocks"] = json!(owned);
+            record["emoteUnlocks"] = json!(emote_owned);
             let data = serde_json::to_vec(&record)?;
             ensure!(data.len() <= 16384, "Wallet too large");
             let mut tmp = tempfile::NamedTempFile::new_in(directory(safe(game, "config/morn")?)?)?;
@@ -393,7 +412,7 @@ fn wallet(game: &Path, profile: Uuid, buy: Option<usize>) -> Result<Value> {
             tmp.persist(path)?;
         }
     }
-    Ok(json!({"coins":coins,"owned":owned,"prices":PRICES}))
+    Ok(json!({"coins":coins,"owned":owned,"prices":PRICES,"emoteOwned":emote_owned}))
 }
 
 pub(super) fn shop(c: &Context, game: &Path, args: &Value, buy: bool) -> Result<Value> {
@@ -469,5 +488,31 @@ fn purchases_are_atomic_idempotent_and_profile_bound() -> Result<()> {
     fs::write(&path, b"broken")?;
     assert!(wallet(root, a, Some(38)).is_err());
     assert_eq!(fs::read(&path)?, b"broken");
+    Ok(())
+}
+
+#[test]
+fn premium_emotes_share_coins_but_not_cosmetic_unlocks() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let root = tmp.path();
+    let a = Uuid::new_v4();
+    let b = Uuid::new_v4();
+    let path = directory(root.join("config/morn"))?.join(format!("{a}.json"));
+    fs::write(&path, br#"{"coins":300,"shopUnlocks":5,"active":29}"#)?;
+    assert!(wallet(root, b, Some(1008)).is_err());
+    let first = wallet(root, a, Some(1008))?;
+    assert_eq!(first["coins"], 200);
+    assert_eq!(first["emoteOwned"], 1);
+    assert_eq!(first["owned"], 5);
+    assert_eq!(wallet(root, a, Some(1008))?, first);
+    let second = wallet(root, a, Some(1011))?;
+    assert_eq!(second["coins"], 0);
+    assert_eq!(second["emoteOwned"], 9);
+    for id in [1007, 1009, 1012, 42] {
+        assert!(wallet(root, a, Some(id)).is_err());
+    }
+    assert_eq!(wallet(root, a, None)?, second);
+    assert_eq!(wallet(root, b, None)?["emoteOwned"], 0);
+    assert!(wallet(root, Uuid::parse_str(auth::OWNER)?, Some(1008)).is_err());
     Ok(())
 }

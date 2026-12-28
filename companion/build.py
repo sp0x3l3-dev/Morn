@@ -18,7 +18,7 @@ import zlib
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-VERSION = "0.9.16"
+VERSION = "0.9.18"
 PINNED = {
     "https://maven.fabricmc.net/org/ow2/asm/asm/9.10.1/asm-9.10.1.jar": "ed825d10ab1399c8c0cb669e688cf0c8c82629b4c8399b58352b68e92ca10fcb",
     "https://maven.fabricmc.net/net/fabricmc/sponge-mixin/0.17.5+mixin.0.8.7/sponge-mixin-0.17.5+mixin.0.8.7.jar": "03f0065023bfc3045d71bfb99872451d9ad5a0800a5a0dac34ab8c7d5c134f5d",
@@ -103,6 +103,7 @@ def build(path):
     files["assets/morn/font/badge.json"]={"providers":[{"type":"bitmap","file":"morn:badge.png",
         "height":11,"ascent":9,"chars":[chr(0xe982)]}]}
     files["assets/morn/locker.json"]=json.loads((HERE/"locker.json").read_bytes())
+    files["assets/morn/emote-shop.json"]=json.loads((HERE/"emote-shop.json").read_bytes())
     files["assets/morn/sounds.json"]={"moon_bounce":{"sounds":[{"name":"morn:moon_bounce","stream":False}]}}
     files["assets/morn/sounds/moon_bounce.ogg"]=(HERE/"audio/moon_bounce.ogg").read_bytes()
     files["assets/morn/lang/en_us.json"]={"key.morn.locker":"Open Morn Locker","key.morn.settings":"Open Morn Settings","key.morn.emotes":"Open / stop Morn Emotes"}
