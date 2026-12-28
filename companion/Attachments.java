@@ -177,6 +177,52 @@ final class Locker {
                         b.box(-1.8f,3,-1.8f,3.6f,4,3.6f,0xff855e);
                         b.box(-1.9f,4.5f,-1.9f,3.8f,1,3.8f,0xffe29d);
                     }
+                    case BOOK -> {
+                        b.box(-2.6f,-.4f,-1.5f,5.2f,.65f,3.5f,0x614267);
+                        b.box(-2.3f,.26f,-1.35f,4.6f,.65f,3.2f,0xf3e0b4);
+                        b.box(-.15f,.85f,-1.35f,.3f,.18f,3.2f,0xb6a283);
+                        for(int j=0;j<3;j++)b.box(-2.0f,.94f,-.9f+j*.7f,1.55f,.08f,.13f,0x9e8e78);
+                    }
+                    case MUG -> {
+                        b.box(-1.4f,-1.2f,-1.4f,2.8f,3.1f,2.8f,0x55bcae);
+                        b.box(-1.08f,1.92f,-1.08f,2.16f,.14f,2.16f,0x92623f);
+                        b.box(1.4f,-.5f,-.35f,.8f,1.9f,.7f,0x377973);
+                        b.box(1.8f,-.1f,-.3f,.62f,1.1f,.6f,0x244c4b);
+                    }
+                    case MIC -> {
+                        b.box(-.42f,-2,-.42f,.84f,5,.84f,0x363344);
+                        b.box(-1.05f,3,-1.05f,2.1f,2.1f,2.1f,0xbab8db);
+                        b.box(-1.15f,3.65f,-1.15f,2.3f,.35f,2.3f,0xe9b2e7);
+                    }
+                    case DRUM -> {
+                        b.box(-2.3f,-1.8f,-2.3f,4.6f,3.3f,4.6f,0x9b5262);
+                        b.box(-2.55f,1.5f,-2.55f,5.1f,.52f,5.1f,0xffe6b0);
+                        b.box(-2.5f,-2.1f,-2.5f,5,.4f,5,0xdeb16f);
+                        for(int side:new int[]{-1,1})b.box(side*2.1f-.25f,-1.8f,2.32f,.5f,3.4f,.18f,0xffce71);
+                    }
+                    case BUBBLE -> {
+                        b.box(-.34f,-2,-.34f,.68f,5,.68f,0x66c2df);
+                        b.box(-1.8f,3,-.35f,.48f,3.2f,.7f,0xde8bdb);
+                        b.box(1.32f,3,-.35f,.48f,3.2f,.7f,0xde8bdb);
+                        b.box(-1.8f,3,-.35f,3.6f,.48f,.7f,0x9de3ff);
+                        b.box(-1.8f,5.72f,-.35f,3.6f,.48f,.7f,0x9de3ff);
+                    }
+                    case FLAG -> {
+                        b.box(-.28f,-2,-.28f,.56f,10,.56f,0xbfa56b);
+                        for(int j=0;j<5;j++){
+                            float wave=(float)Math.sin(t*.22+j*.7)*.45f;
+                            b.box(.3f+j,3.6f,wave,1.12f,4.3f,.35f,j%2==0?0x6677b8:0x80d9c7);
+                            b.box(.3f+j,3.6f,wave-.05f,1.12f,.42f,.42f,0xe6e2ff);
+                        }
+                    }
+                    case CRYSTAL -> {
+                        b.box(-.45f,-1,-.45f,.9f,3.2f,.9f,0x4c4c86);
+                        for(int j=0;j<5;j++){
+                            float size=2.7f-.42f*j;
+                            b.box(-size/2,2.2f+j*.8f,-size/2,size,.85f,size,j%2==0?0x84f5e2:0xbaaaff);
+                        }
+                        b.box(-.25f,6.5f,-.25f,.5f,.6f,.5f,0xe6ffff);
+                    }
                     default -> {}
                 }
             });
@@ -188,8 +234,19 @@ final class Locker {
         s.scale(.0625f,-.0625f,.0625f);
         c.submitCustomGeometry(s,RenderTypes.entityCutout(Attachments.WHITE),(pose,v)->{
             var b=new Blocks(pose,v,0xf000f0);
-            int count=clip.effect()==EmoteMotion.Effect.CONFETTI?24:12;
-            int[] colors={0xff83bd,0xa595ff,0x80f6dc,0xffd071};
+            int count=switch(clip.effect()){
+                case CONFETTI, GALAXY -> 24;
+                case RIBBON, HALO, SNOW -> 20;
+                default -> 12;
+            };
+            int[] colors=switch(clip.effect()){
+                case SNOW -> new int[]{0xe9ffff,0x9ddcff,0xdceaff,0xffffff};
+                case FIREFLY -> new int[]{0xffe39a,0xa5e3a0,0xfff7c2,0xd0d87a};
+                case RIBBON -> new int[]{0x79e4d9,0x99a6ff,0xffa4cb,0xcaf4fc};
+                case HALO -> new int[]{0xffce63,0xfff4b0,0xff8b56,0xffffff};
+                case GALAXY -> new int[]{0x9781ff,0x72dff5,0xf77edb,0xe5d9ff};
+                default -> new int[]{0xff83bd,0xa595ff,0x80f6dc,0xffd071};
+            };
             for(int i=0;i<count;i++){
                 double phase=(t*.05+i/(double)count)%1;
                 double angle=2*Math.PI*i/count+t*.045;
@@ -198,6 +255,11 @@ final class Locker {
                 if(clip.effect()==EmoteMotion.Effect.CONFETTI)y=20-(float)(phase*27);
                 if(clip.effect()==EmoteMotion.Effect.BEAT){radius=9+(float)(phase*13);y=-13+(float)(phase*4);}
                 if(clip.effect()==EmoteMotion.Effect.SPARK){radius=8+(float)(phase*5);y=8+(float)(phase*11);}
+                if(clip.effect()==EmoteMotion.Effect.SNOW){radius=7+(i%5)*2; y=25-(float)(phase*34);angle+=Math.sin(t*.06+i)*.25;}
+                if(clip.effect()==EmoteMotion.Effect.FIREFLY){radius=9+(float)Math.sin(t*.07+i)*3;y=5+(float)Math.sin(t*.05+i*1.4)*9;angle+=Math.sin(t*.03+i)*.4;}
+                if(clip.effect()==EmoteMotion.Effect.RIBBON){radius=10+(float)Math.sin(angle*2+t*.07)*3;y=8+(float)Math.sin(angle*2+t*.06)*9;}
+                if(clip.effect()==EmoteMotion.Effect.HALO){radius=5+(float)(phase*16);y=-10+(float)(phase*28);}
+                if(clip.effect()==EmoteMotion.Effect.GALAXY){radius=7+(i%3)*4;y=7+(float)Math.sin(angle*2+i%3)*8;angle+=i%3*.7;}
                 float size=(float)(Math.sin(Math.PI*phase)*.9+.15)*weight;
                 float px=(float)Math.cos(angle)*radius,pz=(float)Math.sin(angle)*radius;
                 b.box(px-size/2,y-size/2,pz-size/2,size,size,size,colors[i%colors.length]);

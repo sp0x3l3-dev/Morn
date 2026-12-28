@@ -3,24 +3,196 @@
     "id": 1008,
     "name": "Lantern sway",
     "price": 100,
-    "description": "A slow, glowing lantern flourish with orbiting sparks."
+    "description": "A slow, glowing lantern flourish with orbiting sparks.",
+    "category": "Props"
   },
   {
     "id": 1009,
     "name": "Meteor cheer",
     "price": 125,
-    "description": "A dramatic wind-up and two bursts of colourful confetti."
+    "description": "A dramatic wind-up and two bursts of colourful confetti.",
+    "category": "Gestures"
   },
   {
     "id": 1010,
     "name": "Clockwork hop",
     "price": 175,
-    "description": "A looping mechanical dance with rhythmic steps and music."
+    "description": "A looping mechanical dance with rhythmic steps and music.",
+    "category": "Dances"
   },
   {
     "id": 1011,
     "name": "Prism spell",
     "price": 200,
-    "description": "A dramatic wand performance with a ring of magical particles."
+    "description": "A dramatic wand performance with a ring of magical particles.",
+    "category": "Effects"
+  },
+  {
+    "id": 1012,
+    "name": "Skyline shuffle",
+    "price": 150,
+    "category": "Dances",
+    "description": "Quick alternating steps and angled arm swings."
+  },
+  {
+    "id": 1013,
+    "name": "Echo step",
+    "price": 175,
+    "category": "Dances",
+    "description": "A side-to-side rhythm with asymmetric arm hits."
+  },
+  {
+    "id": 1014,
+    "name": "Neon groove",
+    "price": 225,
+    "category": "Dances",
+    "description": "Low bounces and high sweeping arms with neon floor pulses."
+  },
+  {
+    "id": 1015,
+    "name": "Tidal sway",
+    "price": 150,
+    "category": "Dances",
+    "description": "Flowing steps with drifting ribbons of light."
+  },
+  {
+    "id": 1016,
+    "name": "Windmill jig",
+    "price": 200,
+    "category": "Dances",
+    "description": "Wide alternating arm circles and springy footwork."
+  },
+  {
+    "id": 1017,
+    "name": "Pixel pulse",
+    "price": 225,
+    "category": "Dances",
+    "description": "Sharp robotic poses with a pulsing ring of light."
+  },
+  {
+    "id": 1018,
+    "name": "Pep talk",
+    "price": 60,
+    "category": "Gestures",
+    "description": "An encouraging double gesture with tiny sparks."
+  },
+  {
+    "id": 1019,
+    "name": "Dramatic gasp",
+    "price": 75,
+    "category": "Gestures",
+    "description": "A surprised recoil followed by a face-cover pose."
+  },
+  {
+    "id": 1020,
+    "name": "Slow clap",
+    "price": 100,
+    "category": "Gestures",
+    "description": "Measured applause with timed audio cues."
+  },
+  {
+    "id": 1021,
+    "name": "Royal flourish",
+    "price": 125,
+    "category": "Gestures",
+    "description": "A sweeping formal greeting, bow and golden sparkles."
+  },
+  {
+    "id": 1022,
+    "name": "Victory flex",
+    "price": 100,
+    "category": "Gestures",
+    "description": "A two-sided celebration with colourful glitter."
+  },
+  {
+    "id": 1023,
+    "name": "High five",
+    "price": 75,
+    "category": "Gestures",
+    "description": "An upbeat raised-hand greeting with a bright pop."
+  },
+  {
+    "id": 1024,
+    "name": "Field sketch",
+    "price": 125,
+    "category": "Props",
+    "description": "A pocket notebook and a focused sketching gesture."
+  },
+  {
+    "id": 1025,
+    "name": "Tea break",
+    "price": 100,
+    "category": "Props",
+    "description": "A warm mug and a leisurely sipping gesture."
+  },
+  {
+    "id": 1026,
+    "name": "Star serenade",
+    "price": 200,
+    "category": "Props",
+    "description": "A microphone performance with a looping musical groove."
+  },
+  {
+    "id": 1027,
+    "name": "Pocket percussion",
+    "price": 175,
+    "category": "Props",
+    "description": "A handheld drum with alternating rhythmic motions."
+  },
+  {
+    "id": 1028,
+    "name": "Bubble wand",
+    "price": 175,
+    "category": "Props",
+    "description": "A bubble wand with a floating particle trail."
+  },
+  {
+    "id": 1029,
+    "name": "Flag parade",
+    "price": 175,
+    "category": "Props",
+    "description": "A bright banner with ceremonial marching steps."
+  },
+  {
+    "id": 1030,
+    "name": "Crystal bloom",
+    "price": 225,
+    "category": "Effects",
+    "description": "A handheld crystal with a growing prism ring."
+  },
+  {
+    "id": 1031,
+    "name": "Snow swirl",
+    "price": 150,
+    "category": "Effects",
+    "description": "A slow winter flourish filled with drifting snow voxels."
+  },
+  {
+    "id": 1032,
+    "name": "Firefly trail",
+    "price": 175,
+    "category": "Effects",
+    "description": "Golden lights follow gentle beckoning gestures."
+  },
+  {
+    "id": 1033,
+    "name": "Ribbon arc",
+    "price": 200,
+    "category": "Effects",
+    "description": "Sweeping arms weave a colourful ribbon of particles."
+  },
+  {
+    "id": 1034,
+    "name": "Solar flare",
+    "price": 250,
+    "category": "Effects",
+    "description": "A dramatic salute with expanding sun-coloured rings."
+  },
+  {
+    "id": 1035,
+    "name": "Galaxy finale",
+    "price": 300,
+    "category": "Effects",
+    "description": "A cosmic show with rotating rings and a crystal focus."
   }
 ]

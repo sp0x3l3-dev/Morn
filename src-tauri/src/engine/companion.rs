@@ -514,11 +514,16 @@ fn premium_emotes_share_coins_but_not_cosmetic_unlocks() -> Result<()> {
     let second = wallet(root, a, Some(1011))?;
     assert_eq!(second["coins"], 0);
     assert_eq!(second["emoteOwned"], 9);
-    for id in [1007, 1009, 1012, 42] {
+    for id in [1007, 1009, 1036, 42] {
         assert!(wallet(root, a, Some(id)).is_err());
     }
     assert_eq!(wallet(root, a, None)?, second);
     assert_eq!(wallet(root, b, None)?["emoteOwned"], 0);
+    fs::write(&path, br#"{"coins":300,"emoteUnlocks":9}"#)?;
+    let finale = wallet(root, a, Some(1035))?;
+    assert_eq!(finale["coins"], 0);
+    assert_eq!(finale["emoteOwned"], (1u64 << 27) | 9);
+    assert_eq!(wallet(root, a, Some(1035))?, finale);
     assert!(wallet(root, Uuid::parse_str(auth::OWNER)?, Some(1008)).is_err());
     Ok(())
 }

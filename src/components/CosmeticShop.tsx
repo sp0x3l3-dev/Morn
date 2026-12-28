@@ -1,5 +1,6 @@
 import { Check, Coins, RotateCcw, ShoppingBag, Music, Sparkles } from "lucide-react"
 import { closet, ownsItem, shopStart, shopEnd } from "../lib/locker"
+import { useState } from "react"
 import { paidEmotes, ownsEmote } from "../lib/emoteShop"
 import type { Shop } from "../lib/engine"
 import { Thumbnail } from "./Cosmetics"
@@ -24,6 +25,12 @@ const details = [
 ]
 
 export function CosmeticShop({wallet,owner,chosen,equipped,blocked,choose,buy,buyEmote,equip}:ShopProps) {
+  const [category,setCategory]=useState("All")
+  const [query,setQuery]=useState("")
+  const [unownedOnly,setUnownedOnly]=useState(false)
+  const filtered=paidEmotes.filter(offer=>(category==="All"||offer.category===category) &&
+    (!unownedOnly||!ownsEmote(offer.id,wallet?.emoteOwned)) &&
+    (offer.name+" "+offer.description).toLowerCase().includes(query.trim().toLowerCase()))
   const index=chosen-shopStart
   const selected=closet[chosen]
   const owned=ownsItem(chosen,owner,wallet?.owned)
@@ -58,14 +65,22 @@ export function CosmeticShop({wallet,owner,chosen,equipped,blocked,choose,buy,bu
           {shortfall>0?"Earn "+shortfall+" more coins":"Unlock for "+price+" coins"}
         </button>}
     </div>:<small>Pick an item to try it on. Drag your character to see it from every angle.</small>}
-    <div className="section-line"><h3><Music size={17}/> Premium emotes</h3><small>8 free emotes in game</small></div>
+    <div className="section-line"><h3><Music size={17}/> Premium emotes</h3><small>{paidEmotes.length} premium · 8 free</small></div>
+    <div className="row">
+      <input aria-label="Search emotes" placeholder="Search emotes" value={query} onChange={event=>setQuery(event.target.value)}/>
+      <select aria-label="Emote category" value={category} onChange={event=>setCategory(event.target.value)}>
+        {["All","Dances","Gestures","Props","Effects"].map(name=><option key={name}>{name}</option>)}
+      </select>
+    </div>
+    <label className="row"><input type="checkbox" checked={unownedOnly} onChange={event=>setUnownedOnly(event.target.checked)}/> Show locked emotes only</label>
     <div className="stack">
-      {paidEmotes.map(offer=>{
+      {!filtered.length&&<small>No matching emotes.</small>}
+      {filtered.map(offer=>{
         const unlocked=ownsEmote(offer.id,wallet?.emoteOwned)
         const missing=Math.max(0,offer.price-(wallet?.coins??0))
         return <div className="box stack" key={offer.id}>
           <div className="section-line"><b><Sparkles size={15}/> {offer.name}</b><span><Coins size={14}/> {offer.price} coins</span></div>
-          <small>{offer.description}</small>
+          <small>{offer.category} · {offer.description}</small>
           {unlocked?<span className="shop-owned"><Check size={14}/> Owned · Press B in game</span>:
             <button className="primary" disabled={blocked||!wallet||missing>0} onClick={()=>buyEmote(offer.id)}>
               {!wallet?"Sign in to unlock":missing>0?"Earn "+missing+" more coins":"Unlock for "+offer.price+" coins"}

@@ -6,7 +6,7 @@ import static app.morn.client.EmoteMotion.*;
 
 /** The launcher and companion use the same immutable offer table. */
 final class EmoteShop {
-    record Offer(int id,String name,int price,String description) {}
+    record Offer(int id,String name,int price,String category,String description) {}
     static final int BASE=1000, FREE=8;
     static final Offer[] OFFERS=load();
     private static Offer[] load(){
