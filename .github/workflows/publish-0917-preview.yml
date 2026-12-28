@@ -42,9 +42,9 @@ jobs:
           rustup update stable --no-self-update
           rustup default stable
           rustup component add clippy rustfmt
+      - run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
       - run: npm ci
       - run: npm run check
-      - run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
       - run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D warnings
       - name: Load Windows publisher certificate on the temporary runner
         if: matrix.os == 'windows'

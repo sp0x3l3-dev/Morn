@@ -336,13 +336,13 @@ fn saved_locker_rejects_conflicts_and_preserves_the_previous_outfit() -> Result<
     invalid["wheel"][4] = json!(176);
     assert!(locker(dir.path(), Some(&invalid)).is_err());
     assert_eq!(locker(dir.path(), None)?, fit);
-    fit["gear"] = json!([42,43,44,48,46,47,49,22,33]);
+    fit["gear"] = json!([42, 43, 44, 48, 46, 47, 49, 22, 33]);
     locker(dir.path(), Some(&fit))?;
     assert_eq!(locker(dir.path(), None)?, fit);
     invalid = fit.clone();
     invalid["gear"] = json!([90]);
     assert!(locker(dir.path(), Some(&invalid)).is_err());
-    invalid["gear"] = json!([42,45]);
+    invalid["gear"] = json!([42, 45]);
     assert!(locker(dir.path(), Some(&invalid)).is_err());
     Ok(())
 }
@@ -422,7 +422,10 @@ pub(super) fn save_outfit(c: &Context, game: &Path, args: &Value) -> Result<Valu
         let owned = shop(c, game, args, false)?["owned"]
             .as_u64()
             .context("Invalid wallet")?;
-        for id in gear.into_iter().filter(|&n| (SHOP_START..SHOP_END).contains(&n)) {
+        for id in gear
+            .into_iter()
+            .filter(|&n| (SHOP_START..SHOP_END).contains(&n))
+        {
             let index = id - SHOP_START;
             ensure!(
                 index < PRICES.len() && owned & (1 << index) != 0,
