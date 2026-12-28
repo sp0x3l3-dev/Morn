@@ -1,7 +1,9 @@
-import { Check, Coins, RotateCcw, ShoppingBag, Music, Sparkles } from "lucide-react"
+import { Check, Coins, RotateCcw, ShoppingBag, Music, Sparkles, Play } from "lucide-react"
 import { closet, ownsItem, shopStart, shopEnd } from "../lib/locker"
 import { useState } from "react"
 import { paidEmotes, ownsEmote } from "../lib/emoteShop"
+import { emotePreviews, previewClip, type EmoteClip } from "../lib/emotePreview"
+import { EmotePreview } from "./EmotePreview"
 import type { Shop } from "../lib/engine"
 import { Thumbnail } from "./Cosmetics"
 
@@ -25,6 +27,7 @@ const details = [
 ]
 
 export function CosmeticShop({wallet,owner,chosen,equipped,blocked,choose,buy,buyEmote,equip}:ShopProps) {
+  const [playingPreview,showPreview]=useState<EmoteClip>()
   const [category,setCategory]=useState("All")
   const [query,setQuery]=useState("")
   const [unownedOnly,setUnownedOnly]=useState(false)
@@ -66,6 +69,16 @@ export function CosmeticShop({wallet,owner,chosen,equipped,blocked,choose,buy,bu
         </button>}
     </div>:<small>Pick an item to try it on. Drag your character to see it from every angle.</small>}
     <div className="section-line"><h3><Music size={17}/> Premium emotes</h3><small>{paidEmotes.length} premium · 8 free</small></div>
+    <small>Preview any emote without signing in. Purchases require a Minecraft profile and coins.</small>
+    <details>
+      <summary>Free emote previews (8)</summary>
+      <div className="stack">
+        {emotePreviews.slice(0,8).map(clip=><div className="row" key={clip.id}>
+          <b className="grow">{clip.name}</b>
+          <button className="soft" aria-label={"Preview "+clip.name} onClick={()=>showPreview(clip)}><Play size={14}/> Preview</button>
+        </div>)}
+      </div>
+    </details>
     <div className="row">
       <input aria-label="Search emotes" placeholder="Search emotes" value={query} onChange={event=>setQuery(event.target.value)}/>
       <select aria-label="Emote category" value={category} onChange={event=>setCategory(event.target.value)}>
@@ -81,6 +94,7 @@ export function CosmeticShop({wallet,owner,chosen,equipped,blocked,choose,buy,bu
         return <div className="box stack" key={offer.id}>
           <div className="section-line"><b><Sparkles size={15}/> {offer.name}</b><span><Coins size={14}/> {offer.price} coins</span></div>
           <small>{offer.category} · {offer.description}</small>
+          <button className="soft" aria-label={"Preview "+offer.name} onClick={()=>showPreview(previewClip(offer.id))}><Play size={15}/> Preview emote</button>
           {unlocked?<span className="shop-owned"><Check size={14}/> Owned · Press B in game</span>:
             <button className="primary" disabled={blocked||!wallet||missing>0} onClick={()=>buyEmote(offer.id)}>
               {!wallet?"Sign in to unlock":missing>0?"Earn "+missing+" more coins":"Unlock for "+offer.price+" coins"}
@@ -89,5 +103,6 @@ export function CosmeticShop({wallet,owner,chosen,equipped,blocked,choose,buy,bu
       })}
     </div>
     <small>Earn coins as you play with Morn Companion. Purchases stay with this Minecraft profile and instance. Premium emotes require coins for every profile.</small>
+    {playingPreview&&<EmotePreview key={playingPreview.id} clip={playingPreview} close={()=>showPreview(undefined)}/>}
   </section>
 }

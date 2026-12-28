@@ -206,8 +206,8 @@ function Wardrobe({ player }: { player: Player | undefined }) {
         {studio&&eligible&&locker.error&&<Status query={locker}/>}
         {studio&&eligible&&player&&shop.error&&<Status query={shop}/>}
         {panel==="shop"?<>
-          {!eligible?<small>Select a Fabric 26.3 instance to use the shop.</small>
-            :!player?<button className="soft" onClick={()=>open("account")}>Sign in to unlock items</button>
+          {!eligible?<small>Preview emotes for free. Select a Fabric 26.3 instance to purchase items.</small>
+            :!player?<button className="soft" onClick={()=>open("account")}>Sign in to purchase items</button>
             :dashboard?.job?<small>Finish your current task or close Minecraft to update your locker.</small>
             :!enabled?<button className="soft" onClick={()=>switchPanel("game")}>Enable Morn Companion to wear items in game</button>
             :shop.isLoading?<small>Loading wallet…</small>:null}

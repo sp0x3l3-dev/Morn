@@ -1,9 +1,9 @@
-## Morn 0.9.19 — Emote mega pack
+## Morn 0.9.20 — Guest emote previews
 
-- 24 new original premium emotes, 28 premium offers total and 36 emotes including the eight free ones.
-- Dances, gestures, prop performances (notebook, mug, microphone, drum, bubble wand, flag and crystal) and new snow, firefly, ribbon, halo and galaxy particle patterns.
-- Search and filter the launcher shop by category or locked items. The in-game B menu now has four pages.
-- Prices range from 60 to 300 earned Morn Coins. Previous offer IDs, prices, unlocks and balances stay intact.
-- Close Minecraft before purchasing and restart to play the unlocks. Enable Morn Companion for Fabric 26.3. Existing cosmetics remain available.
+- Preview all 36 emotes under **Skins → Shop**, including every premium emote, without signing in or creating an instance.
+- A built-in offline 3D avatar plays the same animation keyframes as the game, with prop and particle previews.
+- Play, pause, replay and rotate. Looping emotes can optionally play the existing original Morn music; native Minecraft sound cues play in the game.
+- Previewing never spends coins or unlocks anything. Purchases still require a signed-in Minecraft profile and a supported instance.
+- Existing emote purchases, balances, 90 cosmetics and all eight free emotes remain unchanged.
 
-Emotes use original choreography, native sound cues and the existing original Morn music loop. Cosmetics and emotes render locally; multiplayer synchronization and live gameplay verification are not included.
+3D previews require working WebGL. Live Minecraft and launcher visual verification are pending.
