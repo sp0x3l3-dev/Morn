@@ -179,7 +179,9 @@ impl Context {
             )
             .optional()?;
         if self.offline {
-            return cache.map(|(_, bytes)| bytes).context("Offline metadata missing. Prepare this instance while connected first.");
+            return cache
+                .map(|(_, bytes)| bytes)
+                .context("Offline metadata missing. Prepare this instance while connected first.");
         }
         let fallback = match cache {
             Some((stamp, bytes)) if now() - stamp < ttl => return Ok(bytes),

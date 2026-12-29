@@ -857,7 +857,9 @@ pub async fn operate(app: AppHandle, request: Request) -> Result<Value, String> 
 }
 
 fn should_snapshot(action: Action, instance: &Instance, stopped: bool) -> bool {
-    matches!(action, Action::Launch | Action::OfflineLaunch) && instance.automatic_backup && !stopped
+    matches!(action, Action::Launch | Action::OfflineLaunch)
+        && instance.automatic_backup
+        && !stopped
 }
 
 fn finish_job(app: &AppHandle) {

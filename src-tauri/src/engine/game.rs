@@ -240,7 +240,10 @@ pub(super) fn runtime(
     if let Some(path) = java_path(&folder) {
         return Ok(path);
     }
-    ensure!(!c.offline, "Managed Java is missing. Prepare this instance while connected first.");
+    ensure!(
+        !c.offline,
+        "Managed Java is missing. Prepare this instance while connected first."
+    );
     c.job.phase(&format!("Resolving Java {major}"));
     let mut archive = None;
     for kind in ["jre", "jdk"] {
@@ -414,14 +417,20 @@ fn offline_supported(version: &str) -> bool {
 }
 fn offline_quick(a: &Value) -> Result<&str> {
     let quick = a["quick"].as_str().unwrap_or("");
-    ensure!(quick.is_empty() || (quick.starts_with("world:") && quick.len() > 6),
-        "Offline play only supports singleplayer worlds");
+    ensure!(
+        quick.is_empty() || (quick.starts_with("world:") && quick.len() > 6),
+        "Offline play only supports singleplayer worlds"
+    );
     Ok(quick)
 }
 fn offline_flags(args: &mut Vec<String>) -> Result<()> {
-    ensure!(!args.iter().any(|arg| matches!(arg.as_str(),
-        "--server" | "--port" | "--quickPlayMultiplayer" | "--quickPlayRealms")),
-        "Offline play cannot join a multiplayer server or Realm");
+    ensure!(
+        !args.iter().any(|arg| matches!(
+            arg.as_str(),
+            "--server" | "--port" | "--quickPlayMultiplayer" | "--quickPlayRealms"
+        )),
+        "Offline play cannot join a multiplayer server or Realm"
+    );
     for flag in ["--disableMultiplayer", "--disableChat"] {
         if !args.iter().any(|a| a == flag) {
             args.push(flag.into());
@@ -433,7 +442,10 @@ pub(super) fn start(c: &Context, i: &mut Instance, mode: Mode, a: &Value) -> Res
     let play = !matches!(mode, Mode::Prepare);
     let offline = matches!(mode, Mode::Offline);
     if offline {
-        ensure!(i.loader == "Vanilla" && offline_supported(&i.version), "Offline play supports Vanilla 1.21+ releases and 26.x releases only.");
+        ensure!(
+            i.loader == "Vanilla" && offline_supported(&i.version),
+            "Offline play supports Vanilla 1.21+ releases and 26.x releases only."
+        );
         offline_quick(a)?;
     }
     let (game, isolated) = match &mode {
@@ -479,7 +491,11 @@ pub(super) fn start(c: &Context, i: &mut Instance, mode: Mode, a: &Value) -> Res
             vm.extend(shell_words::split(line).context("Check quotes in JVM arguments")?)
         }
     }
-    let quick = if offline { offline_quick(a)? } else { a["quick"].as_str().unwrap_or(&i.quick) };
+    let quick = if offline {
+        offline_quick(a)?
+    } else {
+        a["quick"].as_str().unwrap_or(&i.quick)
+    };
     let target = quick.split_once(':').map_or("", |(_, s)| s);
     if !quick.is_empty() {
         ensure!(
@@ -542,14 +558,18 @@ pub(super) fn start(c: &Context, i: &mut Instance, mode: Mode, a: &Value) -> Res
     if isolated {
         game_args = demo::arguments(&base)?;
     }
-    if offline { offline_flags(&mut game_args)?; }
+    if offline {
+        offline_flags(&mut game_args)?;
+    }
     c.job.prepared()?;
     if !play {
         return Ok(json!({"java":major,"version":version,"main":main}));
     }
     c.job.finish_preparation();
     c.job.check()?;
-    if !offline { hook(&i.pre, &game)?; }
+    if !offline {
+        hook(&i.pre, &game)?;
+    }
     let auth = account(c)?;
     ensure!(auth.id == expected, "Account changed. Start Play again.");
     vars.insert("auth_player_name", auth.name);
@@ -567,7 +587,12 @@ pub(super) fn start(c: &Context, i: &mut Instance, mode: Mode, a: &Value) -> Res
     }
     let mut command = process(&java);
     if offline {
-        for key in ["JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "JDK_JAVA_OPTIONS", "CLASSPATH"] {
+        for key in [
+            "JAVA_TOOL_OPTIONS",
+            "_JAVA_OPTIONS",
+            "JDK_JAVA_OPTIONS",
+            "CLASSPATH",
+        ] {
             command.env_remove(key);
         }
     }
@@ -721,7 +746,9 @@ pub(super) fn start(c: &Context, i: &mut Instance, mode: Mode, a: &Value) -> Res
     if !isolated && activity::record(&c.db, i, duration, outcome).is_err() {
         let _ = c.app.emit("morn-session-error", ());
     }
-    if !offline { hook(&i.post, &game)?; }
+    if !offline {
+        hook(&i.post, &game)?;
+    }
     ensure!(
         !c.job.stop.load(Ordering::Relaxed),
         "Minecraft stopped by request."
@@ -744,7 +771,10 @@ mod tests {
             assert!(!offline_supported(v));
         }
         assert!(offline_quick(&json!({"quick":"server:example"})).is_err());
-        assert_eq!(offline_quick(&json!({"quick":"world:My world"})).unwrap(), "world:My world");
+        assert_eq!(
+            offline_quick(&json!({"quick":"world:My world"})).unwrap(),
+            "world:My world"
+        );
         let mut args = vec!["--username".into(), "player".into()];
         offline_flags(&mut args).unwrap();
         assert!(args.contains(&"--disableMultiplayer".into()));

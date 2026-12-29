@@ -197,7 +197,11 @@ impl Store {
 
     fn offline_expiry(&self, id: &str) -> Result<u64> {
         self.db
-            .query_row("SELECT expires FROM offline_sessions WHERE id=?1", [id], |r| r.get(0))
+            .query_row(
+                "SELECT expires FROM offline_sessions WHERE id=?1",
+                [id],
+                |r| r.get(0),
+            )
             .optional()
             .map_err(storage)
             .map(|v| v.unwrap_or(0))
@@ -215,29 +219,37 @@ impl Store {
         if session.valid_for(45) {
             let saved = Secret(format!("{}\n{}", session.expires_at, session.access.0));
             self.vault.put(&Self::offline_key(client, id), &saved)?;
-            self.db.execute(
-                "INSERT OR REPLACE INTO offline_sessions(id,expires) VALUES(?1,?2)",
-                params![id, session.expires_at],
-            ).map_err(storage)?;
+            self.db
+                .execute(
+                    "INSERT OR REPLACE INTO offline_sessions(id,expires) VALUES(?1,?2)",
+                    params![id, session.expires_at],
+                )
+                .map_err(storage)?;
         }
         Ok(())
     }
 
     fn clear_offline_marker(&self, id: &str) -> Result<()> {
-        self.db.execute("DELETE FROM offline_sessions WHERE id=?1", [id]).map_err(storage)?;
+        self.db
+            .execute("DELETE FROM offline_sessions WHERE id=?1", [id])
+            .map_err(storage)?;
         Ok(())
     }
 
     pub fn offline_session(&self) -> Result<(Profile, String, Secret)> {
         let id = self.active()?.ok_or(Issue::Reauthenticate)?;
-        let (client,state) = self.record(&id)?;
+        let (client, state) = self.record(&id)?;
         if state != "ready" || Some(&client) != self.client()?.as_ref() {
             return Err(Issue::Reauthenticate);
         }
-        let player = self.view()?.accounts.into_iter().find(|p| p.active && p.profile.id == id)
+        let player = self
+            .view()?
+            .accounts
+            .into_iter()
+            .find(|p| p.active && p.profile.id == id)
             .ok_or(Issue::Reauthenticate)?;
         if let Some(session) = self.sessions.get(&id).filter(|s| s.valid_for(45)) {
-            return Ok((player.profile,client,Secret(session.access.0.clone())));
+            return Ok((player.profile, client, Secret(session.access.0.clone())));
         }
         if self.offline_expiry(&id)? <= now().saturating_add(45) {
             return Err(Issue::Reauthenticate);
@@ -248,7 +260,7 @@ impl Store {
         if expiry <= now().saturating_add(45) || token.is_empty() {
             return Err(Issue::Reauthenticate);
         }
-        Ok((player.profile,client,Secret(token.to_owned())))
+        Ok((player.profile, client, Secret(token.to_owned())))
     }
 
     pub fn ids(&self) -> Result<Vec<String>> {

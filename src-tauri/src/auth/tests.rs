@@ -418,7 +418,8 @@ fn startup_respects_other_selections_logout_and_revocation() {
 fn offline_sessions_require_cached_verified_ownership_and_logout_revokes() {
     let (mut s, vault) = state();
     assert!(s.offline_session().is_err());
-    s.enroll(CLIENT, game(A), &Secret("refresh".into())).unwrap();
+    s.enroll(CLIENT, game(A), &Secret("refresh".into()))
+        .unwrap();
     s.sessions.clear(); // simulates restarting the launcher with no network
     assert!(!s.view().unwrap().accounts[0].signed_in);
     assert!(s.view().unwrap().accounts[0].offline_ready);
@@ -426,13 +427,16 @@ fn offline_sessions_require_cached_verified_ownership_and_logout_revokes() {
     assert_eq!(p.id, A);
     assert_eq!(token.0, "test-game");
     let (ticket, _, _) = s.begin_refresh(A, true).unwrap().unwrap();
-    s.complete_refresh(A, ticket, Err(Issue::Ownership)).unwrap();
+    s.complete_refresh(A, ticket, Err(Issue::Ownership))
+        .unwrap();
     assert!(s.offline_session().is_err());
     assert!(!s.view().unwrap().accounts[0].offline_ready);
-    s.enroll(CLIENT, game(A), &Secret("refresh".into())).unwrap();
+    s.enroll(CLIENT, game(A), &Secret("refresh".into()))
+        .unwrap();
     let mut expired = game(B);
     expired.session.expires_at = now().saturating_sub(1);
-    s.enroll(CLIENT, expired, &Secret("refresh".into())).unwrap();
+    s.enroll(CLIENT, expired, &Secret("refresh".into()))
+        .unwrap();
     assert!(s.offline_session().is_err());
     s.select(A).unwrap();
     s.logout(A).unwrap();

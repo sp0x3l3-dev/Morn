@@ -379,7 +379,9 @@ pub(crate) async fn identity(app: &AppHandle) -> std::result::Result<LaunchIdent
 
 // No refresh or fabricated identity: offline play only uses an unexpired
 // Minecraft session that already passed the ownership and profile checks.
-pub(crate) async fn offline_identity(app: &AppHandle) -> std::result::Result<LaunchIdentity, String> {
+pub(crate) async fn offline_identity(
+    app: &AppHandle,
+) -> std::result::Result<LaunchIdentity, String> {
     with_store(app, |s| {
         let (profile, client, token) = s.offline_session()?;
         Ok(LaunchIdentity {
