@@ -127,7 +127,7 @@ function home() {
     <details><summary>Where are my worlds?</summary><p>Open Instances, select a game and click the folder icon. Saves live in that instance’s saves folder. Keep a separate copy before changing Minecraft versions.</p></details>
     <details><summary>Can I import a modpack?</summary><p>Use Instances → Import for supported Modrinth packs, CurseForge ZIPs and Prism folders. CurseForge downloads require a local API key. Install only files you trust.</p></details>
     <details><summary>What does it cost?</summary><p>Morn is free. Minecraft ownership, paid servers and other third-party services are separate.</p></details>
-    <details><summary>Who makes Morn?</summary><p>Morn is an independent project. ${disclaimer}</p></details>
+    <details><summary>Who makes Morn?</summary><p>Morn is an independent project. Morn’s registered AppID is approved by Mojang Enforcement for Minecraft Java Edition service API access. ${disclaimer}</p></details>
   </div></section>`
   for(const el of main.querySelectorAll("img[src^='https://resources.download.minecraft.net/']")) {
     el.addEventListener("error",()=>{el.hidden=true},{once:true})
@@ -319,7 +319,7 @@ function terms() {
 function support() {
   const root = section(
     "Support",
-    `<h2>Sign-in</h2><p>Use the Microsoft account that owns Java Edition. If registration is rejected, the launcher’s application ID may still require Mojang approval. Never share sign-in codes.</p>
+    `<h2>Sign-in</h2><p>Use the Microsoft account that owns Java Edition. The registered Morn AppID has been accepted onto the Java Edition service API allowlist. This is approval for API access, not product endorsement. If sign-in fails, check the application configuration and service status. Never share sign-in codes.</p>
     <h2>Custom capes</h2><p>Open <a href="cape-studio">Cape Studio</a> to draw a design, import an image or try the Morn template. Save a PNG for editing and download the ZIP for Minecraft. Follow the three steps below the editor. The pack changes the 2021 Fireworks cloak locally on Fabric 26.3 with Morn Companion.</p>
     <h2 id="hosting">Host a local server</h2><p>In Morn, choose <b>Servers → Host locally → New server</b>. Select Vanilla, Fabric or Paper, choose a version and create the server. Review the Minecraft EULA before starting it. Once the console shows that the server is ready, launch an instance with the same version. In Minecraft, choose <b>Multiplayer → Direct Connection</b> and enter the local address and port shown by Morn.</p><p>Local servers accept connections from this computer only. Stop the server before restoring a backup or changing add-ons.</p>
     <h2>Game crashes</h2><p>Open Instances, select the instance and choose Logs. Check the first error and the most recent crash report. Back up the instance before making changes. Try Prepare to repair missing downloads.</p>
