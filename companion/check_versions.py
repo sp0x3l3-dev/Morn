@@ -12,6 +12,8 @@ import tempfile
 from urllib.parse import urlencode, urlparse
 from urllib.request import Request, urlopen
 import zipfile
+import os
+import shutil
 
 import build
 
@@ -82,10 +84,39 @@ def sources(version):
         original[path.name] = path
     return sorted(original.values())
 
-def check(version):
+def smoke(folder, package):
+    # Fabric's runtime also needs the ASM modules not used by javac.
+    for module in ("asm-tree", "asm-commons", "asm-util", "asm-analysis"):
+        name = f"{module}-9.10.1.jar"
+        url = f"https://maven.fabricmc.net/org/ow2/asm/{module}/9.10.1/{name}"
+        digest = read(url + ".sha1").decode().strip()
+        download(folder, url, digest, name)
+    runtime = [*folder.glob("mc-*.jar"), *folder.glob("dep-*.jar"), *folder.glob("asm-*.jar")]
+    cp = os.pathsep.join(map(str, runtime))
+    run = folder / "smoke"
+    run.mkdir()
+    mods = run / "mods"
+    mods.mkdir()
+    shutil.copyfile(package, mods / "morn-companion.jar")
+    shutil.copyfile(folder / "fabric-api.jar", mods / "fabric-api.jar")
+    tests = run / "tests"
+    tests.mkdir()
+    subprocess.run(["javac", "--release", "25", "-cp", cp, "-d", str(tests),
+                    str(build.HERE / "test" / "Smoke.java")], check=True)
+    client = next(folder.glob("mc-0-*.jar"))
+    subprocess.run(["java", "-cp", cp + os.pathsep + str(tests),
+                    "-Dfabric.gameJarPath=" + str(client), "-Dfabric.development=false",
+                    "Smoke"], cwd=run, check=True)
+
+def check(version, package=None):
     with tempfile.TemporaryDirectory(prefix="morn-compat-") as temp:
         folder = Path(temp)
         cp = classpath(folder, version)
+        if package is not None:
+            build.build(folder, game_version=version, cp=cp, source_files=sources(version), output=package)
+            if version != "26.3":
+                smoke(folder, package)
+            return
         classes = folder / "classes"
         classes.mkdir()
         subprocess.run(["javac", "-proc:none", "--release", "25", "-encoding", "UTF-8",
@@ -98,6 +129,6 @@ def check(version):
         print(f"Compiled Morn Companion for {version}; runtime/rendering testing still required.", flush=True)
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2 or sys.argv[1] not in TARGETS:
+    if len(sys.argv) not in (2, 4) or sys.argv[1] not in TARGETS or (len(sys.argv)==4 and sys.argv[2] != "--package"):
         raise SystemExit("Choose a target: " + ", ".join(TARGETS))
-    check(sys.argv[1])
+    check(sys.argv[1], Path(sys.argv[3]).resolve() if len(sys.argv)==4 else None)
