@@ -1,0 +1,25 @@
+name: Acquire licensed cosmetic sources
+on:
+  pull_request:
+    paths:
+      - 'scripts/acquire-licensed-models.mjs'
+      - '.github/workflows/model-intake.yml'
+permissions:
+  contents: read
+jobs:
+  intake:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+      - run: node scripts/acquire-licensed-models.mjs
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: licensed-model-intake
+          path: model-intake/
+          if-no-files-found: error
