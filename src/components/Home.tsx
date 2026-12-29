@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { ChevronLeft, ChevronRight, ArrowRight, Box, Clock3, Compass, FolderOpen, Gamepad2, Layers3, Pin, Play, Plus } from "lucide-react"
+import { ChevronLeft, ChevronRight, ArrowRight, Box, Clock3, Compass, FolderOpen, Layers3, Pin, Play, Plus } from "lucide-react"
 import { useDashboard, usePlay, useRead, useOfflinePlay, offlineSupported } from "../lib/engine"
 import { greeting, type Instance } from "../lib/home"
 import { useUi } from "../lib/store"
@@ -87,10 +87,7 @@ export function Home() {
     <>
       <div className="section-line heading">
         <h1>{title}{profile && <>, <span className="player-badge">{profile.name}</span></>}</h1>
-        <div className="row wrap">
-          <button className="soft" onClick={() => go("Guest Mode")}><Gamepad2 />Play as guest</button>
-          <button className="soft" onClick={() => open("create")}><Plus />Create instance</button>
-        </div>
+        <button className="soft" onClick={() => open("create")}><Plus />Create instance</button>
       </div>
       <section className="landscape" aria-labelledby="hero-title">
         <Scenery/>

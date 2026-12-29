@@ -1,9 +1,7 @@
-## Morn 0.9.24 — Morn Wilds Guest Mode
+## Morn 0.9.25 — Minecraft launcher only
 
-- A separate original offline 3D creative sandbox: no account, no licence check for Wilds, no multiplayer, and no playtime limit.
-- Seeded terrain, eight original building materials, walking, jumping, flying, and block editing.
-- Local world library with automatic saves and portable world import/export. Worlds remain on this device; export them before wiping app data.
-- Open Guest Mode from the sidebar, Home, Accounts or Quick Commands. Minecraft Java instances and existing account ownership requirements remain unchanged.
+- Removed the separate Morn Wilds guest sandbox and its navigation entry points. Morn launches actual Minecraft Java Edition.
+- Retained the previously verified Vanilla offline singleplayer feature and normal Minecraft account verification. No changes to Minecraft instances, mods, worlds or settings.
 
 ## Morn 0.9.23 — Offline singleplayer
 
