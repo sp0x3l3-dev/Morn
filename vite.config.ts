@@ -6,7 +6,7 @@ import tailwindcss from "@tailwindcss/vite"
 
 // Use the exact badge and cloth sheets worn in game. Only materialize
 // explicitly named PNGs, never arbitrary paths from a ZIP entry.
-const companion = ["companion", "companion-part2"].map(name =>
+const companion = ["companion", "companion-part2", "companion-part3", "companion-part4"].map(name =>
   readFileSync(new URL("./src-tauri/" + name + ".b64", import.meta.url), "utf8")).join("")
 const entries = unzipSync(Buffer.from(companion, "base64"))
 const artwork = new URL("./companion/art/", import.meta.url)
