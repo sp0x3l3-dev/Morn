@@ -12,9 +12,10 @@ final class CapeMotion {
     record Mesh(float[] y,float[] z) {}
     Mesh sample(int id,float time,float lean,float flap){
         float dt=time-last;
-        float target=Math.clamp(.13f+(lean+.52f*flap)*.01745f,.095f,1.18f);
+        float target=Math.clamp(.13f+(lean+.55f*flap)*.01745f,.095f,1.18f);
+        float motion=Math.clamp((Math.abs(lean)+.45f*Math.abs(flap))/34f,0f,1f);
         if(id!=player||!Float.isFinite(dt)||dt<0||dt>5){
-            java.util.Arrays.fill(pitch,target);
+            for(int i=0;i<N;i++)pitch[i]=Math.clamp(target-.22f*motion*i/(N-1f),.055f,1.25f);
             java.util.Arrays.fill(speed,0);
             player=id;
         }else if(dt>0){
@@ -24,9 +25,10 @@ final class CapeMotion {
                 float t=last+n*step;
                 for(int i=0;i<N;i++){
                     float u=i/(float)(N-1);
-                    float wave=(.009f+.023f*u)*(float)Math.sin(t*.17f-u*3.2f);
-                    float desired=(i==0?target:.62f*pitch[i-1]+.38f*target)+wave-.019f*u;
-                    speed[i]+=step*((desired-pitch[i])*2.7f-speed[i]*2.8f);
+                    float wave=(.016f+(.045f+.17f*motion)*u)*(float)Math.sin(t*.24f-u*5.1f);
+                    float curve=target-(.055f+.30f*motion)*u;
+                    float desired=i==0?target:.42f*pitch[i-1]+.58f*curve+wave;
+                    speed[i]+=step*((desired-pitch[i])*3.2f-speed[i]*2.3f);
                     pitch[i]=Math.clamp(pitch[i]+speed[i]*step,.055f,1.25f);
                 }
             }

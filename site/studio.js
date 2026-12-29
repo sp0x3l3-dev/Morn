@@ -1,44 +1,5 @@
 "use strict"
-;(() => {
-// The two pictures are already compressed PNGs. Store the three files in a
-// regular ZIP so export works without a CDN, server or browser extension.
-const strToU8 = text => new TextEncoder().encode(text)
-function zipSync(files) {
-  const local = [], directory = []
-  let offset = 0, directorySize = 0
-  for (const [path, data] of Object.entries(files)) {
-    const name = strToU8(path)
-    let crc = -1
-    for (const byte of data) {
-      crc ^= byte
-      for (let i=0;i<8;i++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0)
-    }
-    const header = new DataView(new ArrayBuffer(30))
-    header.setUint32(0,0x04034b50,true)
-    header.setUint16(4,20,true)
-    header.setUint16(12,33,true) // 1980-01-01
-    header.setUint32(14,~crc,true)
-    header.setUint32(18,data.length,true)
-    header.setUint32(22,data.length,true)
-    header.setUint16(26,name.length,true)
-    local.push(header,name,data)
-    const entry = new DataView(new ArrayBuffer(46))
-    entry.setUint32(0,0x02014b50,true)
-    entry.setUint16(4,20,true)
-    new Uint8Array(entry.buffer,6,26).set(new Uint8Array(header.buffer,4))
-    entry.setUint32(42,offset,true)
-    directory.push(entry,name)
-    offset += 30 + name.length + data.length
-    directorySize += 46 + name.length
-  }
-  const end = new DataView(new ArrayBuffer(22))
-  end.setUint32(0,0x06054b50,true)
-  end.setUint16(8,directory.length/2,true)
-  end.setUint16(10,directory.length/2,true)
-  end.setUint32(12,directorySize,true)
-  end.setUint32(16,offset,true)
-  return new Blob([...local,...directory,end],{type:"application/zip"})
-}
+;(()=>{
 for(const tab of document.querySelectorAll("[data-jump]")){
   tab.onclick=()=>document.getElementById(tab.dataset.jump).scrollIntoView()
 }
@@ -122,7 +83,7 @@ const stage=$('stage')
 stage.ondragover=e=>{e.preventDefault();stage.classList.add('over')}
 stage.ondragleave=()=>stage.classList.remove('over')
 stage.ondrop=e=>{e.preventDefault();stage.classList.remove('over');load(e.dataTransfer.files[0])}
-// The grid and magnification are DOM-only; canvas, PNG and pack keep their native pixels.
+// The grid and magnification are DOM-only; canvas, PNG and cloak file keep their native pixels.
 const surface=$('pixel-surface')
 const MIN_SCALE=2, MAX_SCALE=24
 let magnification=8
@@ -335,15 +296,12 @@ function download(b,ext){
 $('png').onclick=async()=>{download(await blob(board),'.png');say('PNG saved. Import the PNG to edit this design again.')}
 $('export').onclick=async()=>{
  try{
- const sheet=canvas(w,h*16),p=sheet.getContext('2d'),icon=canvas(128,128),q=icon.getContext('2d')
- for(let i=0;i<16;i++){paint(i);p.drawImage(frame,0,i*h)}
- q.fillStyle='#1b1a22';q.fillRect(0,0,128,128);q.drawImage(board,24,0)
- const meta={pack:{description:($('name').value.trim()||'My cape')+' · Morn • 2021 Fireworks cloak',min_format:[97,1],max_format:[97,1]}}
- const bytes=async c=>new Uint8Array(await(await blob(c)).arrayBuffer())
- const zip=zipSync({'pack.mcmeta':strToU8(JSON.stringify(meta)),'pack.png':await bytes(icon),'assets/morn/textures/cloth8.png':await bytes(sheet)})
- download(zip,'.zip')
- say('Your pack is ready. Keep it zipped and follow the steps below.')
- $('install').scrollIntoView({block:'nearest'})
+  const sheet=canvas(w,h*16),p=sheet.getContext('2d')
+  for(let i=0;i<16;i++){paint(i);p.drawImage(frame,0,i*h)}
+  const design={schema:1,name:$('name').value.trim()||'My cloak',atlas:sheet.toDataURL('image/png').split(',')[1]}
+  download(new Blob([JSON.stringify(design)],{type:'application/json'}),'.morncloak')
+  say('Your custom cloak is ready. Import it into Morn → My cloaks.')
+  $('install').scrollIntoView({block:'nearest'})
  }catch{say('Could not export. Try again in Chrome or Edge.')}
 }
 

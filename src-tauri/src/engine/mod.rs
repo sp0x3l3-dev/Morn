@@ -3,6 +3,7 @@ mod artwork;
 mod cloud;
 pub(crate) use cloud::background as cloud_background;
 mod companion;
+mod cloaks;
 mod content;
 mod extras;
 mod game;
@@ -520,6 +521,10 @@ pub enum Action {
     Ping,
     Skins,
     SkinTexture,
+    CustomCloaks,
+    ImportCloak,
+    EquipCloak,
+    DeleteCloak,
     SkinFile,
     SkinDesign,
     SetCompanion,
@@ -563,6 +568,7 @@ impl Context {
             Search | Project => return content::discover(self, r),
             Skins | SkinTexture | SkinFile | SkinDesign | SkinFind | SkinApply | SkinDelete
             | Cape | SaveSkin => return skins::run(self, r),
+            CustomCloaks | ImportCloak | EquipCloak | DeleteCloak => return cloaks::run(self, r),
             InstallPack => return content::install_pack(self, a),
             ImportOptifine => return packs::optifine(self, a),
             Import | Receive => return packs::import(self, r),
@@ -675,7 +681,7 @@ pub async fn operate(app: AppHandle, request: Request) -> Result<Value, String> 
     let preview = matches!(request.action, DemoLaunch) && request.args["dryRun"] == true;
     #[cfg(debug_assertions)]
     let is_game = is_game || (matches!(request.action, DemoLaunch) && !preview);
-    if (is_game || matches!(request.action, BuyCosmetic | SaveLocker))
+    if (is_game || matches!(request.action, BuyCosmetic | SaveLocker | ImportCloak | EquipCloak | DeleteCloak))
         && app
             .state::<Work>()
             .current
@@ -730,6 +736,7 @@ pub async fn operate(app: AppHandle, request: Request) -> Result<Value, String> 
                 | Shop
                 | Skins
                 | SkinTexture
+                | CustomCloaks
                 | Folder
                 | Share
                 | Updates

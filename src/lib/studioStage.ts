@@ -12,7 +12,8 @@ type Box=[number,number,number,number,number,number,number,number,number]
 export function capeCurve(t:number,stride:number){
   const rows=[{y:0,z:0}]
   for(let i=0;i<16;i++){
-    const angle=.14+.04*Math.sin(t*2.8-i*.195)+Math.min(.35,stride*.16)*(1-i*.0175)
+    const u=i/15, motion=Math.min(1,stride*.8)
+    const angle=.14+Math.min(.52,stride*.22)*(1-.48*u)+(.035+(.025+.2*motion)*u)*Math.sin(t*4.5-u*5.1)
     rows.push({y:rows[i]!.y-Math.cos(angle),z:rows[i]!.z-Math.sin(angle)})
   }
   return rows

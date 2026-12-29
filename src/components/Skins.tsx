@@ -69,13 +69,13 @@ export function Skins() {
 function Wardrobe({ player }: { player: Player | undefined }) {
   const { open, notify } = useUi()
   const saved = useRead("skins", "", {})
-  const [panel, show] = useState<"skins" | "cosmetics" | "shop" | "game">("skins")
+  const [panel, show] = useState<"skins" | "cosmetics" | "cloaks" | "shop" | "game">("skins")
   const studio = panel === "cosmetics" || panel === "shop"
   function switchPanel(value: typeof panel) {
     if (value === panel) return
     show(value)
     tryItem(-1)
-    face({back:false})
+    face({back:value==="cloaks"})
   }
   const {data:dashboard}=useDashboard()
   const selectedId=useUi(s=>s.selected.id)
@@ -87,6 +87,11 @@ function Wardrobe({ player }: { player: Player | undefined }) {
   const locker=useRead("locker",item?.id??"",{},eligible&&studio)
   const profile = player?.profile
   const account = profile?.id ?? ""
+  const custom=useRead("customCloaks",account,{},!!player&&panel==="cloaks")
+  const [customPick,pickCustom]=useState<string | null>(null)
+  const [cloakName,setCloakName]=useState("")
+  const customId=customPick??custom.data?.equipped??""
+  const customCape=custom.data?.items.find(c=>c.id===customId)
   const shop=useRead("shop",item?.id??"",{account},!!player&&eligible&&studio)
   const wallet=eligible && player ? shop.data : undefined
   const raw=locker.data??emptyFit
@@ -143,12 +148,12 @@ function Wardrobe({ player }: { player: Player | undefined }) {
   const skin = selected ?? (profile ? current.data : undefined)
   const image = skin?.image
   const wornGear=useMemo(()=>displayedGear(fit,owner),[fit,owner])
-  const gear=useMemo(()=>panel==="skins"?[]:chosen<0||wornGear.includes(chosen)?wornGear:chooseItem(wornGear,chosen),[panel,wornGear,chosen])
+  const gear=useMemo(()=>panel==="skins"||panel==="cloaks"?[]:chosen<0||wornGear.includes(chosen)?wornGear:chooseItem(wornGear,chosen),[panel,wornGear,chosen])
   const variant = skin?.variant ?? "classic"
-  const capeImage = cape ? cloth.data?.image ?? null : null
+  const capeImage = panel==="cloaks" ? customCape?.image??null : cape ? cloth.data?.image ?? null : null
   const clothes = useMemo<ModelClothes | null>(() => image ? { image, variant, gear, cape: capeImage } : null,
     [image, variant, gear, capeImage])
-  const preview = chosen>=0 || !!selected || capeId !== equipped
+  const preview = chosen>=0 || !!selected || capeId !== equipped || panel==="cloaks"
   const matches = saved.data?.filter(s => (s.name + " " + s.tags).toLowerCase().includes(filter.trim().toLowerCase()))
   function choose(next: string) { show("skins"); tryItem(-1); select(next); face({ back: false }) }
   function reset() { choose(""); tryCape(null) }
@@ -197,16 +202,43 @@ function Wardrobe({ player }: { player: Player | undefined }) {
         <div className="period wardrobe-mode">
           <button aria-pressed={panel==="skins"} onClick={() => switchPanel("skins")}>Skins</button>
           <button aria-pressed={panel==="cosmetics"} onClick={() => switchPanel("cosmetics")}>Cosmetics</button>
+          <button aria-pressed={panel==="cloaks"} onClick={() => switchPanel("cloaks")}>My cloaks</button>
           <button aria-pressed={panel==="shop"} onClick={() => switchPanel("shop")}>Shop</button>
           <button aria-pressed={panel==="game"} onClick={() => switchPanel("game")}>In game</button>
         </div>
-        {panel!=="skins"&&item&&<select aria-label="Locker instance" value={item.id}
+        {panel!=="skins"&&panel!=="cloaks"&&item&&<select aria-label="Locker instance" value={item.id}
           onChange={e=>{target(e.target.value);inspect(-1)}} disabled={busy}>
           {targets.map(i=><option key={i.id} value={i.id}>{i.name} · {i.loader} {i.version}</option>)}
         </select>}
         {studio&&eligible&&locker.error&&<Status query={locker}/>}
         {studio&&eligible&&player&&shop.error&&<Status query={shop}/>}
-        {panel==="shop"?<>
+        {panel==="cloaks"?<section className="box stack">
+          <div className="row"><h3 className="grow">My custom cloaks</h3><small>{custom.data?.items.length??0} / 16</small></div>
+          {!player?<button className="primary" onClick={()=>open("account")}>Sign in to import cloaks</button>:<>
+            <p>Import a Cape Studio .morncloak file or an 80×128 PNG. Your designs belong to this Minecraft profile.</p>
+            <label>Cloak name (optional)<input value={cloakName} maxLength={48} onChange={e=>setCloakName(e.target.value)} placeholder="Use name from file"/></label>
+            <button className="primary" disabled={busy||!!dashboard?.job||(custom.data?.items.length??0)>=16} onClick={async()=>{
+              wait(true)
+              try { const result=await run("importCloak",account,{name:cloakName}); if(result){await custom.refetch();pickCustom(result.items.at(-1)?.id??"");setCloakName("");face({back:true})} } finally {wait(false)}
+            }}><Plus size={16}/>Import cloak</button>
+            <Status query={custom}/>
+            <div className="locker-tiles">{custom.data?.items.map(c=><button key={c.id} aria-pressed={customId===c.id} onClick={()=>{pickCustom(c.id);face({back:true})}}>
+              <img className="locker-thumb" src={c.image} alt="" style={{objectFit:"contain",imageRendering:"pixelated"}}/><span>{c.name}</span>
+              {custom.data?.equipped===c.id&&<i aria-label="Equipped"><Check size={12}/></i>}
+            </button>)}</div>
+            {customCape&&<div className="row wrap">
+              <button className="primary grow" disabled={busy||!!dashboard?.job} onClick={async()=>{
+                wait(true)
+                try {const next=custom.data?.equipped===customCape.id?null:customCape.id; if(await run("equipCloak",account,{cloak:next})){await custom.refetch();pickCustom(next??"");notify(next?"Custom cloak equipped.":"Custom cloak removed.")}} finally {wait(false)}
+              }}>{custom.data?.equipped===customCape.id?"Unequip":"Equip cloak"}</button>
+              <button className="soft danger" disabled={busy||!!dashboard?.job} onClick={async()=>{
+                if(!await confirm("Delete "+customCape.name+" from your cloak collection?"))return
+                wait(true);try{if(await run("deleteCloak",account,{cloak:customCape.id})){await custom.refetch();pickCustom(null)}}finally{wait(false)}
+              }}>Delete</button>
+            </div>}
+            <small>Works in supported Fabric versions with Morn Companion. Your imported cloaks also appear in Minecraft’s Morn Locker → Cloaks. Stored privately on this device; other players do not see them.</small>
+          </>}
+        </section>:panel==="shop"?<>
           {!eligible?<small>Preview emotes for free. Select a supported Fabric 1.21.11, 26.1–26.1.2, 26.2 or 26.3 instance to purchase items.</small>
             :!player?<button className="soft" onClick={()=>open("account")}>Sign in to purchase items</button>
             :dashboard?.job?<small>Finish your current task or close Minecraft to update your locker.</small>

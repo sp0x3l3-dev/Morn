@@ -63,11 +63,11 @@ export function tailorCape(mesh: Mesh) {
     let y = 8, z = 0
     for (let row = 0; row <= 16; row++) {
       const d = row / 16
-      const angle = d * (0.17 + (0.17 + lift * 0.22) * Math.sin(4.5 * t - d * 5))
+      const angle = d * (0.17 + (0.22 + lift * 0.30) * Math.sin(4.7 * t - d * 5.4))
       const cs = Math.cos(angle), sn = Math.sin(angle)
       if (row > 0) { y -= cs; z += sn }
       for (const point of rows[row]!) {
-        const ripple = d * d * 0.56 * Math.sin(point.x * 0.64 + 3.7 * t - d * 4)
+        const ripple = d * d * (0.56 + Math.min(lift, 1) * 0.24) * Math.sin(point.x * 0.64 + 3.7 * t - d * 4)
         position.setXYZ(point.k, point.x, y + point.z * sn, z + point.z * cs + ripple)
       }
     }

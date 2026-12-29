@@ -127,7 +127,14 @@ async function readTexture(url: string, cape: boolean) {
   image.src = url
   await image.decode()
   const data = document.createElement("canvas")
-  if (cape) loadCapeToCanvas(data, image)
+  if (cape && image.width === 80 && image.height === 128) {
+    // Cape Studio artwork is a full-size print; map it to both cape faces.
+    data.width = 512; data.height = 256
+    const ctx = data.getContext("2d")!
+    ctx.imageSmoothingEnabled = false
+    ctx.drawImage(image, 8, 8)
+    ctx.drawImage(image, 96, 8)
+  } else if (cape) loadCapeToCanvas(data, image)
   else loadSkinToCanvas(data, image)
   const texture = new THREE.CanvasTexture(data)
   texture.colorSpace = THREE.SRGBColorSpace
