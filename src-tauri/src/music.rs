@@ -6,9 +6,9 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{
+    fs,
     io::{BufRead, BufReader, Read, Write},
     net::TcpListener,
-    fs,
     path::PathBuf,
     sync::{Arc, Mutex},
     time::{Duration, Instant},
@@ -41,18 +41,30 @@ fn valid_client_id(id: &str) -> bool {
 }
 
 fn config_path(app: &AppHandle) -> Result<PathBuf> {
-    Ok(app.path().app_local_data_dir()?.join("spotify-client-id.txt"))
+    Ok(app
+        .path()
+        .app_local_data_dir()?
+        .join("spotify-client-id.txt"))
 }
 
 fn client_id(app: &AppHandle) -> Result<(String, bool)> {
-    let bundled = option_env!("MORN_SPOTIFY_CLIENT_ID").unwrap_or_default().trim();
+    let bundled = option_env!("MORN_SPOTIFY_CLIENT_ID")
+        .unwrap_or_default()
+        .trim();
     if valid_client_id(bundled) {
         return Ok((bundled.to_owned(), false));
     }
     match fs::read_to_string(config_path(app)?) {
         Ok(value) => {
             let value = value.trim();
-            Ok((if valid_client_id(value) { value.to_owned() } else { String::new() }, true))
+            Ok((
+                if valid_client_id(value) {
+                    value.to_owned()
+                } else {
+                    String::new()
+                },
+                true,
+            ))
         }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok((String::new(), false)),
         Err(e) => Err(e.into()),
@@ -60,7 +72,10 @@ fn client_id(app: &AppHandle) -> Result<(String, bool)> {
 }
 
 fn save_client_id(app: &AppHandle, value: &str) -> Result<()> {
-    ensure!(valid_client_id(value), "Enter the 32-character Client ID, not the client secret.");
+    ensure!(
+        valid_client_id(value),
+        "Enter the 32-character Client ID, not the client secret."
+    );
     let path = config_path(app)?;
     let parent = path.parent().context("Spotify settings folder not found")?;
     fs::create_dir_all(parent)?;
@@ -179,7 +194,10 @@ fn work(app: AppHandle, action: Operation, value: String) -> Result<Value> {
         return Ok(Value::Null);
     }
     if action == Operation::Configure {
-        ensure!(custom || configured.is_empty(), "This build uses Morn's registered Spotify app.");
+        ensure!(
+            custom || configured.is_empty(),
+            "This build uses Morn's registered Spotify app."
+        );
         if value.trim().is_empty() {
             match fs::remove_file(config_path(&app)?) {
                 Ok(()) => (),
@@ -220,11 +238,16 @@ fn work(app: AppHandle, action: Operation, value: String) -> Result<Value> {
         .build()?;
     match action {
         Operation::Status => {
-            return Ok(json!({"connected":lock()?.is_some(),"configured":!configured.is_empty(),"custom":custom,"redirectUri":REDIRECT}))
+            return Ok(
+                json!({"connected":lock()?.is_some(),"configured":!configured.is_empty(),"custom":custom,"redirectUri":REDIRECT}),
+            )
         }
         Operation::Connect => {
             let access = login(&client, &configured)?;
-            ensure!(client_id(&app)?.0 == configured, "Spotify configuration changed. Connect again.");
+            ensure!(
+                client_id(&app)?.0 == configured,
+                "Spotify configuration changed. Connect again."
+            );
             *lock()? = Some(Arc::new(Zeroizing::new(access)));
             return Ok(Value::Null);
         }
