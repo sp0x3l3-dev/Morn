@@ -1,3 +1,4 @@
+import { CloudBackups } from "./CloudBackups"
 import { Hosting } from "./Hosting"
 import { useState, useEffect, useRef } from "react"
 import { invoke } from "@tauri-apps/api/core"
@@ -281,7 +282,7 @@ export function settingsMatches(input: string) {
   const keywords = {
     Display: "theme dark light brightness night yellow warm eye comfort tint color colour",
     Minecraft: "game defaults ram memory mb java executable temurin extra jvm arguments flags backups world instance",
-    Launcher: "archive archived restore instances folder files location directory proxy downloads network language date formatting reduce reduced motion animations desktop notifications system tray closing discord presence",
+    Launcher: "archive archived restore instances folder files location directory proxy downloads network language date formatting reduce reduced motion animations desktop notifications system tray closing discord presence cloud backup recovery restore onedrive instance",
     About: "app version software update updates check download support report bug github official mojang microsoft copyright made by sp0x3l youtube channel sp0x3lmc",
   }
   return Object.entries(keywords).filter(([key, words]) =>
@@ -353,6 +354,7 @@ export function Settings({ data }: { data: Dashboard }) {
               </label>
             </div>)}
           {showing.includes("Launcher") && <>
+            <CloudBackups data={data} />
             {!!data.archived.length && (
               <details className="box">
                 <summary className="cursor-pointer">Archived instances ({data.archived.length})</summary>

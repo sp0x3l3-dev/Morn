@@ -112,7 +112,9 @@ export type Fit = {
   banner?: boolean
   pins?: (string|null)[]
 }
+export type CloudState = { available: boolean; enabled: boolean; folder?: string; snapshots: { name: string; created: number }[] }
 type Queries = {
+  cloudStatus: [Empty, CloudState]
   locker: [Empty, Fit]
   shop: [{account:string}, Shop]
   activity: [Empty, { enabled: boolean; sessions: import("./activity").Session[] }]
@@ -146,6 +148,9 @@ type Queries = {
   ping: [{ server: string }, { ms: number; online: number; max: number; motd: string }]
 }
 type Results = Queries & {
+  cloudEnable: [{ enabled: boolean }, null]
+  cloudBackup: [Empty, { count: number; created: number }]
+  cloudRestore: [{ file: string }, { restored: number; skipped: number }]
   saveLocker: [Fit & {account:string}, Fit]
   buyCosmetic: [{account:string;item:number}, Shop]
   host: [HostInput & { op: HostAction }, HostData[HostAction]]

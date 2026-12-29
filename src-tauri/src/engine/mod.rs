@@ -1,5 +1,6 @@
 mod activity;
 mod artwork;
+mod cloud;
 mod companion;
 mod content;
 mod extras;
@@ -500,6 +501,10 @@ pub enum Action {
     Worlds,
     Backup,
     Restore,
+    CloudStatus,
+    CloudEnable,
+    CloudBackup,
+    CloudRestore,
     Logs,
     Ping,
     Skins,
@@ -532,6 +537,7 @@ impl Context {
         match r.action {
             Host => return host::run(self, r),
             Dashboard => return self.dashboard(),
+            CloudStatus | CloudEnable | CloudBackup | CloudRestore => return cloud::run(self, r),
             Activity => return activity::read(&self.db),
             SetActivity => activity::configure(&self.db, a)?,
             Artwork => return artwork::get(self, string(a, "kind")?),
@@ -671,6 +677,22 @@ pub async fn operate(app: AppHandle, request: Request) -> Result<Value, String> 
         }
         return Err("Close the running game before starting another instance.".into());
     }
+    let cloud_action = matches!(
+        request.action,
+        CloudStatus | CloudEnable | CloudBackup | CloudRestore
+    );
+    if cloud_action {
+        let state = auth::auth_state(app.clone())
+            .await
+            .map_err(|_| "Cannot verify account")?;
+        if !state
+            .accounts
+            .iter()
+            .any(|p| p.active && p.signed_in && p.profile.id == request.id)
+        {
+            return Err("Sign in to the intended Minecraft account first.".into());
+        }
+    }
     let live_host = matches!(request.action, Host)
         && !matches!(
             request.args["op"].as_str(),
@@ -680,6 +702,7 @@ pub async fn operate(app: AppHandle, request: Request) -> Result<Value, String> 
         || matches!(
             request.action,
             Dashboard
+                | CloudStatus
                 | Activity
                 | Artwork
                 | Versions
@@ -731,6 +754,18 @@ pub async fn operate(app: AppHandle, request: Request) -> Result<Value, String> 
         let _ = app.emit("morn-activity", ());
         Some(guard)
     };
+    if cloud_action && !fast {
+        let verified = auth::auth_state(app.clone()).await.is_ok_and(|state| {
+            state
+                .accounts
+                .iter()
+                .any(|p| p.active && p.signed_in && p.profile.id == request.id)
+        });
+        if !verified {
+            finish_job(&app);
+            return Err("Account changed before backup or restore started.".into());
+        }
+    }
     let handle = app.clone();
     let output = tauri::async_runtime::spawn_blocking(move || -> Result<_> {
         let ctx = Context::new(handle, job)?;
@@ -917,6 +952,10 @@ mod contracts {
             "worlds",
             "backup",
             "restore",
+            "cloudStatus",
+            "cloudEnable",
+            "cloudBackup",
+            "cloudRestore",
             "logs",
             "ping",
             "skins",
