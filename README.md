@@ -128,3 +128,9 @@ Not an official Minecraft product, not approved by or associated with Mojang or 
 ### Automatic full-instance recovery (Windows/OneDrive)
 
 Enable automatic recovery once in Morn with your Minecraft profile and private OneDrive account. Existing opted-in profiles migrate automatically. Morn saves every instance folder in the background while running (including in the tray), after changes and at least daily when idle. On a new installation, sign into the same Minecraft profile and OneDrive; missing instances are restored automatically from the newest available backup before new backups start. Existing instances are never overwritten. Check OneDrive has finished syncing before reinstalling Windows. Morn does not operate its own backup storage. Disable recovery in Settings if you no longer want it.
+
+### Spotify account connection
+
+Spotify’s browser player and Morn’s account connection are different. For personal non-commercial testing, create your own Spotify Web API app at https://developer.spotify.com/dashboard and register `http://127.0.0.1:43821/callback`. In Morn, open Music → Set up Spotify connection, enter only the public Client ID, and then Connect Spotify account. Approve in the browser and return to Morn. Spotify access and playback eligibility depend on your account and app tier. The app stores the public Client ID locally; session access tokens are held in memory, not in backup archives. Reconnect if the session expires or Morn is restarted.
+
+For a public release, request Spotify Business access for Morn and set the approved public Client ID as the repository Actions variable `MORN_SPOTIFY_CLIENT_ID`. Do not supply a client secret. The release must use the same registered callback. The website option remains available without an API connection.

@@ -86,6 +86,7 @@ jobs:
           MORN_MICROSOFT_CLIENT_ID: ${{ vars.MORN_MICROSOFT_CLIENT_ID || secrets.MORN_MICROSOFT_CLIENT_ID }}
           MORN_PUBLISH: ${{ github.ref_type == 'tag' || (inputs.publish_preview && github.ref == 'refs/heads/main') }}
           MORN_DISCORD_ID: ${{ vars.MORN_DISCORD_ID }}
+          MORN_SPOTIFY_CLIENT_ID: ${{ vars.MORN_SPOTIFY_CLIENT_ID }}
         run: node scripts/bundle.mjs ${{ matrix.os }}
       - name: Verify Windows publisher signatures
         if: matrix.os == 'windows' && env.MORN_CERT_THUMBPRINT != ''

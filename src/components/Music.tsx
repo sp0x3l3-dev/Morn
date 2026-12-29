@@ -4,8 +4,8 @@ import { Disc3, Music2, Play, Plus, SkipBack, SkipForward, X } from "lucide-reac
 import { useUi } from "../lib/store"
 
 type Song = { id: string; name: string; artist: string }
-type State = { configured: boolean; connected: boolean }
-type Commands = { browserLogin: null; connect: null; disconnect: null; status: State; search: Song[]; open: null; play: null; pause: null }
+type State = { configured: boolean; connected: boolean; custom: boolean; redirectUri: string }
+type Commands = { developerDashboard: null; configure: null; browserLogin: null; connect: null; disconnect: null; status: State; search: Song[]; open: null; play: null; pause: null }
 function spotify<K extends keyof Commands>(action: K, value = "") {
   return invoke<Commands[K]>("spotify", { action, value })
 }
@@ -15,7 +15,10 @@ export function spotifyTrack(input: string) {
 }
 
 function Spotify({ stopLocal, register }: { stopLocal: () => void; register: (fn: () => void) => void }) {
-  const [state, update] = useState<State>({ configured: false, connected: false })
+  const [state, update] = useState<State>({ configured: false, connected: false, custom: false, redirectUri: "http://127.0.0.1:43821/callback" })
+  const [clientId, setClientId] = useState("")
+  const [setup, showSetup] = useState(false)
+  const [loaded, markLoaded] = useState(false)
   const [value, type] = useState("")
   const [busy, wait] = useState(false)
   const [songs, set] = useState<Song[]>()
@@ -23,7 +26,7 @@ function Spotify({ stopLocal, register }: { stopLocal: () => void; register: (fn
   const [notice, tell] = useState("")
   const id = spotifyTrack(value)
   useEffect(() => {
-    void spotify("status").then(update).catch(() => tell("Spotify controls require the desktop launcher."))
+    void spotify("status").then(next => { update(next); markLoaded(true) }).catch(() => tell("Spotify controls require the desktop launcher."))
     register(() => embed(""))
   }, [register])
   async function perform(work: () => Promise<void>) {
@@ -49,6 +52,7 @@ function Spotify({ stopLocal, register }: { stopLocal: () => void; register: (fn
   }
   return <section className="box stack">
     <div className="row"><Disc3 size={20}/><h2 className="grow">Spotify</h2>
+      {state.connected && <small role="status">Connected</small>}
       {state.connected && <button className="soft" disabled={busy} onClick={() => void perform(async () => {
         await spotify("disconnect"); update(await spotify("status")); set(undefined)
       })}>Disconnect</button>}</div>
@@ -74,21 +78,47 @@ function Spotify({ stopLocal, register }: { stopLocal: () => void; register: (fn
         <button className="soft" onClick={() => embed("")}>Close player</button>
       </div>
     </>}
-    {!state.connected && <>
-      <button className="soft" disabled={busy} onClick={() => void perform(async () => {
-        if (state.configured) {
+    {loaded && !state.connected && <>
+      {state.configured ? <>
+        <button className="primary" disabled={busy} onClick={() => void perform(async () => {
+          tell("Approve access in your browser, then return to Morn.")
           await spotify("connect")
           embed("")
-          update(await spotify("status"))
-        } else {
-          await spotify("browserLogin")
-          tell("Finish signing in on Spotify. Searches open in that browser, where you can play the full track.")
-        }
-      })}>{busy ? "Opening Spotify" : "Sign in with Spotify"}</button>
-      <small>{state.configured
-        ? "Sign in on Spotify’s website. Playback controls require Premium and an active device."
-        : "Use Google, email or another option offered by Spotify. Sign-in stays in your browser. The embedded player may play previews."}</small>
+          const next = await spotify("status")
+          update(next)
+          if (next.connected) tell("Spotify connected. You can now search and control playback from Morn.")
+        })}>{busy ? "Waiting for Spotify…" : "Connect Spotify account"}</button>
+        <small>Approve access on Spotify’s website. Playback controls require Premium and an active Spotify device.</small>
+      </> : <>
+        <p>Spotify account connection needs an approved Spotify developer app before it can work in Morn.</p>
+        <button className="primary" disabled={busy} onClick={() => showSetup(v => !v)}>{setup ? "Hide Spotify setup" : "Set up Spotify connection"}</button>
+      </>}
+      <button className="soft" disabled={busy} onClick={() => void perform(async () => {
+        await spotify("browserLogin")
+        tell("Opened the Spotify website. This does not connect your account to Morn.")
+      })}>Open Spotify website</button>
     </>}
+    {loaded && (!state.configured && setup || state.custom) && <div className="box stack">
+      <h3>Personal Spotify developer setup</h3>
+      <p>For your own non-commercial Spotify API testing. Create an app in your Spotify Developer Dashboard, select Web API, and register this exact redirect URI:</p>
+      <code className="select-text break-all">{state.redirectUri}</code>
+      <button className="soft" disabled={busy} onClick={() => void perform(() => spotify("developerDashboard").then(() => undefined))}>Open Spotify Developer Dashboard</button>
+      {state.configured && state.custom ? <>
+        <small>Personal Client ID saved on this device.</small>
+        <button className="soft" disabled={busy} onClick={() => void perform(async () => {
+          await spotify("configure", "")
+          update(await spotify("status")); set(undefined); setClientId(""); showSetup(true)
+        })}>Remove personal Client ID</button>
+      </> : <form className="stack" onSubmit={e => { e.preventDefault(); void perform(async () => {
+        await spotify("configure", clientId.trim())
+        update(await spotify("status")); setClientId(""); showSetup(false)
+        tell("Client ID saved. Select Connect Spotify account to authorize Morn.")
+      }) }}>
+        <label>Public Client ID<input value={clientId} onChange={e => setClientId(e.target.value)} maxLength={32} placeholder="32-character Client ID" autoComplete="off" /></label>
+        <button className="primary" disabled={busy || !/^[a-f0-9]{32}$/i.test(clientId.trim())}>Save Client ID</button>
+      </form>}
+      <small>Never enter your Spotify password or client secret here. Spotify controls who can use a developer app; public distribution requires Spotify approval.</small>
+    </div>}
   </section>
 }
 
