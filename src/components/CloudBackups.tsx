@@ -1,40 +1,47 @@
-import { useEffect, useRef, useState } from "react"
+import { useState } from "react"
 import { CloudUpload, CloudDownload } from "lucide-react"
 import { useAccounts } from "../lib/auth"
 import { run, useRead, type Dashboard } from "../lib/engine"
 import { useUi } from "../lib/store"
 
-function useProfileBackup() {
+function useProfileBackup(poll = false) {
   const accounts = useAccounts()
   const player = accounts.data?.accounts.find(p => p.active && p.signedIn)
   const id = player?.profile.id ?? ""
-  const query = useRead("cloudStatus", id, {}, Boolean(id))
+  const query = useRead("cloudStatus", id, {}, Boolean(id), poll)
   return { id, query }
 }
 
+const permission = "Automatically save all local instances, including archived instances, worlds, mods, settings, and their files to your OneDrive, then restore missing instances on future installations when you sign in with this profile? Instance files can contain private information and executable mods or launch scripts. Only enable this with a private OneDrive account you control."
+
 export function InstanceRecovery({ data }: { data: Dashboard }) {
-  const { id, query } = useProfileBackup()
+  const { id, query } = useProfileBackup(true)
+  const [working, setWorking] = useState(false)
   const go = useUi(s => s.go)
-  const last = useRef({ id: "", attempt: 0, played: false })
-  const busy = Boolean(data.job || data.queue.length)
-  const snapshots = query.data?.snapshots ?? []
-  const count = data.instances.length + data.archived.length
-  useEffect(() => {
-    if (last.current.id !== id) last.current = { id, attempt: 0, played: false }
-    if (data.job?.[1].label === "Playing") last.current.played = true
-    if (!id || busy || !count || !query.data?.available || !query.data.enabled || query.isFetching) return
-    const time = Date.now()
-    const due = !snapshots.length || time - snapshots[0]!.created * 1000 > 86400000
-    if ((!due && !last.current.played) || time - last.current.attempt < 300000) return
-    last.current.attempt = time
-    last.current.played = false
-    void run("cloudBackup", id).then(() => query.refetch())
-  }, [id, busy, count, data.job, query.data, query.isFetching, snapshots, query])
-  if (!id || count || !snapshots.length || !query.data?.available) return null
-  return <section className="box row wrap">
+  const cloud = query.data
+  const busy = working || Boolean(data.job || data.queue.length)
+  async function choose(enabled: boolean) {
+    if (enabled && !window.confirm(permission)) return
+    setWorking(true)
+    try {
+      await run("cloudEnable", id, { enabled })
+      await query.refetch()
+    } finally {
+      setWorking(false)
+    }
+  }
+  if (!id || !cloud?.available) return null
+  if (cloud.phase === "recovering") return <section className="box row wrap">
     <CloudDownload />
-    <div className="grow"><b>Your instance backup is available</b><p>Restore your previous Morn library from OneDrive in Settings → Launcher.</p></div>
-    <button className="primary" onClick={() => go("Settings")}>Open Settings → Launcher</button>
+    <div className="grow"><b>Recovering your instances</b><p>Morn will restore your newest OneDrive backup automatically when it is available. Existing instances will not be overwritten.</p></div>
+    <button className="soft" onClick={() => go("Settings")}>Recovery settings</button>
+  </section>
+  if (cloud.phase !== "unset") return null
+  return <section className="box row wrap">
+    <CloudUpload/>
+    <div className="grow"><b>Protect your Minecraft instances</b><p>Enable automatic private OneDrive backup and recovery once. Morn will handle future copies and restore missing instances after a reinstall.</p></div>
+    <button className="soft" disabled={busy} onClick={() => void choose(false)}>Not now</button>
+    <button className="primary" disabled={busy} onClick={() => void choose(true)}>Enable automatic recovery</button>
   </section>
 }
 
@@ -46,12 +53,12 @@ export function CloudBackups({ data }: { data: Dashboard }) {
   const cloud = query.data
   const count = data.instances.length + data.archived.length
   async function enable(value: boolean) {
-    if (value && !await confirm("Back up all instances on this computer, including archived ones, mods, worlds, settings and their files, to your OneDrive folder? Instance files may contain private information. Only enable this on a private OneDrive account you control.")) return
+    if (value && !window.confirm(permission)) return
     setWorking(true)
     try {
       if (await run("cloudEnable", id, { enabled: value }) !== undefined) {
         await query.refetch()
-        notify(value ? "Instance backups enabled." : "Automatic instance backups disabled.")
+        notify(value ? "Automatic backup and recovery enabled." : "Automatic backup and recovery disabled.")
       }
     } finally { setWorking(false) }
   }
@@ -81,17 +88,18 @@ export function CloudBackups({ data }: { data: Dashboard }) {
       {cloud && !cloud.available && <p>Set up OneDrive on Windows using your original OneDrive account, then refresh. Morn sign-in alone does not sync files.</p>}
       {cloud?.available && <>
         <small className="select-text break-all">{cloud.folder}</small>
-        <p>Automatic copies run after Minecraft closes or once a day while Morn is open. Keep OneDrive running, check available cloud storage and wait for sync before reinstalling Windows. Two recent generations are kept. Existing instances are never replaced during restore.</p>
-        <label className="check"><input type="checkbox" checked={cloud.enabled} disabled={busy} onChange={e => void enable(e.target.checked)} />Enable automatic full-instance backups for this Minecraft profile</label>
-        <button className="primary" disabled={busy || !cloud.enabled || !count} onClick={() => void backup()}><CloudUpload size={18}/>Back up {count} instances now</button>
+        <p>Once enabled, Morn backs up instances in the background after changes, after Minecraft closes, and daily while Morn is running — including in the tray. A new installation signed into this Minecraft profile and the same OneDrive restores missing instances automatically. Keep OneDrive syncing before reinstalling Windows; two recent generations are kept. Existing instances are never overwritten.</p>
+        <label className="check"><input type="checkbox" checked={cloud.enabled} disabled={busy} onChange={e => void enable(e.target.checked)} />Enable automatic full-instance backup and recovery for this Minecraft profile</label>
+        <button className="primary" disabled={busy || cloud.phase !== "enabled" || !count} onClick={() => void backup()}><CloudUpload size={18}/>Back up {count} instances now</button>
+        {cloud.phase === "recovering" && <p>Waiting for the latest backup to become available. Morn will restore it automatically before creating new backups.</p>}
         <h3>Recovery points</h3>
-        {!cloud.snapshots.length && <p>No backup found. Enable backups and make a first copy.</p>}
+        {!cloud.snapshots.length && <p>No backup found yet. Morn will create it automatically once enabled and there are instances.</p>}
         {cloud.snapshots.map(s => <div className="row wrap" key={s.name}>
           <span className="grow">{new Date(s.created * 1000).toLocaleString()}</span>
           <button className="soft" disabled={busy} onClick={() => void restore(s.name)}><CloudDownload size={16}/>Restore missing instances</button>
         </div>)}
       </>}
-      {!cloud?.available && cloud?.enabled && <button className="soft" disabled={busy} onClick={() => void enable(false)}>Disable automatic backups</button>}
+      {!cloud?.available && cloud?.enabled && <button className="soft" disabled={busy} onClick={() => void enable(false)}>Disable automatic backup and recovery</button>}
       <button className="soft" disabled={query.isFetching || working} onClick={() => void query.refetch()}>Refresh backup list</button>
     </>}
   </section>

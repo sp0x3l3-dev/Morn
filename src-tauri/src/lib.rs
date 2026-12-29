@@ -39,6 +39,7 @@ pub fn run() {
             }
             let _ = engine::shell::setup(app.handle());
             auth::background(app.handle().clone());
+            engine::cloud_background(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

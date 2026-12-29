@@ -1,6 +1,7 @@
 mod activity;
 mod artwork;
 mod cloud;
+pub(crate) use cloud::background as cloud_background;
 mod companion;
 mod content;
 mod extras;
@@ -242,11 +243,15 @@ struct Job {
     stop: AtomicBool,
     metrics: Mutex<Metrics>,
     key: String,
+    automatic_cloud: bool,
 }
 impl Job {
     fn check(&self) -> Result<()> {
         loop {
             ensure!(!self.stop.load(Ordering::Relaxed), "Operation cancelled");
+            if self.automatic_cloud {
+                ensure!(self.app.state::<Work>().waiting.lock().unwrap().is_empty(), "Foreground operation has priority");
+            }
             if !self.paused.load(Ordering::Relaxed) {
                 return Ok(());
             }
@@ -742,6 +747,7 @@ pub async fn operate(app: AppHandle, request: Request) -> Result<Value, String> 
         paused: AtomicBool::new(false),
         stop: AtomicBool::new(false),
         metrics: Mutex::new(Metrics::default()),
+        automatic_cloud: false,
     });
     let guard = if fast {
         None
