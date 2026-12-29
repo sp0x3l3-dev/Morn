@@ -14,7 +14,9 @@ describe("licensed cosmetics",()=>{
       expect(position.count).toBeGreaterThan(100)
       expect(normal.count).toBe(position.count)
       expect(color.count).toBe(position.count)
-      for(const v of position.array)expect(Number.isFinite(v)).toBe(true)
+      expect(position.array.every(Number.isFinite)).toBe(true)
+      expect(normal.array.every(Number.isFinite)).toBe(true)
+      expect(color.array.every(Number.isFinite)).toBe(true)
       expect(geo.boundingSphere!.radius).toBeGreaterThan(0)
       geo.dispose()
     }

@@ -133,9 +133,10 @@ def build(path):
     data=dest.read_bytes()
     print("Morn companion",VERSION,len(data),hashlib.sha256(data).hexdigest())
     encoded=base64.b64encode(data)
-    # Keep both text files below the repository web editor size limit.
-    split=120*((len(encoded)+239)//240)
-    for name,part in [("companion",encoded[:split]),("companion-part2",encoded[split:])]:
+    # Keep the four text files below the repository web editor size limit.
+    split=120*((len(encoded)+479)//480)
+    for i,name in enumerate(["companion","companion-part2","companion-part3","companion-part4"]):
+        part=encoded[i*split:(i+1)*split]
         out=ROOT/"src-tauri"/(name+".b64")
         out.write_bytes(b"\n".join(part[i:i+120] for i in range(0,len(part),120))+b"\n")
 

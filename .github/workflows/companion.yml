@@ -36,4 +36,6 @@ jobs:
           path: |
             src-tauri/companion.b64
             src-tauri/companion-part2.b64
+            src-tauri/companion-part3.b64
+            src-tauri/companion-part4.b64
           if-no-files-found: error
