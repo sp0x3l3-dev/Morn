@@ -2,6 +2,7 @@ name: Build and verify private custom cloaks
 on:
   push:
     branches: [morn-0931-custom-cloaks]
+    paths: ['companion/**', 'site/**', 'scripts/cape-studio-smoke.mjs', 'src/lib/skinMotion.ts', 'src/lib/studioStage.ts']
 permissions:
   contents: read
 concurrency:

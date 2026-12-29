@@ -83,8 +83,8 @@ fn png_data(bytes: &[u8]) -> Result<(Vec<u8>, String)> {
     let mut rgba = Vec::with_capacity((w*h*4) as usize);
     match info.color_type {
         png::ColorType::Rgba => rgba.extend_from_slice(&data[..info.buffer_size()]),
-        png::ColorType::Rgb => for rgb in data[..info.buffer_size()].chunks_exact(3) { rgba.extend_from_slice(&[rgb[0],rgb[1],rgb[2],255]); },
-        png::ColorType::GrayscaleAlpha => for p in data[..info.buffer_size()].chunks_exact(2) { rgba.extend_from_slice(&[p[0],p[0],p[0],p[1]]); },
+        png::ColorType::Rgb => for rgb in data[..info.buffer_size()].as_chunks::<3>().0 { rgba.extend_from_slice(&[rgb[0],rgb[1],rgb[2],255]); },
+        png::ColorType::GrayscaleAlpha => for p in data[..info.buffer_size()].as_chunks::<2>().0 { rgba.extend_from_slice(&[p[0],p[0],p[0],p[1]]); },
         png::ColorType::Grayscale => for &v in &data[..info.buffer_size()] { rgba.extend_from_slice(&[v,v,v,255]); },
         _ => bail!("Unsupported cloak PNG"),
     }
