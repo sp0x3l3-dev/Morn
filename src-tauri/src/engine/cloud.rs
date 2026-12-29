@@ -315,7 +315,9 @@ fn restore(c: &Context, folder: &Path, account: &str, file: &str) -> Result<Valu
             missing.insert(i.id.clone());
         }
     }
-    extract_missing(&mut zip, &manifest, stage.path(), &missing, &|| c.job.check())?;
+    extract_missing(&mut zip, &manifest, stage.path(), &missing, &|| {
+        c.job.check()
+    })?;
     c.job.check()?;
     let tx = c.db.unchecked_transaction()?;
     let mut moved = vec![];
