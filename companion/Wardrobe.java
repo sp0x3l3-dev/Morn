@@ -118,7 +118,25 @@ public final class Wardrobe extends Screen {
         for(float[] a:it.boxes()){
             int px=x+round((a[0]-ax)*u),py=y-round((a[1]-ay)*u);
             int w=max(1,round(a[3]*u)),h=max(1,round(a[4]*u)),id=(int)a[8];
-            box(px,py,w,h,0xff000000|(int)a[6]);
+            var kind=CosmeticGeometry.kind(it,a);
+            int rgb=(int)a[6];
+            if(id>=0)box(px,py,w,h,0xff000000|rgb);
+            else for(int row=0;row<h;row++){
+                double v=2*(row+.5)/h-1,span=switch(kind){
+                    case GEM -> 1-abs(v);
+                    case ORGANIC -> sqrt(max(0,1-v*v));
+                    case FEATHER -> sqrt(max(0,1-v*v))*(.83-.17*v);
+                    case RING -> sqrt(max(0,1-v*v));
+                    default -> pow(max(0,1-pow(abs(v),5)),.20);
+                };
+                int half=max(0,round((float)(w*span*.5)));
+                int tone=Attachments.shade(rgb,(float)(.14-.28*row/max(1,h)));
+                if(kind==CosmeticGeometry.Kind.RING&&abs(v)<.53&&half>1){
+                    int hole=max(1,round((float)(w*.25*sqrt(1-v*v))));
+                    g.fill(px-half,py-h/2+row,px-hole,py-h/2+row+1,tone);
+                    g.fill(px+hole,py-h/2+row,px+half+1,py-h/2+row+1,tone);
+                }else g.fill(px-half,py-h/2+row,px+half+1,py-h/2+row+1,tone);
+            }
             if(id>=0)thumb(PRINTS[id],px-w/2,py-h/2,w,h,80,128,id<5?1:16);
         }
     }

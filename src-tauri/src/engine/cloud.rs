@@ -118,7 +118,10 @@ fn ordinary(path: &Path) -> Result<fs::FileType> {
     #[cfg(windows)]
     {
         use std::os::windows::fs::MetadataExt;
-        ensure!(metadata.file_attributes() & 0x400 == 0, "Linked instance path");
+        ensure!(
+            metadata.file_attributes() & 0x400 == 0,
+            "Linked instance path"
+        );
     }
     ensure!(!metadata.file_type().is_symlink(), "Linked instance path");
     Ok(metadata.file_type())
@@ -272,7 +275,9 @@ fn restore(c: &Context, folder: &Path, account: &str, file: &str) -> Result<Valu
             safe(&stage.path().join(&id), &relative)?
         };
         ensure!(
-            entry.unix_mode().is_none_or(|mode| mode & 0o170000 != 0o120000),
+            entry
+                .unix_mode()
+                .is_none_or(|mode| mode & 0o170000 != 0o120000),
             "Linked backup entries are not allowed"
         );
         if entry.is_dir() {
@@ -287,7 +292,10 @@ fn restore(c: &Context, folder: &Path, account: &str, file: &str) -> Result<Valu
             copy_checked(&c.job, &mut entry, &mut out)?;
         }
     }
-    ensure!(missing.is_subset(&seen), "Backup is missing an instance folder");
+    ensure!(
+        missing.is_subset(&seen),
+        "Backup is missing an instance folder"
+    );
     c.job.check()?;
     let tx = c.db.unchecked_transaction()?;
     let mut moved = vec![];
@@ -332,10 +340,7 @@ pub(super) fn run(c: &Context, r: &Request) -> Result<Value> {
     let root = cloud_root();
     let active = enabled(c, &account)?;
     if matches!(r.action, Action::CloudEnable) && r.args["enabled"] == false {
-        c.db.execute(
-            "DELETE FROM settings WHERE key=?1",
-            [setting(&account)],
-        )?;
+        c.db.execute("DELETE FROM settings WHERE key=?1", [setting(&account)])?;
         return Ok(Value::Null);
     }
     let Some(root) = root else {
