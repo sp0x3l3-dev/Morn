@@ -33,8 +33,8 @@ export function InstanceRecovery({ data }: { data: Dashboard }) {
   if (!id || count || !snapshots.length || !query.data?.available) return null
   return <section className="box row wrap">
     <CloudDownload />
-    <div className="grow"><b>Your instance backup is available</b><p>Restore your previous Morn library from OneDrive.</p></div>
-    <button className="primary" onClick={() => go("Settings")}>Open recovery settings</button>
+    <div className="grow"><b>Your instance backup is available</b><p>Restore your previous Morn library from OneDrive in Settings → Launcher.</p></div>
+    <button className="primary" onClick={() => go("Settings")}>Open Settings → Launcher</button>
   </section>
 }
 

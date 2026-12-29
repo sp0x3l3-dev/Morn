@@ -1,9 +1,16 @@
-## Morn 0.9.20 — Guest emote previews
+## Morn 0.9.21 — Instance recovery and sculpted cosmetics
 
-- Preview all 36 emotes under **Skins → Shop**, including every premium emote, without signing in or creating an instance.
-- A built-in offline 3D avatar plays the same animation keyframes as the game, with prop and particle previews.
-- Play, pause, replay and rotate. Looping emotes can optionally play the existing original Morn music; native Minecraft sound cues play in the game.
-- Previewing never spends coins or unlocks anything. Purchases still require a signed-in Minecraft profile and a supported instance.
-- Existing emote purchases, balances, 90 cosmetics and all eight free emotes remain unchanged.
+### Instance recovery (Windows with OneDrive)
 
-3D previews require working WebGL. Live Minecraft and launcher visual verification are pending.
+- Sign in, then open **Settings → Launcher → Instance backup & recovery** and opt in. Morn compresses every instance and archived instance into a recovery point in the user's OneDrive folder, including each folder's worlds, mods, resource packs, shader packs, configs, options and launcher instance records.
+- Back up now or allow automatic copies after play and once a day while Morn is open and idle. The latest two generations are retained. OneDrive must be signed in, have enough space and finish syncing before the device is wiped.
+- After reinstalling Windows or Morn, sign into the same OneDrive and Minecraft profiles. Morn discovers the recovery points, offers restore, and imports every missing instance without overwriting existing folders or records.
+- No Morn telemetry or central backup server; no account tokens are included. Instance files may contain private data and executable mods or hooks. Only restore your own trusted backups. Linked files are rejected rather than silently omitted.
+
+### Cosmetics
+
+- All 90 existing locker and shop items keep their IDs, slots, ownership and prints.
+- Sculpted surface geometry replaces box primitives with rounded panels, organic pet shapes, tapered feathers, angular gems and curved metallic links in both the 3D launcher and the embedded Fabric 26.3 companion.
+- Smooth normals, refined material lighting, shaded gallery illustrations, and sixteen-segment flowing cloaks.
+
+Windows and Linux preview; OneDrive recovery requires a configured OneDrive sync folder. Actual cloud synchronization and in-game visual QA require testing on a real signed-in Windows machine.

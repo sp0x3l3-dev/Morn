@@ -101,10 +101,14 @@ fn records(c: &Context) -> Result<Vec<Record>> {
     Ok(result)
 }
 
-fn copy_checked(job: &Job, source: &mut impl Read, dest: &mut impl Write) -> Result<()> {
+fn copy_checked(
+    check: &impl Fn() -> Result<()>,
+    source: &mut impl Read,
+    dest: &mut impl Write,
+) -> Result<()> {
     let mut buffer = vec![0; 256 * 1024];
     loop {
-        job.check()?;
+        check()?;
         let n = source.read(&mut buffer)?;
         if n == 0 {
             return Ok(());
@@ -128,7 +132,7 @@ fn ordinary(path: &Path) -> Result<fs::FileType> {
 }
 
 fn add_folder(
-    job: &Job,
+    check: &impl Fn() -> Result<()>,
     zip: &mut ZipWriter<&mut fs::File>,
     path: &Path,
     prefix: &str,
@@ -142,17 +146,17 @@ fn add_folder(
         .large_file(true);
     zip.add_directory(format!("{prefix}/"), options)?;
     for item in fs::read_dir(path)? {
-        job.check()?;
+        check()?;
         let item = item?;
         let name = item.file_name();
         let name = leaf(name.to_str().context("Non-UTF-8 instance file name")?)?;
         let relative = format!("{prefix}/{name}");
         let kind = ordinary(&item.path())?;
         if kind.is_dir() {
-            add_folder(job, zip, &item.path(), &relative)?;
+            add_folder(check, zip, &item.path(), &relative)?;
         } else if kind.is_file() {
             zip.start_file(relative, options)?;
-            copy_checked(job, &mut fs::File::open(item.path())?, zip)?;
+            copy_checked(check, &mut fs::File::open(item.path())?, zip)?;
         } else {
             bail!("Linked or special instance files cannot be backed up safely");
         }
@@ -205,7 +209,12 @@ fn backup(c: &Context, folder: &Path, account: &str) -> Result<Value> {
                 None,
             );
             let i = &record.instance;
-            add_folder(&c.job, &mut zip, &c.dir(i)?, &format!("instances/{}", i.id))?;
+            add_folder(
+                &|| c.job.check(),
+                &mut zip,
+                &c.dir(i)?,
+                &format!("instances/{}", i.id),
+            )?;
         }
         zip.finish()?;
     }
@@ -234,6 +243,58 @@ fn entry_path(name: &str) -> Result<(String, String)> {
     Ok((id.to_owned(), rest))
 }
 
+fn extract_missing(
+    zip: &mut ZipArchive<fs::File>,
+    manifest: &Manifest,
+    stage: &Path,
+    missing: &std::collections::HashSet<String>,
+    check: &impl Fn() -> Result<()>,
+) -> Result<()> {
+    let mut seen = std::collections::HashSet::new();
+    for index in 0..zip.len() {
+        check()?;
+        let mut entry = zip.by_index(index)?;
+        if entry.name() == "manifest.json" {
+            continue;
+        }
+        let (id, relative) = entry_path(entry.name())?;
+        ensure!(
+            manifest.instances.iter().any(|r| r.instance.id == id),
+            "Unknown instance in backup"
+        );
+        if !missing.contains(&id) {
+            continue;
+        }
+        let target = if relative.is_empty() {
+            stage.join(&id)
+        } else {
+            safe(&stage.join(&id), &relative)?
+        };
+        ensure!(
+            entry
+                .unix_mode()
+                .is_none_or(|mode| mode & 0o170000 != 0o120000),
+            "Linked backup entries are not allowed"
+        );
+        if entry.is_dir() {
+            directory(target)?;
+            seen.insert(id);
+        } else {
+            directory(target.parent().context("Invalid path")?.to_owned())?;
+            let mut out = fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(target)?;
+            copy_checked(check, &mut entry, &mut out)?;
+        }
+    }
+    ensure!(
+        missing.is_subset(&seen),
+        "Backup is missing an instance folder"
+    );
+    Ok(())
+}
+
 fn restore(c: &Context, folder: &Path, account: &str, file: &str) -> Result<Value> {
     ensure!(valid_archive_name(file), "Invalid backup name");
     let mut zip = ZipArchive::new(fs::File::open(safe(folder, file)?)?)?;
@@ -254,48 +315,7 @@ fn restore(c: &Context, folder: &Path, account: &str, file: &str) -> Result<Valu
             missing.insert(i.id.clone());
         }
     }
-    let mut seen = std::collections::HashSet::new();
-    for index in 0..zip.len() {
-        c.job.check()?;
-        let mut entry = zip.by_index(index)?;
-        if entry.name() == "manifest.json" {
-            continue;
-        }
-        let (id, relative) = entry_path(entry.name())?;
-        ensure!(
-            manifest.instances.iter().any(|r| r.instance.id == id),
-            "Unknown instance in backup"
-        );
-        if !missing.contains(&id) {
-            continue;
-        }
-        let target = if relative.is_empty() {
-            stage.path().join(&id)
-        } else {
-            safe(&stage.path().join(&id), &relative)?
-        };
-        ensure!(
-            entry
-                .unix_mode()
-                .is_none_or(|mode| mode & 0o170000 != 0o120000),
-            "Linked backup entries are not allowed"
-        );
-        if entry.is_dir() {
-            directory(target)?;
-            seen.insert(id);
-        } else {
-            directory(target.parent().context("Invalid path")?.to_owned())?;
-            let mut out = fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(target)?;
-            copy_checked(&c.job, &mut entry, &mut out)?;
-        }
-    }
-    ensure!(
-        missing.is_subset(&seen),
-        "Backup is missing an instance folder"
-    );
+    extract_missing(&mut zip, &manifest, stage.path(), &missing, &|| c.job.check())?;
     c.job.check()?;
     let tx = c.db.unchecked_transaction()?;
     let mut moved = vec![];
@@ -379,6 +399,82 @@ pub(super) fn run(c: &Context, r: &Request) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn saves_all_files_and_metadata_in_two_instances() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let a = Uuid::new_v4().to_string();
+        let b = Uuid::new_v4().to_string();
+        let account = Uuid::new_v4().simple().to_string();
+        let mut records = vec![];
+        let mut file = tempfile::tempfile()?;
+        {
+            let mut zip = ZipWriter::new(&mut file);
+            for (id, archived) in [(&a, false), (&b, true)] {
+                let folder = directory(temp.path().join(id))?;
+                for relative in ["mods", "saves", "resourcepacks", "config", "shaderpacks"] {
+                    let sub = directory(folder.join(relative))?;
+                    fs::write(sub.join("data.bin"), relative.as_bytes())?;
+                }
+                fs::write(folder.join("options.txt"), b"renderDistance:16")?;
+                add_folder(&|| Ok(()), &mut zip, &folder, &format!("instances/{id}"))?;
+                records.push(Record {
+                    instance: Instance {
+                        id: id.clone(),
+                        name: "Recovery test".into(),
+                        version: "26.3".into(),
+                        loader: "Fabric".into(),
+                        ram: 4096,
+                        ..Instance::default()
+                    },
+                    archived,
+                    companion: !archived,
+                });
+            }
+            zip.start_file("manifest.json", SimpleFileOptions::default())?;
+            serde_json::to_writer(
+                &mut zip,
+                &Manifest {
+                    schema: 1,
+                    account: account.clone(),
+                    created: 1,
+                    instances: records,
+                },
+            )?;
+            zip.finish()?;
+        }
+        let mut zip = ZipArchive::new(file)?;
+        let manifest = read_manifest(&mut zip, &account)?;
+        assert_eq!(manifest.instances.len(), 2);
+        assert!(manifest.instances[1].archived);
+        assert!(manifest.instances[0].companion);
+        assert_eq!(manifest.instances[0].instance.ram, 4096);
+        assert!(read_manifest(&mut zip, "wrong-account").is_err());
+        let restored = tempfile::tempdir()?;
+        let missing = [a.clone(), b.clone()].into_iter().collect();
+        extract_missing(&mut zip, &manifest, restored.path(), &missing, &|| Ok(()))?;
+        for id in [&a, &b] {
+            for relative in ["mods", "saves", "resourcepacks", "config", "shaderpacks"] {
+                let mut bytes = vec![];
+                zip.by_name(&format!("instances/{id}/{relative}/data.bin"))?
+                    .read_to_end(&mut bytes)?;
+                assert_eq!(bytes, relative.as_bytes());
+                assert_eq!(
+                    fs::read(restored.path().join(id).join(relative).join("data.bin"))?,
+                    bytes
+                );
+            }
+            let mut options = String::new();
+            zip.by_name(&format!("instances/{id}/options.txt"))?
+                .read_to_string(&mut options)?;
+            assert_eq!(options, "renderDistance:16");
+            assert_eq!(
+                fs::read_to_string(restored.path().join(id).join("options.txt"))?,
+                options
+            );
+        }
+        Ok(())
+    }
 
     #[test]
     fn rejects_unsafe_archive_paths() {
