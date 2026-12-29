@@ -74,6 +74,14 @@ def classpath(folder, version):
     extract_nested(package, folder)
     return str(folder / "*")
 
+def sources(version):
+    original = {p.name: p for p in build.HERE.glob("*.java")}
+    for path in (build.HERE / "ports" / version).glob("*.java"):
+        if path.name not in original:
+            raise ValueError("Unknown port source " + path.name)
+        original[path.name] = path
+    return sorted(original.values())
+
 def check(version):
     with tempfile.TemporaryDirectory(prefix="morn-compat-") as temp:
         folder = Path(temp)
@@ -82,7 +90,7 @@ def check(version):
         classes.mkdir()
         subprocess.run(["javac", "-proc:none", "--release", "25", "-encoding", "UTF-8",
                         "-Xmaxerrs", "200", "-cp", cp, "-d", str(classes),
-                        *map(str, sorted(build.HERE.glob("*.java")))], check=True)
+                        *map(str, sources(version))], check=True)
         model = subprocess.check_output(["javap", "-classpath", cp, "-s",
                                          "net.minecraft.client.model.player.PlayerModel"], text=True)
         if "setupAnim(net.minecraft.client.renderer.entity.state.AvatarRenderState)" not in model:
