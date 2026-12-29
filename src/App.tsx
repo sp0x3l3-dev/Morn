@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, Suspense, lazy, useState } from "react"
 import { AnimatePresence, MotionConfig, motion } from "framer-motion"
+import { InstanceRecovery } from "./components/CloudBackups"
 import { Accounts } from "./components/Accounts"
 import { useAccountEvents } from "./lib/auth"
 import { Activity } from "./components/Activity"
@@ -78,6 +79,7 @@ export default function App() {
         <main hidden={page === "Music" || page === "Friends"} key={page + detail} data-page={page}>
           <div className="surface page">
             <Status query={dashboard} />
+            {data && <InstanceRecovery data={data} />}
             {data && (
               <Suspense fallback={<div aria-label="Loading" className="skeleton" />}>
                 {page === "Home" && <Home />}

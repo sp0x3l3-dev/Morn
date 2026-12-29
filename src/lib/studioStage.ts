@@ -2,16 +2,17 @@ import * as T from "three"
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js"
 import type { PlayerObject } from "skinview3d"
 import { cloth, closet } from "./locker"
+import { sculptGeometry, sculptKind } from "./cosmeticGeometry"
 import type { Pose } from "./skinMotion"
 
 type Model=typeof closet[number]
 type Box=[number,number,number,number,number,number,number,number,number]
-// Bend the lining and the animated print along the same eight fixed-length strips.
+// Bend the lining and the animated print along the same sixteen fixed-length strips.
 export function capeCurve(t:number,stride:number){
   const rows=[{y:0,z:0}]
-  for(let i=0;i<8;i++){
-    const angle=.14+.04*Math.sin(t*2.8-i*.39)+Math.min(.35,stride*.16)*(1-i*.035)
-    rows.push({y:rows[i]!.y-2*Math.cos(angle),z:rows[i]!.z-2*Math.sin(angle)})
+  for(let i=0;i<16;i++){
+    const angle=.14+.04*Math.sin(t*2.8-i*.195)+Math.min(.35,stride*.16)*(1-i*.0175)
+    rows.push({y:rows[i]!.y-Math.cos(angle),z:rows[i]!.z-Math.sin(angle)})
   }
   return rows
 }
@@ -21,7 +22,7 @@ function bendCloth(geometry:T.BufferGeometry,depth:number){
   geometry.boundingSphere=new T.Sphere(new T.Vector3(0,-8,0),14)
   return (rows:ReturnType<typeof capeCurve>)=>{
     for(let i=0;i<vertex.count;i++){
-      const row=rows[Math.round((8-original.getY(i))/2)]!
+      const row=rows[Math.round(8-original.getY(i))]!
       vertex.setXYZ(i,original.getX(i),row.y,row.z+original.getZ(i)+depth)
     }
     vertex.needsUpdate=true
@@ -61,8 +62,8 @@ export function buildLook(player:PlayerObject, redraw:()=>void) {
           sheets.push(map)
           if(pattern>=5)map.repeat.y=1/16
         }
-        const body=new T.BoxGeometry(w,h,.60,1,8,1)
-        const print=new T.PlaneGeometry(w,h,1,8).rotateY(Math.PI)
+        const body=new T.BoxGeometry(w,h,.60,1,16,1)
+        const print=new T.PlaneGeometry(w,h,1,16).rotateY(Math.PI)
         const lining=bendCloth(body,0),outer=bendCloth(print,-.31)
         root.add(new T.Mesh(body,new T.MeshStandardMaterial({color:rgb,roughness:.86})))
         root.add(new T.Mesh(print,new T.MeshBasicMaterial({map,color:map?0xffffff:rgb})))
@@ -73,11 +74,8 @@ export function buildLook(player:PlayerObject, redraw:()=>void) {
         })
         continue
       }
-      const geo=new T.BoxGeometry(w,h,d)
+      const geo=sculptGeometry(sculptKind(model,w,h,d,pattern),w,h,d,rgb)
       geo.translate(x,y,-z)
-      const c=new T.Color(rgb),colors=[]
-      for(let i=0;i<24;i++)colors.push(c.r,c.g,c.b)
-      geo.setAttribute("color",new T.Float32BufferAttribute(colors,3))
       if(!groups.has(channel))groups.set(channel,[])
       groups.get(channel)!.push(geo)
       if(pattern<0)continue
@@ -97,7 +95,7 @@ export function buildLook(player:PlayerObject, redraw:()=>void) {
     for(const [channel,parts] of groups){
       const geometry=mergeGeometries(parts)
       parts.forEach(g=>g.dispose())
-      const mesh=new T.Mesh(geometry,new T.MeshStandardMaterial({vertexColors:true,roughness:.72,metalness:.08}))
+      const mesh=new T.Mesh(geometry,new T.MeshStandardMaterial({vertexColors:true,roughness:model.group==="Bodywear"?.39:model.group==="Auras"?.24:.58,metalness:model.slot==="neck"||model.group==="Auras"?.38:.12}))
       if(model.bone==="suit"){
         const bones=[player.skin.body,player.skin.head,player.skin.rightArm,player.skin.leftArm,player.skin.rightLeg,player.skin.leftLeg]
         const part=bones[channel-10]

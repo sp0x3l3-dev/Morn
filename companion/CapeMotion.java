@@ -1,9 +1,10 @@
 package app.morn.client;
 
-// Eight two-pixel strips. Each spring follows the strip above it. The first
+// Sixteen one-pixel strips. Each spring follows the strip above it. The first
 // vertex stays at the shoulders, and no segment ever stretches.
 final class CapeMotion {
-    static final int N=8;
+    static final int N=16;
+    static final float LENGTH=16f/N;
     static final float DEPTH=.60f;
     private final float[] pitch=new float[N], speed=new float[N];
     private float last=Float.NaN;
@@ -34,8 +35,8 @@ final class CapeMotion {
         float[] y=new float[N+1],z=new float[N+1];
         z[0]=2.86f;
         for(int i=0;i<N;i++){
-            y[i+1]=y[i]-2*(float)Math.cos(pitch[i]);
-            z[i+1]=z[i]+2*(float)Math.sin(pitch[i]);
+            y[i+1]=y[i]-LENGTH*(float)Math.cos(pitch[i]);
+            z[i+1]=z[i]+LENGTH*(float)Math.sin(pitch[i]);
         }
         return new Mesh(y,z);
     }

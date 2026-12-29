@@ -97,7 +97,7 @@ public final class Controls {
         for(int i=0;i<1000;i++){
             var mesh=spring.sample(1,i*.25f,(float)(30+30*Math.sin(i*.06)),0);
             check(mesh.y()[0]==0 && mesh.z()[0]==2.86f);
-            for(int j=1;j<=8;j++)check(Math.abs(Math.hypot(mesh.y()[j]-mesh.y()[j-1],mesh.z()[j]-mesh.z()[j-1])-2)<.00001);
+            for(int j=1;j<=CapeMotion.N;j++)check(Math.abs(Math.hypot(mesh.y()[j]-mesh.y()[j-1],mesh.z()[j]-mesh.z()[j-1])-CapeMotion.LENGTH)<.00001);
         }
         System.out.println("Colours, easing, old settings, category/equip clicks, presence and 1,000 cape frames passed.");
     }

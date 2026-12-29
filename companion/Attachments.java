@@ -132,6 +132,18 @@ final class Locker {
             vertex(x+dx+ax,y+dy+ay,z+dz+az,nx,ny,nz,colour,u+width,v);
             vertex(x+ax,y+ay,z+az,nx,ny,nz,colour,u,v);
         }
+        void sculpt(Catalog.Item item,float[] a,float x,float y,float z,float h){
+            float w=a[3],d=a[5];int rgb=(int)a[6];
+            for(var v:CosmeticGeometry.mesh(CosmeticGeometry.kind(item,a))){
+                float nx=v.nx()/w,ny=v.ny()/h,nz=v.nz()/d;
+                float n=(float)Math.sqrt(nx*nx+ny*ny+nz*nz);
+                if(n<1e-6f){ny=1;n=1;}
+                nx/=n;ny/=n;nz/=n;
+                float tone=.06f*Math.max(0,-nz)-.09f*Math.max(0,-ny);
+                vertex(x+v.x()*w/2,y+v.y()*h/2,z+v.z()*d/2,nx,ny,nz,
+                    Attachments.shade(rgb,tone),0,0);
+            }
+        }
         void box(float x,float y,float z,float w,float h,float d,int rgb) {
             cube(x,y,z,w,h,d,rgb,0,0,0,0,0);
         }
@@ -287,7 +299,7 @@ final class Locker {
             b.face(-5,y[end],z[end]+half,10,0,0,0,0,-depth,0,-1,0,rgb,0,0,1,1);
             for(int j=1;j<=end;j++){
                 float dy=y[j-1]-y[j],dz=z[j-1]-z[j];
-                b.face(-5,y[j],z[j]-half,10,0,0,0,dy,dz,0,dz/2,-dy/2,rgb,0,0,1,1);
+                b.face(-5,y[j],z[j]-half,10,0,0,0,dy,dz,0,dz/CapeMotion.LENGTH,-dy/CapeMotion.LENGTH,rgb,0,0,1,1);
                 b.face(-5,y[j],z[j]+half,0,0,-depth,0,dy,dz,-1,0,0,side,0,0,1,1);
                 b.face(5,y[j],z[j]-half,0,0,depth,0,dy,dz,1,0,0,side,0,0,1,1);
             }
@@ -297,7 +309,7 @@ final class Locker {
             Blocks b=new Blocks(pose,v,light);
             for(int j=1;j<=CapeMotion.N;j++){
                 float dy=y[j-1]-y[j],dz=z[j-1]-z[j];
-                b.face(5,y[j],z[j]+half,-10,0,0,0,dy,dz,0,-dz/2,dy/2,rgb,0,0,1,1);
+                b.face(5,y[j],z[j]+half,-10,0,0,0,dy,dz,0,-dz/CapeMotion.LENGTH,dy/CapeMotion.LENGTH,rgb,0,0,1,1);
             }
         });
         if(id==16)printCape(s,c,0xf000f0,17,half+.012f,y,z,frame,count);
@@ -310,7 +322,7 @@ final class Locker {
             float strip=64f/(count*CapeMotion.N);
             for(int j=1;j<=CapeMotion.N;j++){
                 float dy=y[j-1]-y[j],dz=z[j-1]-z[j];
-                b.face(5,y[j],z[j]+half,-10,0,0,0,dy,dz,0,-dz/2,dy/2,-1,0,frame+(j-1)*strip,64,strip);
+                b.face(5,y[j],z[j]+half,-10,0,0,0,dy,dz,0,-dz/CapeMotion.LENGTH,dy/CapeMotion.LENGTH,-1,0,frame+(j-1)*strip,64,strip);
             }
         });
     }
@@ -327,7 +339,7 @@ final class Locker {
                 c.submitCustomGeometry(s,RenderTypes.entityCutout(Attachments.WHITE),(pose,v)->{
                     Blocks b=new Blocks(pose,v,light);
                     for(float[] a:item.boxes())if(a[7]==channel)
-                        b.box(a[0]-a[3]/2,a[1]-a[4]/2,a[2]-a[5]/2,a[3],a[4],a[5],(int)a[6]);
+                        b.sculpt(item,a,a[0],a[1],a[2],a[4]);
                 });
                 s.popPose();
             }
@@ -346,7 +358,7 @@ final class Locker {
                 c.submitCustomGeometry(s,RenderTypes.entityCutout(Attachments.WHITE),(pose,v)->{
                     var b=new Blocks(pose,v,light);
                     for(float[] a:item.boxes()) if(a[7]==2*side)
-                        b.box(a[0]-a[3]/2,a[1]-a[4]/2,a[2]-a[5]/2,a[3],a[4],a[5],(int)a[6]);
+                        b.sculpt(item,a,a[0],a[1],a[2],a[4]);
                 });
                 s.popPose();
             }
@@ -367,7 +379,7 @@ final class Locker {
                     float angle=t*.075f,cos=(float)Math.cos(angle),sin=(float)Math.sin(angle);
                     x=a[0]*cos-a[2]*sin;z=a[0]*sin+a[2]*cos;y+=.6f*(float)Math.sin(t*.1f+a[0]);
                 }
-                b.box(x-a[3]/2,y-h/2,z-a[5]/2,a[3],h,a[5],(int)a[6]);
+                b.sculpt(item,a,x,y,z,h);
             }
         });
         for(float[] a:item.boxes())if(a[8]>=0){
