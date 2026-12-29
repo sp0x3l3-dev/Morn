@@ -15,6 +15,7 @@ import { applyDisplay } from "./lib/desktop"
 import { useUi } from "./lib/store"
 import { useDashboard, useEvents } from "./lib/engine"
 
+const GuestWilds = lazy(async () => ({ default: (await import("./components/GuestWilds")).GuestWilds }))
 const Skins = lazy(async () => ({ default: (await import("./components/Skins")).Skins }))
 const Instances = lazy(async () => ({ default: (await import("./components/Instances")).Instances }))
 const Detail = lazy(async () => ({ default: (await import("./components/Instances")).Detail }))
@@ -78,6 +79,7 @@ export default function App() {
         <Suspense fallback={null}>{(visits.Friends || page === "Friends") && <Friends />}</Suspense>
         <main hidden={page === "Music" || page === "Friends"} key={page + detail} data-page={page}>
           <div className="surface page">
+            {page === "Guest Mode" ? <Suspense fallback={<div aria-label="Loading guest world" className="skeleton" />}><GuestWilds /></Suspense> : <>
             <Status query={dashboard} />
             {data && <InstanceRecovery data={data} />}
             {data && (
@@ -93,6 +95,7 @@ export default function App() {
                 {page === "Downloads" && <Downloads data={data} />}
               </Suspense>
             )}
+            </>}
           </div>
         </main>
         {page !== "Downloads" && <Progress mini />}

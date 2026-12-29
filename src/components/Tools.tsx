@@ -470,7 +470,7 @@ export function Palette() {
   const [query, search] = useState("")
   const list = useDashboard().data?.instances ?? []
   const cmds = (
-    ["Home", "Instances", "Discover", "Activity", "Skins", "Friends", "Music", "Settings", "Servers", "Downloads"] as const
+    ["Home", "Instances", "Discover", "Activity", "Skins", "Friends", "Music", "Settings", "Servers", "Downloads", "Guest Mode"] as const
   ).map((page) => ({ label: String(page), action: () => go(page) }))
   cmds.push(
     { label: "Game notes", action: () => { open(null); void showNotes() } },
