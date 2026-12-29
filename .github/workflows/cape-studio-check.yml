@@ -1,0 +1,28 @@
+name: Cape Studio browser tests
+on:
+  pull_request:
+    paths: ['site/**', 'scripts/site.mjs', 'scripts/cape-studio-smoke.mjs', '.github/workflows/cape-studio-check.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build:site
+      - run: npm install --no-save --package-lock=false playwright@1.57.0
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/cape-studio-smoke.mjs
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: cape-studio-smoke
+          path: cape-smoke/
+          if-no-files-found: warn

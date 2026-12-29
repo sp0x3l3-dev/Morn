@@ -11,8 +11,8 @@
 </div>
 <div class="seg"><div class="line"><label for="colour">Colour</label><div class="tools"><span id="hex">#FF4388</span><input type="color" id="colour" value="#ff4388"></div></div>
 <div class="swatches" id="swatches"></div>
-<div class="twos"><button id="pen" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="m4 16 12-12 4 4-12 12-5 1zM14 6l4 4"/></svg>Draw</button><button id="erase" aria-pressed="false">Erase</button><button id="pick" aria-pressed="false">Pick colour</button><button id="fill">Fill canvas</button></div>
-<div class="line"><label for="size">Brush size</label><small id="px">3 px</small></div><input type="range" min="1" max="20" value="3" id="size">
+<div class="twos"><button id="pen" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="m4 16 12-12 4 4-12 12-5 1zM14 6l4 4"/></svg>Draw</button><button id="line" aria-pressed="false" title="Drag between two pixels; hold Shift to snap">Straight line</button><button id="erase" aria-pressed="false">Erase</button><button id="pick" aria-pressed="false">Pick colour</button><button id="fill">Fill canvas</button><button id="pixel" title="Set brush to one pixel">1-pixel brush</button></div>
+<div class="line"><label for="size">Brush size</label><small id="px">1 px</small></div><input type="range" min="1" max="20" value="1" id="size">
 </div>
 <div class="seg">
 <label for="effect">Animation</label><select id="effect"><option value="none">Still</option><option value="stars">Twinkling stars</option><option value="snow">Snowfall</option><option value="shine">Light sweep</option></select>
@@ -20,9 +20,11 @@
 </div>
 </section>
 <section class="box stack" id="canvas"><div class="cap"><h2>Canvas</h2><div class="tools"><button id="undo" title="Undo (Ctrl+Z)" disabled><svg viewBox="0 0 24 24"><path d="m8 4-5 5 5 5M3 9h12a6 6 0 0 1 0 12h-3"/></svg>Undo</button><button id="redo" title="Redo (Ctrl+Y)" disabled>Redo</button></div></div>
-<div id="stage"><canvas id="design" aria-label="Draw your cape here" width="80" height="128"></canvas></div>
-<div class="foot"><small>80 × 128 pixels</small><button id="png">Save PNG</button></div></section>
+<div class="canvas-controls"><div class="tools"><button id="zoom-out" aria-label="Zoom out">−</button><output id="zoom-level">3×</output><button id="zoom-in" aria-label="Zoom in">+</button><button id="grid-toggle" aria-pressed="true">Grid</button></div><small id="pixel-position">80 × 128 px</small></div>
+<div id="stage"><div id="pixel-surface" class="show-grid"><canvas id="design" aria-label="Draw your cape one pixel at a time" width="80" height="128"></canvas><div class="pixel-grid" aria-hidden="true"></div></div></div>
+<div class="foot"><small>Drag to draw · Shift + line to snap</small><button id="png">Save PNG</button></div></section>
 <section class="box stack" id="preview"><div class="cap"><h2>Live preview</h2><span class="chip">Fabric 26.3</span></div>
+<form id="skin-form" class="skin-form"><label for="skin-username">Preview skin</label><div class="skin-input"><input id="skin-username" type="text" placeholder="Minecraft username" maxlength="16" autocomplete="off" spellcheck="false" aria-describedby="skin-status"><button id="skin-load" type="submit" disabled>Load</button></div><div class="skin-meta"><small id="skin-status" role="status" aria-live="polite">Default skin · _sp0x3l_</small><button id="skin-default" type="button" disabled>Reset skin</button></div></form>
 <div id="view"><canvas id="model" aria-label="Back of a model wearing your design. Drag to rotate." width="800" height="980"></canvas></div>
 <div class="foot"><small>Drag to rotate</small><button id="reset">Back view</button></div></section>
 </div>

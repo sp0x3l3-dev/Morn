@@ -61,3 +61,22 @@ main a:hover{text-decoration:underline}
   main .seg{gap:9px}
   main .box{scroll-margin-top:62px}
 }
+
+/* Pixel-grid and zoom are display-only. The original 80×128 bitmap is unchanged. */
+.canvas-controls{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.canvas-controls .tools{gap:6px}.canvas-controls button{min-width:32px;min-height:32px;padding:4px 9px}
+#zoom-level,#pixel-position{font-variant-numeric:tabular-nums;white-space:nowrap}
+#zoom-level{display:inline-block;min-width:34px;text-align:center;color:var(--muted)}
+#stage{display:block;flex:none;height:clamp(420px,61vh,600px);overflow:auto;overscroll-behavior:contain;padding:14px;scrollbar-color:#755268 #17141c}
+#pixel-surface{--pixel-scale:3px;position:relative;width:calc(80 * var(--pixel-scale));margin:0 auto;isolation:isolate}
+#pixel-surface #design{width:100%;height:auto;max-width:none;display:block}
+.pixel-grid{display:none;position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(to right,#ffffff26 1px,transparent 1px),linear-gradient(to bottom,#ffffff26 1px,transparent 1px);background-size:var(--pixel-scale) var(--pixel-scale)}
+.show-grid .pixel-grid{display:block}
+.skin-form{display:grid;gap:7px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.skin-input{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+.skin-input input{font-size:12px;padding:8px 10px}
+.skin-meta{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.skin-meta button{min-height:28px;padding:4px 8px;white-space:nowrap}
+#skin-status{overflow-wrap:anywhere}
+#skin-status[data-error=true]{color:#ff9fc4}
+@media(max-width:565px){#stage{height:450px;padding:10px}.canvas-controls{padding:9px 12px}}

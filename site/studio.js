@@ -49,24 +49,25 @@ let past=[],future=[],tool='pen',image=null,drag=null
 const say=s=>$('msg').textContent=s
 const snapshot=()=>g.getImageData(0,0,w,h)
 function refreshHistory(){ $('undo').disabled=!past.length;$('redo').disabled=!future.length }
-function save(){past.push(snapshot());if(past.length>64)past.shift();future=[];say('');refreshHistory()}
+function save(before=snapshot()){past.push(before);if(past.length>64)past.shift();future=[];say('');refreshHistory()}
 function undo(from,to){if(from.length){mode('pen');to.push(snapshot());g.putImageData(from.pop(),0,0);refreshHistory();draw()}}
 $('undo').onclick=()=>undo(past,future);$('redo').onclick=()=>undo(future,past)
 document.onkeydown=e=>{if(e.target.nodeName==='INPUT'||!(e.ctrlKey||e.metaKey))return
  if(['z','y'].includes(e.key.toLowerCase())){e.preventDefault();$(e.shiftKey||e.key.toLowerCase()==='y'?'redo':'undo').click()}}
 function mode(name){
- tool=name;drag=null;if(name!=='move'){image?.src.close();image=null}
+ cancelDrag();tool=name;if(name!=='move'){image?.src.close();image=null}
  $('position').hidden=name!=='move'
- for(const k of ['pen','erase','pick'])$(k).setAttribute('aria-pressed',String(k===name))
+ for(const k of ['pen','line','erase','pick'])$(k).setAttribute('aria-pressed',String(k===name))
  board.style.cursor=name==='move'?'move':'crosshair'
 }
-for(const id of ['pen','erase','pick'])$(id).onclick=()=>mode(id)
+for(const id of ['pen','line','erase','pick'])$(id).onclick=()=>mode(id)
 function colour(c){$('colour').value=c;$('hex').textContent=c.toUpperCase();for(const b of $('swatches').children)b.classList.toggle('active',b.title===c)}
 for(const hex of ['#090719','#ffffff','#ff4388','#ffad52','#ffe662','#54ecc1','#4faeff','#976af8']){
- let b=document.createElement('button');b.style.background=b.title=hex;b.onclick=()=>{colour(hex);mode('pen')};$('swatches').append(b)
+ let b=document.createElement('button');b.style.background=b.title=hex;b.onclick=()=>{colour(hex);if(tool!=='pen'&&tool!=='line')mode('pen')};$('swatches').append(b)
 }
-$('colour').oninput=e=>{colour(e.target.value);mode('pen')};colour('#ff4388')
+$('colour').oninput=e=>{colour(e.target.value);if(tool!=='pen'&&tool!=='line')mode('pen')};colour('#ff4388')
 $('size').oninput=e=>$('px').textContent=e.target.value+' px'
+$('pixel').onclick=()=>{ $('size').value='1';$('px').textContent='1 px';if(tool!=='line')mode('pen') }
 function fill(c){g.fillStyle=c;g.fillRect(0,0,w,h)}
 function replace(action){mode('pen');save();action();draw()}
 $('blank').onclick=()=>replace(()=>fill('#090719'))
@@ -96,8 +97,8 @@ $('logo').onclick=async()=>{
  }catch{say("Couldn't open that cloak. Choose another design or import a PNG.")}
 }
 templates[initial].decode().then(()=>{
- if(!past.length&&!future.length){g.drawImage(templates[initial],0,0);draw()}
-}).catch(()=>{if(!past.length){fill('#090719');draw()}})
+ if(!past.length&&!future.length&&!drag){g.drawImage(templates[initial],0,0);draw()}
+}).catch(()=>{if(!past.length&&!future.length&&!drag){fill('#090719');draw()}})
 function layout(){
  if(!image)return
  const {src,x,y}=image,scale=Math.min(w/src.width,h/src.height)*Number($('zoom').value)/100
@@ -112,7 +113,7 @@ async function load(f){
  try{
   const src=await createImageBitmap(f)
   if(src.width*src.height>40000000){src.close();say("Choose an image under 40 megapixels.");return}
-  save();image?.src.close();image={src,x:40,y:64};$('zoom').value=100;mode('move');layout();if(matchMedia('(max-width:565px)').matches)$('canvas').scrollIntoView()
+  cancelDrag();save();image?.src.close();image={src,x:40,y:64};$('zoom').value=100;mode('move');layout();if(matchMedia('(max-width:565px)').matches)$('canvas').scrollIntoView()
  }catch{say('That image could not be opened. Try a PNG.')}
 }
 $('choose').onclick=()=>$('file').click()
@@ -121,23 +122,101 @@ const stage=$('stage')
 stage.ondragover=e=>{e.preventDefault();stage.classList.add('over')}
 stage.ondragleave=()=>stage.classList.remove('over')
 stage.ondrop=e=>{e.preventDefault();stage.classList.remove('over');load(e.dataTransfer.files[0])}
-function pos(e){const r=board.getBoundingClientRect();return [Math.floor(w*(e.clientX-r.left)/r.width),Math.floor(h*(e.clientY-r.top)/r.height)]}
-function stroke(e){
- if(!drag)return
- const [x,y]=pos(e),dx=x-drag[0],dy=y-drag[1]
- if(image){image.x+=dx;image.y+=dy;layout()}
- else{
- const size=Number($('size').value),off=Math.floor(size/2),count=Math.max(Math.abs(dx),Math.abs(dy),1)
- g.fillStyle=tool==='erase'?'#090719':$('colour').value
- for(let i=1;i<=count;i++)g.fillRect(Math.round(drag[0]+dx*i/count)-off,Math.round(drag[1]+dy*i/count)-off,size,size)
- draw()
+// The grid and magnification are DOM-only; canvas, PNG and pack keep their native pixels.
+const surface=$('pixel-surface')
+let magnification=3
+function zoomCanvas(change){
+ const previous=magnification
+ magnification=Math.max(2,Math.min(12,magnification+change))
+ surface.style.setProperty('--pixel-scale',magnification+'px')
+ $('zoom-level').value=magnification+'×'
+ $('zoom-out').disabled=magnification===2
+ $('zoom-in').disabled=magnification===12
+ if(previous!==magnification){
+  stage.scrollLeft=Math.max(0,(stage.scrollLeft+stage.clientWidth/2)*magnification/previous-stage.clientWidth/2)
+  stage.scrollTop=Math.max(0,(stage.scrollTop+stage.clientHeight/2)*magnification/previous-stage.clientHeight/2)
  }
- drag=[x,y]
 }
-board.onpointerdown=e=>{if(e.button!==0)return;board.setPointerCapture(e.pointerId);const p=pos(e)
- if(tool==='pick'){colour('#'+Array.from(g.getImageData(...p,1,1).data.slice(0,3),n=>n.toString(16).padStart(2,'0')).join(''));mode('pen');return}
- if(!image)save();drag=p;stroke(e)}
-board.onpointermove=stroke;board.onlostpointercapture=()=>drag=null
+$('zoom-out').onclick=()=>zoomCanvas(-1)
+$('zoom-in').onclick=()=>zoomCanvas(1)
+$('grid-toggle').onclick=()=>{
+ const visible=surface.classList.toggle('show-grid')
+ $('grid-toggle').setAttribute('aria-pressed',String(visible))
+}
+zoomCanvas(0)
+function pos(e){
+ const r=board.getBoundingClientRect()
+ return [Math.max(0,Math.min(w-1,Math.floor(w*(e.clientX-r.left)/r.width))),
+         Math.max(0,Math.min(h-1,Math.floor(h*(e.clientY-r.top)/r.height)))]
+}
+function coords([x,y]){ $('pixel-position').textContent='X '+(x+1)+' · Y '+(y+1) }
+// Integer Bresenham rasterization: no anti-aliasing or gaps.
+function raster([x,y],[endX,endY],d){
+ const dx=Math.abs(endX-x),dy=-Math.abs(endY-y),sx=x<endX?1:-1,sy=y<endY?1:-1
+ const offset=Math.floor(d.size/2)
+ let error=dx+dy
+ g.fillStyle=d.colour
+ for(;;){
+  g.fillRect(x-offset,y-offset,d.size,d.size)
+  if(x===endX&&y===endY)break
+  const twice=2*error
+  if(twice>=dy){error+=dy;x+=sx}
+  if(twice<=dx){error+=dx;y+=sy}
+ }
+}
+function snapped([x,y],[endX,endY]){
+ const dx=endX-x,dy=endY-y
+ const angle=Math.round(Math.atan2(dy,dx)/(Math.PI/4))*Math.PI/4
+ const sx=Math.round(Math.cos(angle)),sy=Math.round(Math.sin(angle))
+ let length=Math.max(Math.abs(dx),Math.abs(dy))
+ if(sx)length=Math.min(length,sx>0?w-1-x:x)
+ if(sy)length=Math.min(length,sy>0?h-1-y:y)
+ return [x+sx*length,y+sy*length]
+}
+function stroke(e){
+ const p=pos(e);coords(p)
+ if(!drag||drag.id!==e.pointerId)return
+ const d=drag
+ if(d.tool==='move'){
+  image.x+=p[0]-d.last[0];image.y+=p[1]-d.last[1];layout()
+ }else if(d.tool==='line'){
+  g.putImageData(d.base,0,0)
+  raster(d.start,e.shiftKey?snapped(d.start,p):p,d)
+  draw()
+ }else if(p[0]!==d.last[0]||p[1]!==d.last[1]){
+  raster(d.last,p,d);draw()
+ }
+ d.last=p
+}
+function cancelDrag(){
+ if(!drag)return
+ const d=drag;drag=null
+ if(d.tool==='move'&&image){image.x=d.origin[0];image.y=d.origin[1];layout()}
+ else if(d.base){g.putImageData(d.base,0,0);draw()}
+ if(board.hasPointerCapture(d.id))board.releasePointerCapture(d.id)
+}
+board.onpointerdown=e=>{
+ if(e.button!==0||drag)return
+ const p=pos(e);coords(p)
+ if(tool==='pick'){
+  colour('#'+Array.from(g.getImageData(...p,1,1).data.slice(0,3),n=>n.toString(16).padStart(2,'0')).join(''));mode('pen');return
+ }
+ board.setPointerCapture(e.pointerId)
+ drag={id:e.pointerId,tool, start:p,last:p,size:Number($('size').value),
+       colour:tool==='erase'?'#090719':$('colour').value,
+       base:image?null:snapshot(),origin:image?[image.x,image.y]:null}
+ if(!image){raster(p,p,drag);draw()}
+}
+board.onpointermove=stroke
+board.onpointerup=e=>{
+ if(drag?.id!==e.pointerId)return
+ stroke(e)
+ const d=drag;drag=null
+ if(d.base)save(d.base)
+}
+board.onpointercancel=e=>{if(drag?.id===e.pointerId)cancelDrag()}
+board.onlostpointercapture=e=>{if(drag?.id===e.pointerId)cancelDrag()}
+board.onpointerleave=()=>{if(!drag)$('pixel-position').textContent='80 × 128 px'}
 function paint(k){
  ctx.clearRect(0,0,w,h);ctx.drawImage(board,0,0)
  const style=$('effect').value
@@ -164,14 +243,75 @@ $('reset').disabled=true
 renderer().then(module=>module.mount(model,frame)).then(p=>{
  player=p
  $('reset').disabled=false
+ $('skin-load').disabled=false
+ $('skin-default').disabled=false
  model.setAttribute('aria-label','Your cape on _sp0x3l_. Drag or use arrow keys to rotate.')
  draw()
 }).catch(()=>{
  model.setAttribute('aria-label','Flat cape preview')
  $('reset').hidden=true
+ $('skin-status').textContent='Skin lookup unavailable without 3D preview.'
  document.querySelector('#preview .foot small').textContent="Flat preview · 3D unavailable"
  draw()
 })
+// Public Java Edition skin lookup. No authentication or design upload.
+const skinApi='https://allmcskins.com/api/v1'
+let lookup=null
+function skinStatus(message,error=false){
+ const status=$('skin-status')
+ status.textContent=message
+ status.dataset.error=String(error)
+}
+function stopLookup(){
+ if(lookup){lookup.abort();lookup=null}
+ $('skin-load').textContent='Load'
+}
+$('skin-form').onsubmit=async e=>{
+ e.preventDefault()
+ if(!player)return
+ const username=$('skin-username').value.trim()
+ if(!/^[a-zA-Z0-9_]{1,16}$/.test(username)){
+  skinStatus('Enter a valid Java Edition username.',true);return
+ }
+ stopLookup()
+ const request=new AbortController()
+ lookup=request
+ const timeout=setTimeout(()=>request.abort(),15000)
+ $('skin-load').textContent='Loading…'
+ skinStatus('Looking up '+username+'…')
+ try{
+  const res=await fetch(skinApi+'/profile/'+encodeURIComponent(username),{signal:request.signal,credentials:'omit',referrerPolicy:'no-referrer'})
+  if(res.status===404||res.status===204)throw Error('Minecraft username not found.')
+  if(!res.ok)throw Error('Skin lookup unavailable. Try again later.')
+  const profile=await res.json()
+  const uuid=profile.uuid, name=profile.name, variant=profile.skin?.model
+  if(typeof uuid!=='string'||!(/^[a-f0-9]{32}$/i.test(uuid))||typeof name!=='string'||!(/^[a-zA-Z0-9_]{1,16}$/.test(name))||!['classic','slim'].includes(variant)){
+   throw Error('No public skin was found for that username.')
+  }
+  const texture=await fetch(skinApi+'/skin/'+uuid+'.png',{signal:request.signal,credentials:'omit',referrerPolicy:'no-referrer'})
+  if(!texture.ok)throw Error('Could not download the public skin.')
+  const blob=await texture.blob()
+  if(blob.type!=='image/png'||blob.size>262144)throw Error('Invalid skin image.')
+  if(lookup!==request)return
+  await player.setSkin(blob,variant,request.signal)
+  if(lookup!==request)return
+  $('skin-username').value=name
+  model.setAttribute('aria-label','Your cape on '+name+'. Drag or use arrow keys to rotate.')
+  skinStatus('Previewing '+name+' · '+variant+' arms')
+ }catch(error){
+  if(lookup===request)skinStatus(request.signal.aborted?'Skin lookup timed out. Try again.':error.message||'Skin lookup failed.',true)
+ }finally{
+  clearTimeout(timeout)
+  if(lookup===request){lookup=null;$('skin-load').textContent='Load'}
+ }
+}
+$('skin-default').onclick=()=>{
+ if(!player)return
+ stopLookup();player.resetSkin()
+ $('skin-username').value=''
+ model.setAttribute('aria-label','Your cape on _sp0x3l_. Drag or use arrow keys to rotate.')
+ skinStatus('Default skin · _sp0x3l_')
+}
 $('reset').onclick=()=>player?.back()
 $('effect').onchange=draw
 setInterval(()=>{if(!document.hidden&&$('effect').value!=='none')draw()},100)
