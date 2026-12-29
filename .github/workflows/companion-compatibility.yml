@@ -1,0 +1,29 @@
+name: Companion compatibility audit
+on:
+  push:
+    branches: [companion-multiversion]
+    paths:
+      - 'companion/**'
+      - '.github/workflows/companion-compatibility.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compile:
+    name: Compile Fabric ${{ matrix.minecraft }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        minecraft: ['26.1', '26.1.1', '26.1.2', '26.2', '26.3', '26.4', '26.4.1']
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Compile against exact Minecraft and Fabric API versions
+        run: python3 companion/check_versions.py '${{ matrix.minecraft }}'
