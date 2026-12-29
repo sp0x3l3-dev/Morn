@@ -3,6 +3,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import type { PlayerObject } from "skinview3d"
 import { cloth, closet } from "./locker"
 import { sculptGeometry, sculptKind } from "./cosmeticGeometry"
+import { licensedItems, licensedGeometry } from "./licensedModels"
 import type { Pose } from "./skinMotion"
 
 type Model=typeof closet[number]
@@ -46,13 +47,31 @@ export function buildLook(player:PlayerObject, redraw:()=>void) {
     roots.length=sheets.length=moves.length=0
     key=""
   }
-  function add(model:Model){
+  function add(model:Model,index:number){
     const root=new T.Group()
     roots.push(root)
     if(model.bone==="head")player.skin.head.add(root)
     else {player.skin.body.add(root);root.position.y=6}
+    const licensed=licensedItems[index]
+    if(licensed){
+      const material=()=>new T.MeshStandardMaterial({vertexColors:true,roughness:.62,metalness:licensed.key==="armor"||licensed.key==="crown"||licensed.key==="circlet"?.3:.08,side:T.DoubleSide})
+      if(licensed.motion==="orbit"){
+        for(const [x,y,z,w,h,d,rgb] of model.boxes as Box[]){
+          const mesh=new T.Mesh(licensedGeometry(licensed,[w,h,d],rgb),material())
+          mesh.position.set(x,y,-z);root.add(mesh)
+        }
+        moves.push(t=>{root.rotation.y=t*1.5;root.position.y=6+.6*Math.sin(t*2)})
+      }else{
+        const mesh=new T.Mesh(licensedGeometry(licensed),material())
+        mesh.position.set(licensed.center[0]!,licensed.center[1]!,-licensed.center[2]!)
+        root.add(mesh)
+        if(licensed.motion==="bob")moves.push(t=>mesh.position.y=licensed.center[1]!+.83*Math.sin(t*1.8))
+      }
+      if(licensed.motion!=="suit")return
+    }
     const groups=new Map<number,T.BufferGeometry[]>()
     for(const [x,y,z,w,h,d,rgb,channel,pattern] of model.boxes as Box[]){
+      if(licensed?.motion==="suit"&&channel===10)continue
       if(model.group==="Cloaks"){
         root.position.z=-2.86
         const map=pattern>=0?new T.TextureLoader().load(cloth(pattern),redraw):null
@@ -130,7 +149,7 @@ export function buildLook(player:PlayerObject, redraw:()=>void) {
       if(next===key)return
       clear()
       key=next
-      for(const i of gear)if(closet[i])add(closet[i]!)
+      for(const i of gear)if(closet[i])add(closet[i]!,i)
     },
     pose(t:number,p:Pose){moves.forEach(fn=>fn(t,p))}
   }

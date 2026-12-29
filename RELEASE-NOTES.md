@@ -1,3 +1,10 @@
+## Morn 0.9.22 — Licensed cosmetic models
+
+- Replaced 34 existing cosmetic entries, or their chest pieces, with actual licensed Quaternius meshes: packs, crowns, fish, fox, ray, robots, crystals and armour.
+- Shared model data in the launcher and companion, with rendered catalogue previews and existing item IDs preserved.
+- Original source materials are baked as vertex colours; themed recolours and Morn motion remain. Other cosmetics are unchanged.
+- See THIRD-PARTY-COSMETICS.md for source and licence details.
+
 ## Morn 0.9.21 — Instance recovery and sculpted cosmetics
 
 ### Instance recovery (Windows with OneDrive)

@@ -329,6 +329,7 @@ final class Locker {
     static void item(PoseStack s,SubmitNodeCollector c,int light,AvatarRenderState state,PlayerModel model,
                      Catalog.Item item){
         if(state.isFallFlying && (item.slot().equals("wings") || item.slot().equals("back")))return;
+        var licensed=LicensedModels.item(item);
         if(item.bone().equals("suit")){
             var bones=new net.minecraft.client.model.geom.ModelPart[]{model.body,model.head,model.rightArm,model.leftArm,model.rightLeg,model.leftLeg};
             for(int k=0;k<bones.length;k++){
@@ -336,6 +337,10 @@ final class Locker {
                 s.pushPose();
                 bones[k].translateAndRotate(s);
                 s.scale(.0625f,-.0625f,.0625f);
+                if(channel==10&&licensed!=null){
+                    LicensedModels.render(licensed,item,s,c,light,state.ageInTicks);
+                    s.popPose();continue;
+                }
                 c.submitCustomGeometry(s,RenderTypes.entityCutout(Attachments.WHITE),(pose,v)->{
                     Blocks b=new Blocks(pose,v,light);
                     for(float[] a:item.boxes())if(a[7]==channel)
@@ -349,6 +354,7 @@ final class Locker {
         (item.bone().equals("head")?model.head:model.body).translateAndRotate(s);
         s.scale(.0625f,-.0625f,.0625f);
         float t=state.ageInTicks;
+        if(licensed!=null){LicensedModels.render(licensed,item,s,c,light,t);s.popPose();return;}
         if(item.slot().equals("wings")){
             for(int side:new int[]{-1,1}){
                 s.pushPose();

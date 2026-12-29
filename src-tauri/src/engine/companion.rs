@@ -121,7 +121,9 @@ fn stage(db: &Connection, temp: &Path, vm: &mut Vec<String>) -> Result<()> {
     let bytes = STANDARD.decode(
         concat!(
             include_str!("../../companion.b64"),
-            include_str!("../../companion-part2.b64")
+            include_str!("../../companion-part2.b64"),
+            include_str!("../../companion-part3.b64"),
+            include_str!("../../companion-part4.b64")
         )
         .split_whitespace()
         .collect::<String>(),
