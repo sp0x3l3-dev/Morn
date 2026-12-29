@@ -76,20 +76,23 @@ def white():
     return (b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",2,2,8,6,0,0,0))+
             chunk(b"IDAT",zlib.compress((b"\0"+b"\xff"*8)*2))+chunk(b"IEND",b""))
 
-def build(path):
+def build(path, game_version="26.3", cp=None, source_files=None, output=None):
     classes=path/"classes"
     classes.mkdir()
-    cp=fetch(path) if "--fetch" in sys.argv else os.environ["CLASSPATH"]
+    if cp is None:
+        cp=fetch(path) if "--fetch" in sys.argv else os.environ["CLASSPATH"]
+    if source_files is None:
+        source_files=sorted(HERE.glob("*.java"))
     model = subprocess.check_output(["javap","-classpath",cp,"-s","net.minecraft.client.model.player.PlayerModel"],text=True)
     if "setupAnim(net.minecraft.client.renderer.entity.state.AvatarRenderState)" not in model:
         raise RuntimeError("PlayerModel no longer declares the emote injection target")
     subprocess.run(["javac","-proc:none","--release","25","-encoding","UTF-8","-g:none","-cp",cp,
-                    "-d",str(classes),*map(str,sorted(HERE.glob("*.java")))],check=True)
+                    "-d",str(classes),*map(str,source_files)],check=True)
     files={p.relative_to(classes).as_posix():p.read_bytes() for p in classes.rglob("*.class")}
     files["fabric.mod.json"]={"schemaVersion":1,"id":"morn_companion","version":VERSION,
         "name":"Morn Companion","license":"GPL-3.0-only","environment":"client","authors":["sp0x3l"],
         "entrypoints":{"main":["app.morn.client.Presence"],"client":["app.morn.client.Morn"]},"mixins":["morn.mixins.json"],
-        "depends":{"minecraft":"26.3","fabricloader":">=0.19.5","fabric-api":"*","java":">=25",
+        "depends":{"minecraft":game_version,"fabricloader":">=0.20.1" if game_version!="26.3" else ">=0.19.5","fabric-api":"*","java":">=25",
                    "mixinextras":">=0.5.0"}}
     files["morn.mixins.json"]={"required":True,"compatibilityLevel":"JAVA_25","package":"app.morn.hooks",
         "client":["SkinMixin","TextureMixin","TagMixin","TabMixin","LandscapeMixin","SkyMixin","HudMixin","ButtonMixin","EmoteModelMixin"],"injectors":{"defaultRequire":1}}
@@ -132,6 +135,9 @@ def build(path):
             out.writestr(zipfile.ZipInfo(name),raw,compress_type=zipfile.ZIP_DEFLATED,compresslevel=9)
     data=dest.read_bytes()
     print("Morn companion",VERSION,len(data),hashlib.sha256(data).hexdigest())
+    if output is not None:
+        output.write_bytes(data)
+        return
     encoded=base64.b64encode(data)
     # Keep the four text files below the repository web editor size limit.
     split=120*((len(encoded)+479)//480)

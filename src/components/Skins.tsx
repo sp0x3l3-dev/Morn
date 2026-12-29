@@ -1,5 +1,6 @@
 import { applyBundle, chooseItem, closet, emptyFit, displayedGear, equipItem, ownsBanner, ownsItem, shopStart } from "../lib/locker"
 import { useMemo, useState } from "react"
+import { supportsCompanion } from "../lib/home"
 import { paidEmotes, ownsEmote } from "../lib/emoteShop"
 import { Check, Plus, RefreshCw, Search, Shirt, UserRound, X } from "lucide-react"
 import { authCall, describeError, useAccounts, type Player } from "../lib/auth"
@@ -80,8 +81,8 @@ function Wardrobe({ player }: { player: Player | undefined }) {
   const selectedId=useUi(s=>s.selected.id)
   const targets=dashboard?.instances.filter(i=>i.loader!=="Vanilla")??[]
   const [instance,target]=useState(selectedId)
-  const item=targets.find(i=>i.id===instance)??targets.find(i=>i.loader==="Fabric"&&i.version==="26.3")??targets[0]
-  const eligible=item?.loader==="Fabric"&&item.version==="26.3"
+  const item=targets.find(i=>i.id===instance)??targets.find(supportsCompanion)??targets[0]
+  const eligible=supportsCompanion(item)
   const enabled=!!item&&!!dashboard?.companions?.includes(item.id)
   const locker=useRead("locker",item?.id??"",{},eligible&&studio)
   const profile = player?.profile
@@ -206,7 +207,7 @@ function Wardrobe({ player }: { player: Player | undefined }) {
         {studio&&eligible&&locker.error&&<Status query={locker}/>}
         {studio&&eligible&&player&&shop.error&&<Status query={shop}/>}
         {panel==="shop"?<>
-          {!eligible?<small>Preview emotes for free. Select a Fabric 26.3 instance to purchase items.</small>
+          {!eligible?<small>Preview emotes for free. Select a supported Fabric 26.2 or 26.3 instance to purchase items.</small>
             :!player?<button className="soft" onClick={()=>open("account")}>Sign in to purchase items</button>
             :dashboard?.job?<small>Finish your current task or close Minecraft to update your locker.</small>
             :!enabled?<button className="soft" onClick={()=>switchPanel("game")}>Enable Morn Companion to wear items in game</button>

@@ -63,3 +63,19 @@ export function describe(instance: Instance): string {
     : "never played"
   return `${instance.loader} ${instance.version}, ${instance.modCount} ${unit}, ${played}`
 }
+
+/** Match the exact, packaged Companion variants in the native launcher. */
+export function supportsCompanion(instance: Instance | undefined): boolean {
+  if (!instance || instance.loader !== "Fabric") return false
+  const minimum = instance.version === "26.2" ? [0, 20, 1] :
+    instance.version === "26.3" ? [0, 19, 5] : undefined
+  if (!minimum) return false
+  if (!instance.loaderVersion) return true
+  if (!/^\d+(\.\d+)*$/.test(instance.loaderVersion)) return false
+  const actual = instance.loaderVersion.split(".").map(Number)
+  for (let index = 0; index < minimum.length; index++) {
+    if (actual[index] === undefined) return false
+    if (actual[index] !== minimum[index]) return actual[index] > minimum[index]
+  }
+  return true
+}

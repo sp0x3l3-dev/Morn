@@ -61,7 +61,7 @@ Morn refreshes the selected account using the system credential store. It can re
 
 Open **Activity** for a seven-day or thirty-day chart, instance rankings and local history. Select **Playtime settings** to pause or clear recording. Timing starts when Java launches and includes the menu. All accounts on this computer share the same local history.
 
-Choose **Skins → In game**, select a Fabric 26.3 instance and enable **Morn Companion**. It uses Java 25, Fabric Loader 0.19.5 or newer and Fabric API 0.170.x. An integrated launch shares up to 64 saved skins with the instance. Turning off the companion takes effect on your next launch.
+Choose **Skins → In game**, select a Fabric 26.2 or 26.3 instance and enable **Morn Companion**. Both use Java 25. For 26.2 use Fabric Loader 0.20.1+ and Fabric API 0.161.2+26.2. For 26.3 use Loader 0.19.5+ and Fabric API 0.170.x. An integrated launch shares up to 64 saved skins with the instance. Turning off the companion takes effect on your next launch.
 
 Press **Right Shift** in a world or click **Morn Client** in your inventory. Remap **Open Morn Locker** in Minecraft’s key binds if needed. The new companion leaves separately installed mods, files and key bindings alone.
 

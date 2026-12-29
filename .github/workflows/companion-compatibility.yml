@@ -1,0 +1,42 @@
+name: Companion compatibility audit
+on:
+  push:
+    branches: [companion-multiversion]
+    paths:
+      - 'companion/**'
+      - '.github/workflows/companion-compatibility.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compile:
+    name: Compile Fabric ${{ matrix.minecraft }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        minecraft: ['26.1', '26.1.1', '26.1.2', '26.2', '26.3', '26.4', '26.4.1']
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: actions/setup-node@v7.2.0
+        if: matrix.minecraft == '26.2'
+        with:
+          node-version: 24
+      - name: Compile against exact Minecraft and Fabric API versions
+        run: python3 companion/check_versions.py '${{ matrix.minecraft }}'
+      - name: Package and load the 26.2 companion
+        if: matrix.minecraft == '26.2'
+        run: python3 companion/check_versions.py 26.2 --package "$RUNNER_TEMP/morn-companion-26.2.jar"
+      - uses: actions/upload-artifact@v7.0.2
+        if: matrix.minecraft == '26.2'
+        with:
+          name: morn-companion-26.2
+          path: ${{ runner.temp }}/morn-companion-26.2.jar
+          if-no-files-found: error
