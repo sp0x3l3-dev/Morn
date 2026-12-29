@@ -2,6 +2,7 @@
 // Rendering is on demand: idle pages don't run an animation loop.
 import * as T from "three"
 import { PlayerObject } from "skinview3d"
+import { loadSkinToCanvas } from "skinview-utils"
 import { buildLook } from "../src/lib/studioStage"
 import { posePlayer, samplePose } from "../src/lib/skinMotion"
 import { cloth } from "../src/lib/locker"
@@ -23,14 +24,20 @@ export async function mount(output: HTMLCanvasElement, frame?: HTMLCanvasElement
   camera.lookAt(0,0,0)
   const player = new PlayerObject()
   player.backEquipment = null
-  const map = new T.Texture(image)
-  map.magFilter = map.minFilter = T.NearestFilter
-  map.colorSpace = T.SRGBColorSpace
-  map.generateMipmaps = false
-  map.needsUpdate = true
-  player.skin.map = map
-  player.skin.modelType = "slim"
-  player.skin.setOuterLayerVisible(true)
+  function applySkin(source: HTMLImageElement, variant: "classic" | "slim") {
+    const pixels = document.createElement("canvas")
+    loadSkinToCanvas(pixels, source)
+    const map = new T.CanvasTexture(pixels)
+    map.magFilter = map.minFilter = T.NearestFilter
+    map.colorSpace = T.SRGBColorSpace
+    map.generateMipmaps = false
+    const previous = player.skin.map
+    player.skin.map = map
+    player.skin.modelType = variant === "slim" ? "slim" : "default"
+    player.skin.setOuterLayerVisible(true)
+    previous?.dispose()
+  }
+  applySkin(image, "slim")
   scene.add(player,new T.HemisphereLight(0xfffaff,0xd2c7ea,1.8))
   const sun = new T.DirectionalLight(0xfff3e4,1.6)
   sun.position.set(8,20,14)
@@ -102,5 +109,22 @@ export async function mount(output: HTMLCanvasElement, frame?: HTMLCanvasElement
     e.preventDefault()
   }
   renderer.domElement.addEventListener("webglcontextrestored",render)
-  return {render,back,wear}
+  async function setSkin(blob: Blob, variant: "classic" | "slim", signal: AbortSignal) {
+    const url = URL.createObjectURL(blob)
+    try {
+      const source = new Image()
+      source.src = url
+      await source.decode()
+      if (signal.aborted) throw new DOMException("Lookup cancelled", "AbortError")
+      if (source.naturalWidth !== 64 || ![32,64].includes(source.naturalHeight)) {
+        throw Error("Invalid Minecraft skin size")
+      }
+      applySkin(source, variant)
+      render()
+    } finally {
+      URL.revokeObjectURL(url)
+    }
+  }
+  function resetSkin() { applySkin(image, "slim"); render() }
+  return {render,back,wear,setSkin,resetSkin}
 }
