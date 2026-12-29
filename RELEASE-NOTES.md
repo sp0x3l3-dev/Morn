@@ -1,3 +1,10 @@
+## Morn 0.9.30 — Spotify account connection
+
+- Separate opening Spotify's website from connecting a Spotify account through OAuth PKCE.
+- Add an optional personal developer setup with an exact loopback redirect URI and local public Client ID configuration; no password or secret is collected.
+- Show confirmation only when Morn receives an actual access token. Published builds can use the approved Spotify app's Client ID through the release configuration.
+- Spotify developer access, public rollout and playback eligibility remain subject to Spotify's approval and account tier.
+
 ## Morn 0.9.29 — Automatic instance recovery
 
 - Full-instance backups now run in the native background process, including while Morn is in the tray, after library changes or Minecraft exits and at least daily while idle.

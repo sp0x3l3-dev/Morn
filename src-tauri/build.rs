@@ -3,6 +3,7 @@ fn main() {
     for name in [
         "MORN_UPDATE_CHANNEL",
         "MORN_DISCORD_ID",
+        "MORN_SPOTIFY_CLIENT_ID",
         "MORN_REPOSITORY",
         "CURSEFORGE_API_KEY",
     ] {

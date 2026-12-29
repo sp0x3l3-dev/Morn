@@ -8,6 +8,8 @@ use sha2::{Digest, Sha256};
 use std::{
     io::{BufRead, BufReader, Read, Write},
     net::TcpListener,
+    fs,
+    path::PathBuf,
     sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
@@ -23,6 +25,8 @@ pub struct Spotify(Mutex<Option<Arc<Zeroizing<String>>>>);
 #[serde(rename_all = "camelCase")]
 pub enum Operation {
     BrowserLogin,
+    DeveloperDashboard,
+    Configure,
     Connect,
     Disconnect,
     Search,
@@ -30,6 +34,41 @@ pub enum Operation {
     Pause,
     Open,
     Status,
+}
+
+fn valid_client_id(id: &str) -> bool {
+    id.len() == 32 && id.bytes().all(|x| x.is_ascii_hexdigit())
+}
+
+fn config_path(app: &AppHandle) -> Result<PathBuf> {
+    Ok(app.path().app_local_data_dir()?.join("spotify-client-id.txt"))
+}
+
+fn client_id(app: &AppHandle) -> Result<(String, bool)> {
+    let bundled = option_env!("MORN_SPOTIFY_CLIENT_ID").unwrap_or_default().trim();
+    if valid_client_id(bundled) {
+        return Ok((bundled.to_owned(), false));
+    }
+    match fs::read_to_string(config_path(app)?) {
+        Ok(value) => {
+            let value = value.trim();
+            Ok((if valid_client_id(value) { value.to_owned() } else { String::new() }, true))
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok((String::new(), false)),
+        Err(e) => Err(e.into()),
+    }
+}
+
+fn save_client_id(app: &AppHandle, value: &str) -> Result<()> {
+    ensure!(valid_client_id(value), "Enter the 32-character Client ID, not the client secret.");
+    let path = config_path(app)?;
+    let parent = path.parent().context("Spotify settings folder not found")?;
+    fs::create_dir_all(parent)?;
+    let mut temp = tempfile::NamedTempFile::new_in(parent)?;
+    temp.write_all(value.as_bytes())?;
+    temp.as_file().sync_all()?;
+    temp.persist(path)?;
+    Ok(())
 }
 
 fn track(value: &str) -> bool {
@@ -53,8 +92,8 @@ fn callback(line: &str, state: &str) -> Option<String> {
 
 fn login(client: &Client, id: &str) -> Result<String> {
     ensure!(
-        id.len() == 32 && id.bytes().all(|x| x.is_ascii_hexdigit()),
-        "Spotify controls are unavailable in this build. Use Spotify in your browser."
+        valid_client_id(id),
+        "Set up a Spotify Client ID in Morn first."
     );
     let socket = TcpListener::bind("127.0.0.1:43821")
         .context("Spotify sign-in is already in progress or the local port is busy.")?;
@@ -132,8 +171,27 @@ fn work(app: AppHandle, action: Operation, value: String) -> Result<Value> {
             .lock()
             .map_err(|_| anyhow!("Reopen Morn to reconnect Spotify."))
     };
-    let configured = option_env!("MORN_SPOTIFY_CLIENT_ID").unwrap_or_default();
+    let (configured, custom) = client_id(&app)?;
     ensure!(value.len() <= 400, "Use a shorter song or artist name.");
+    if action == Operation::DeveloperDashboard {
+        open::that("https://developer.spotify.com/dashboard")
+            .map_err(|_| anyhow!("Could not open Spotify Developer Dashboard."))?;
+        return Ok(Value::Null);
+    }
+    if action == Operation::Configure {
+        ensure!(custom || configured.is_empty(), "This build uses Morn's registered Spotify app.");
+        if value.trim().is_empty() {
+            match fs::remove_file(config_path(&app)?) {
+                Ok(()) => (),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
+                Err(e) => return Err(e.into()),
+            }
+        } else {
+            save_client_id(&app, value.trim())?;
+        }
+        *lock()? = None;
+        return Ok(Value::Null);
+    }
     if action == Operation::BrowserLogin {
         open::that(
             "https://accounts.spotify.com/en/login?continue=https%3A%2F%2Fopen.spotify.com%2F",
@@ -162,10 +220,11 @@ fn work(app: AppHandle, action: Operation, value: String) -> Result<Value> {
         .build()?;
     match action {
         Operation::Status => {
-            return Ok(json!({"connected":lock()?.is_some(),"configured":!configured.is_empty()}))
+            return Ok(json!({"connected":lock()?.is_some(),"configured":!configured.is_empty(),"custom":custom,"redirectUri":REDIRECT}))
         }
         Operation::Connect => {
-            let access = login(&client, configured)?;
+            let access = login(&client, &configured)?;
+            ensure!(client_id(&app)?.0 == configured, "Spotify configuration changed. Connect again.");
             *lock()? = Some(Arc::new(Zeroizing::new(access)));
             return Ok(Value::Null);
         }
@@ -245,6 +304,9 @@ mod tests {
         assert_eq!(callback(line, "matching").as_deref(), Some("accepted"));
         assert!(callback(line, "wrong").is_none());
         assert!(callback("GET /?code=accepted HTTP/1.1", "matching").is_none());
+        assert!(valid_client_id("0123456789abcdef0123456789abcdef"));
+        assert!(!valid_client_id("abc"));
+        assert!(!valid_client_id("zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"));
         assert!(track("1234567890ABCDEFGHIJKL"));
         assert!(!track("https://example.com"));
     }
