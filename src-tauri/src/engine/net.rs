@@ -178,6 +178,9 @@ impl Context {
                 |r| Ok((r.get(0)?, r.get(1)?)),
             )
             .optional()?;
+        if self.offline {
+            return cache.map(|(_, bytes)| bytes).context("Offline metadata missing. Prepare this instance while connected first.");
+        }
         let fallback = match cache {
             Some((stamp, bytes)) if now() - stamp < ttl => return Ok(bytes),
             other => other,
@@ -227,6 +230,7 @@ impl Context {
         if missing.is_empty() {
             return job.check();
         }
+        ensure!(!self.offline, "Offline game files are missing or damaged. Prepare this instance while connected first.");
         let http = self.http()?;
         parallel(job, "Downloading", &missing, true, |file, batch| {
             let parent = file.path.parent().context("Invalid download folder")?;

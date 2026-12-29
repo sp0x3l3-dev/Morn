@@ -323,6 +323,7 @@ struct Context {
     root: PathBuf,
     config: Settings,
     job: Arc<Job>,
+    offline: bool,
 }
 fn database(app: &AppHandle) -> Result<Connection> {
     let db = appearance::open(app).map_err(anyhow::Error::msg)?;
@@ -374,6 +375,7 @@ impl Context {
             root,
             job,
             config,
+            offline: false,
         })
     }
     fn instance(&self, id: &str) -> Result<Instance> {
@@ -474,6 +476,7 @@ pub enum Action {
     Icon,
     Folder,
     Launch,
+    OfflineLaunch,
     #[cfg(debug_assertions)]
     DemoLaunch,
     Prepare,
@@ -622,6 +625,7 @@ impl Context {
                     Graphics => return graphics::preview(&dir),
                     TuneGraphics => return graphics::apply(&dir, a),
                     Launch => return game::start(self, &mut i, game::Mode::Play, a),
+                    OfflineLaunch => return game::start(self, &mut i, game::Mode::Offline, a),
                     Prepare => return game::start(self, &mut i, game::Mode::Prepare, a),
                     #[cfg(debug_assertions)]
                     DemoLaunch => return game::demo::run(self, &i, a),
@@ -658,7 +662,7 @@ pub fn control_job(app: AppHandle, key: String, control: String) -> Result<(), S
 #[tauri::command]
 pub async fn operate(app: AppHandle, request: Request) -> Result<Value, String> {
     use Action::*;
-    let is_game = matches!(request.action, Launch);
+    let is_game = matches!(request.action, Launch | OfflineLaunch);
     #[cfg(debug_assertions)]
     let preview = matches!(request.action, DemoLaunch) && request.args["dryRun"] == true;
     #[cfg(debug_assertions)]
@@ -768,7 +772,8 @@ pub async fn operate(app: AppHandle, request: Request) -> Result<Value, String> 
     }
     let handle = app.clone();
     let output = tauri::async_runtime::spawn_blocking(move || -> Result<_> {
-        let ctx = Context::new(handle, job)?;
+        let mut ctx = Context::new(handle, job)?;
+        ctx.offline = matches!(request.action, OfflineLaunch);
         let target = if is_game || matches!(request.action, Prepare) {
             Some(ctx.instance(&request.id)?)
         } else {
@@ -852,7 +857,7 @@ pub async fn operate(app: AppHandle, request: Request) -> Result<Value, String> 
 }
 
 fn should_snapshot(action: Action, instance: &Instance, stopped: bool) -> bool {
-    matches!(action, Action::Launch) && instance.automatic_backup && !stopped
+    matches!(action, Action::Launch | Action::OfflineLaunch) && instance.automatic_backup && !stopped
 }
 
 fn finish_job(app: &AppHandle) {
@@ -881,6 +886,7 @@ mod contracts {
         };
         assert!(should_snapshot(Action::Launch, &i, false));
         assert!(!should_snapshot(Action::Launch, &i, true));
+        assert!(should_snapshot(Action::OfflineLaunch, &i, false));
         assert!(!should_snapshot(Action::Prepare, &i, false));
         #[cfg(debug_assertions)]
         assert!(!should_snapshot(Action::DemoLaunch, &i, false));
@@ -927,6 +933,7 @@ mod contracts {
             "icon",
             "folder",
             "launch",
+            "offlineLaunch",
             "prepare",
             "settings",
             "moveFolder",

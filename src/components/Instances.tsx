@@ -14,7 +14,7 @@ import {
   Undo2,
 } from "lucide-react"
 import { defaults, loaders, type Instance } from "../lib/home"
-import { run, useDashboard, useRead, usePlay } from "../lib/engine"
+import { run, useDashboard, useRead, usePlay, useOfflinePlay, offlineSupported } from "../lib/engine"
 import { useUi } from "../lib/store"
 import { Dialog, Status, stamp, goInstance, CopyText } from "./Shared"
 import { showNotes } from "./Notes"
@@ -599,6 +599,7 @@ export function Detail({ i }: { i: Instance }) {
   const [tab, set] = useState("Content")
   const { go, notify } = useUi()
   const play = usePlay()
+  const offline = useOfflinePlay()
   const [code, share] = useState("")
   const [exporting, setExporting] = useState(false)
   return (
@@ -630,6 +631,14 @@ export function Detail({ i }: { i: Instance }) {
           Play
         </button>
       </div>
+      {offlineSupported(i) && <div className="row wrap box">
+        <div className="grow">
+          <strong>Singleplayer offline</strong>
+          <p>{offline.ready ? "Play local worlds without refreshing your saved account. Multiplayer and Realms are disabled." : "Verify Minecraft ownership while connected once. A saved, unexpired session is needed for offline play."}</p>
+          <small>Vanilla only · Prepare game files and managed Java while connected.</small>
+        </div>
+        <button className="soft" disabled={!offline.ready} onClick={() => offline.play(i)}>Play offline</button>
+      </div>}
       <div className="tabs">
         {["Content", "Worlds", "Logs", "Options"].map((t) => (
           <button key={t} aria-pressed={tab === t} onClick={() => set(t)}>

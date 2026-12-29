@@ -40,6 +40,7 @@ pub struct Player {
     pub profile: Profile,
     pub active: bool,
     pub signed_in: bool,
+    pub offline_ready: bool,
     pub refreshing: bool,
     pub removing: bool,
     pub needs_login: bool,
@@ -79,7 +80,10 @@ impl Store {
             state TEXT NOT NULL CHECK(state IN ('ready','reauth','removing')),
             active INTEGER NOT NULL DEFAULT 0 CHECK(active IN (0,1))
         ) STRICT;
-        CREATE UNIQUE INDEX IF NOT EXISTS one_current_account ON accounts(active) WHERE active=1;",
+        CREATE UNIQUE INDEX IF NOT EXISTS one_current_account ON accounts(active) WHERE active=1;
+        CREATE TABLE IF NOT EXISTS offline_sessions (
+            id TEXT PRIMARY KEY NOT NULL, expires INTEGER NOT NULL
+        ) STRICT;",
         )
         .map_err(storage)?;
         let fixed = configured
@@ -161,6 +165,7 @@ impl Store {
                 profile,
                 active: row.get(4).map_err(storage)?,
                 signed_in: ready && self.sessions.get(&id).is_some_and(|s| s.valid_for(0)),
+                offline_ready: ready && self.offline_available(&id)?,
                 refreshing: self.refreshing.contains_key(&id),
                 removing: state == "removing",
                 needs_login: !ready,
@@ -184,6 +189,66 @@ impl Store {
             progress,
             issue: self.error,
         })
+    }
+
+    fn offline_key(client: &str, id: &str) -> String {
+        format!("offline:{client}:{id}")
+    }
+
+    fn offline_expiry(&self, id: &str) -> Result<u64> {
+        self.db
+            .query_row("SELECT expires FROM offline_sessions WHERE id=?1", [id], |r| r.get(0))
+            .optional()
+            .map_err(storage)
+            .map(|v| v.unwrap_or(0))
+    }
+
+    fn offline_available(&self, id: &str) -> Result<bool> {
+        Ok(self.sessions.get(id).is_some_and(|s| s.valid_for(45))
+            || self.offline_expiry(id)? > now().saturating_add(45))
+    }
+
+    // A previously verified, unexpired Minecraft access token is cached only in
+    // the OS credential vault. Failure to cache must not prevent normal sign-in.
+    fn cache_offline(&self, client: &str, id: &str, session: &GameSession) -> Result<()> {
+        self.clear_offline_marker(id)?;
+        if session.valid_for(45) {
+            let saved = Secret(format!("{}\n{}", session.expires_at, session.access.0));
+            self.vault.put(&Self::offline_key(client, id), &saved)?;
+            self.db.execute(
+                "INSERT OR REPLACE INTO offline_sessions(id,expires) VALUES(?1,?2)",
+                params![id, session.expires_at],
+            ).map_err(storage)?;
+        }
+        Ok(())
+    }
+
+    fn clear_offline_marker(&self, id: &str) -> Result<()> {
+        self.db.execute("DELETE FROM offline_sessions WHERE id=?1", [id]).map_err(storage)?;
+        Ok(())
+    }
+
+    pub fn offline_session(&self) -> Result<(Profile, String, Secret)> {
+        let id = self.active()?.ok_or(Issue::Reauthenticate)?;
+        let (client,state) = self.record(&id)?;
+        if state != "ready" || Some(&client) != self.client()?.as_ref() {
+            return Err(Issue::Reauthenticate);
+        }
+        let player = self.view()?.accounts.into_iter().find(|p| p.active && p.profile.id == id)
+            .ok_or(Issue::Reauthenticate)?;
+        if let Some(session) = self.sessions.get(&id).filter(|s| s.valid_for(45)) {
+            return Ok((player.profile,client,Secret(session.access.0.clone())));
+        }
+        if self.offline_expiry(&id)? <= now().saturating_add(45) {
+            return Err(Issue::Reauthenticate);
+        }
+        let saved = self.vault.get(&Self::offline_key(&client, &id))?;
+        let (expiry, token) = saved.0.split_once('\n').ok_or(Issue::Reauthenticate)?;
+        let expiry = expiry.parse::<u64>().map_err(|_| Issue::Reauthenticate)?;
+        if expiry <= now().saturating_add(45) || token.is_empty() {
+            return Err(Issue::Reauthenticate);
+        }
+        Ok((player.profile,client,Secret(token.to_owned())))
     }
 
     pub fn ids(&self) -> Result<Vec<String>> {
@@ -279,6 +344,7 @@ impl Store {
         tx.commit().map_err(storage)?;
         self.issues.remove(&id);
         self.retry_at.remove(&id);
+        let _ = self.cache_offline(client, &id, &verified.session);
         self.sessions.insert(id, verified.session);
         Ok(())
     }
@@ -343,6 +409,8 @@ impl Store {
                 params![encoded, id],
             )
             .map_err(storage)?;
+        let (client, _) = self.record(id)?;
+        let _ = self.cache_offline(&client, id, &verified.session);
         self.sessions.insert(id.to_owned(), verified.session);
         self.issues.remove(id);
         self.retry_at.remove(id);
@@ -369,6 +437,9 @@ impl Store {
             Issue::Network | Issue::RateLimited | Issue::Service | Issue::Vault
         ) {
             self.sessions.remove(id);
+            self.clear_offline_marker(id)?;
+            let (client, _) = self.record(id)?;
+            let _ = self.vault.remove(&Self::offline_key(&client, id));
         }
         if matches!(
             error,
@@ -403,6 +474,8 @@ impl Store {
             )
             .map_err(storage)?;
         // Leave a visible retry row when the OS credential store is locked.
+        self.clear_offline_marker(id)?;
+        self.vault.remove(&Self::offline_key(&client, id))?;
         self.vault.remove(&format!("{client}:{id}"))?;
         self.db
             .execute("DELETE FROM accounts WHERE id=?1", [id])
