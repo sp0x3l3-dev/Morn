@@ -1,4 +1,5 @@
 name: Publish Morn 0.9.26 Windows and Linux preview
+# Rebuild with checked loader version comparison.
 on:
   push:
     branches: [main]

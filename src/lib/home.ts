@@ -73,9 +73,10 @@ export function supportsCompanion(instance: Instance | undefined): boolean {
   if (!instance.loaderVersion) return true
   if (!/^\d+(\.\d+)*$/.test(instance.loaderVersion)) return false
   const actual = instance.loaderVersion.split(".").map(Number)
-  for (let index = 0; index < minimum.length; index++) {
-    if (actual[index] === undefined) return false
-    if (actual[index] !== minimum[index]) return actual[index] > minimum[index]
+  for (const [index, required] of minimum.entries()) {
+    const installed = actual[index]
+    if (installed === undefined) return false
+    if (installed !== required) return installed > required
   }
   return true
 }
