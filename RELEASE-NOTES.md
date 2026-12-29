@@ -1,3 +1,8 @@
+## Morn 0.9.28 — Mojang API approval clarification
+
+- Settings → About and the website now acknowledge that Morn's registered AppID was approved for Java Edition API access by Mojang Enforcement. Morn remains an independent, unofficial launcher.
+- No changes to instance folders, account backup archives or existing settings.
+
 ## Morn 0.9.27 — Minecraft 1.21.11 and 26.1 Companion ports
 
 - Added the matching Fabric 1.21.11 Companion JAR (Java 21, Loader 0.18.4+, Fabric API 0.141.4–0.141.7 for 1.21.11).

@@ -457,6 +457,7 @@ export function Settings({ data }: { data: Dashboard }) {
                 Report a bug on GitHub
               </button>
             )}
+            <section className="row"><div><b>Mojang API access approved</b><p>Morn’s registered AppID is approved by Mojang Enforcement for Minecraft Java Edition service API access.</p></div></section>
             <p>Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.</p>
           </div>}
         </div>

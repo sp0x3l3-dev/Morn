@@ -120,5 +120,7 @@ For Windows publisher signing with a compatible exportable certificate, set the 
 
 Optional integrations use `MORN_DISCORD_ID` at build time and `CURSEFORGE_API_KEY` in the local app environment. Never distribute a CurseForge key in the repository. Morn codes and .mrpack exports share supported downloadable files, loader and version. Local settings, credentials and worlds are excluded.
 
+Morn’s registered AppID is approved by Mojang Enforcement for Minecraft Java Edition service API access. This approval applies to API access, not product endorsement.
+
 Not an official Minecraft product, not approved by or associated with Mojang or Microsoft.
 
