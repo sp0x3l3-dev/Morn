@@ -615,8 +615,8 @@ impl Context {
                     SaveLocker => return companion::save_outfit(self, &dir, a),
                     Shop | BuyCosmetic => {
                         ensure!(
-                            i.loader == "Fabric" && i.version == "26.3",
-                            "Choose a Fabric 26.3 instance."
+                            companion::supported(&i),
+                            "Choose a supported Fabric 26.2 or 26.3 instance."
                         );
                         return companion::shop(self, &dir, a, matches!(r.action, BuyCosmetic));
                     }

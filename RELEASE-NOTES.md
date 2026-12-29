@@ -1,3 +1,9 @@
+## Morn 0.9.26 — Companion version expansion (first port)
+
+- Added a separate Minecraft Fabric 26.2 Companion build using Java 25, Loader 0.20.1 or newer, and Fabric API 0.161.2+26.2.
+- Existing 26.3 support remains unchanged. Locker, emotes, world colours, menus and cosmetics use the matching version-specific JAR.
+- The 26.2 Fabric mixin and entry-point smoke test passed. Live rendering/gameplay still needs manual QA. Other versions remain unsupported pending their own ports; the 26.x compatibility audit is included.
+
 ## Morn 0.9.25 — Minecraft launcher only
 
 - Removed the separate Morn Wilds guest sandbox and its navigation entry points. Morn launches actual Minecraft Java Edition.
