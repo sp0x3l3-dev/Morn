@@ -124,3 +124,7 @@ Morn’s registered AppID is approved by Mojang Enforcement for Minecraft Java E
 
 Not an official Minecraft product, not approved by or associated with Mojang or Microsoft.
 
+
+### Automatic full-instance recovery (Windows/OneDrive)
+
+Enable automatic recovery once in Morn with your Minecraft profile and private OneDrive account. Existing opted-in profiles migrate automatically. Morn saves every instance folder in the background while running (including in the tray), after changes and at least daily when idle. On a new installation, sign into the same Minecraft profile and OneDrive; missing instances are restored automatically from the newest available backup before new backups start. Existing instances are never overwritten. Check OneDrive has finished syncing before reinstalling Windows. Morn does not operate its own backup storage. Disable recovery in Settings if you no longer want it.

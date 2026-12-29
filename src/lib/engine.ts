@@ -112,7 +112,7 @@ export type Fit = {
   banner?: boolean
   pins?: (string|null)[]
 }
-export type CloudState = { available: boolean; enabled: boolean; folder?: string; snapshots: { name: string; created: number }[] }
+export type CloudState = { available: boolean; enabled: boolean; phase: "unset" | "disabled" | "recovering" | "enabled"; folder?: string; snapshots: { name: string; created: number }[] }
 type Queries = {
   cloudStatus: [Empty, CloudState]
   locker: [Empty, Fit]
@@ -237,7 +237,7 @@ export function useRead<K extends keyof Queries>(
     networkMode: "always",
     retry: false,
     staleTime: action === "dashboard" ? 2000 : 15000,
-    refetchInterval: poll && action === "dashboard" ? (q) => {
+    refetchInterval: poll && action === "cloudStatus" ? 30000 : poll && action === "dashboard" ? (q) => {
       const job = (q.state.data as Dashboard | undefined)?.job
       return job && job[1].label !== "Playing" ? 1800 : 30000
     } : false,
@@ -328,6 +328,7 @@ export function useEvents() {
       listen("morn-session-error", () => useUi.getState().notify("Couldn’t save this session. Check the free space on your drive.")),
       listen("morn-notes-unavailable", () => useUi.getState().notify("Ctrl+Shift+N is busy. Open Notes from the game progress bar.")),
       listen<string>("morn-backup-error", ({ payload }) => useUi.getState().notify(payload)),
+      listen<number>("morn-recovery-complete", ({ payload }) => useUi.getState().notify(`Restored ${payload} instance${payload === 1 ? "" : "s"} from OneDrive.`)),
       listen("morn-activity", () => {
         void client.invalidateQueries({ queryKey: ["morn", "dashboard"] })
       }),

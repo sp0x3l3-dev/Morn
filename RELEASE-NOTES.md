@@ -1,3 +1,10 @@
+## Morn 0.9.29 — Automatic instance recovery
+
+- Full-instance backups now run in the native background process, including while Morn is in the tray, after library changes or Minecraft exits and at least daily while idle.
+- Existing opt-ins are carried forward. New users can enable private OneDrive backup and recovery once.
+- On reinstall, sign into the same Minecraft profile and OneDrive; Morn automatically restores missing instances from the latest available backup before starting new backups. Existing instances are never overwritten.
+- Includes worlds, mods, resource packs, shaders, settings and archived instances. Two complete generations are retained. OneDrive must finish syncing before a disk wipe.
+
 ## Morn 0.9.28 — Mojang API approval clarification
 
 - Settings → About and the website now acknowledge that Morn's registered AppID was approved for Java Edition API access by Mojang Enforcement. Morn remains an independent, unofficial launcher.
