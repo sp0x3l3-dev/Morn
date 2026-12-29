@@ -250,7 +250,10 @@ impl Job {
         loop {
             ensure!(!self.stop.load(Ordering::Relaxed), "Operation cancelled");
             if self.automatic_cloud {
-                ensure!(self.app.state::<Work>().waiting.lock().unwrap().is_empty(), "Foreground operation has priority");
+                ensure!(
+                    self.app.state::<Work>().waiting.lock().unwrap().is_empty(),
+                    "Foreground operation has priority"
+                );
             }
             if !self.paused.load(Ordering::Relaxed) {
                 return Ok(());

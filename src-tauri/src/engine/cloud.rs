@@ -43,16 +43,20 @@ fn setting(account: &str) -> String {
 
 // Local choice: absent = new installation, 0 = opted out, 1 = ready, 2 = recovery pending.
 fn preference(c: &Context, account: &str) -> Result<Option<u8>> {
-    let value: Option<String> = c.db.query_row(
-        "SELECT value FROM settings WHERE key=?1",
-        [setting(account)],
-        |r| r.get(0),
-    ).optional()?;
-    value.map(|v| {
-        let n = v.parse::<u8>()?;
-        ensure!(n <= 2, "Invalid recovery preference");
-        Ok(n)
-    }).transpose()
+    let value: Option<String> =
+        c.db.query_row(
+            "SELECT value FROM settings WHERE key=?1",
+            [setting(account)],
+            |r| r.get(0),
+        )
+        .optional()?;
+    value
+        .map(|v| {
+            let n = v.parse::<u8>()?;
+            ensure!(n <= 2, "Invalid recovery preference");
+            Ok(n)
+        })
+        .transpose()
 }
 
 fn folder_setting(account: &str) -> String {
@@ -61,9 +65,13 @@ fn folder_setting(account: &str) -> String {
 
 fn folder_preference(c: &Context, account: &str, folder: &Path) -> Result<Option<u8>> {
     let local = preference(c, account)?;
-    let bound: Option<String> = c.db.query_row(
-        "SELECT value FROM settings WHERE key=?1", [folder_setting(account)], |r| r.get(0),
-    ).optional()?;
+    let bound: Option<String> =
+        c.db.query_row(
+            "SELECT value FROM settings WHERE key=?1",
+            [folder_setting(account)],
+            |r| r.get(0),
+        )
+        .optional()?;
     if local != Some(0) && bound.is_some_and(|p| Path::new(&p) != folder) {
         return Ok(None);
     }
@@ -73,7 +81,10 @@ fn folder_preference(c: &Context, account: &str, folder: &Path) -> Result<Option
 fn bind_folder(c: &Context, account: &str, folder: &Path) -> Result<()> {
     c.db.execute(
         "INSERT OR REPLACE INTO settings(key,value) VALUES(?1,?2)",
-        params![folder_setting(account), folder.to_str().context("Invalid OneDrive folder")?],
+        params![
+            folder_setting(account),
+            folder.to_str().context("Invalid OneDrive folder")?
+        ],
     )?;
     Ok(())
 }
@@ -100,20 +111,29 @@ fn read_consent(folder: &Path, account: &str) -> Result<Option<bool>> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(e) => return Err(e.into()),
     };
-    ensure!(file.metadata()?.len() <= 4096, "Invalid recovery preference file");
+    ensure!(
+        file.metadata()?.len() <= 4096,
+        "Invalid recovery preference file"
+    );
     let consent: Consent = serde_json::from_reader(file)?;
-    ensure!(consent.schema == 1 && consent.account == account, "Recovery preference belongs to another profile");
+    ensure!(
+        consent.schema == 1 && consent.account == account,
+        "Recovery preference belongs to another profile"
+    );
     Ok(Some(consent.enabled))
 }
 
 fn write_consent(folder: &Path, account: &str, enabled: bool) -> Result<()> {
     directory(folder.to_owned())?;
     let mut temp = tempfile::NamedTempFile::new_in(folder)?;
-    serde_json::to_writer(temp.as_file_mut(), &Consent {
-        schema: 1,
-        account: account.to_owned(),
-        enabled,
-    })?;
+    serde_json::to_writer(
+        temp.as_file_mut(),
+        &Consent {
+            schema: 1,
+            account: account.to_owned(),
+            enabled,
+        },
+    )?;
     temp.as_file().sync_all()?;
     temp.persist(safe(folder, "recovery.json")?)?;
     Ok(())
@@ -135,10 +155,23 @@ enum Automatic {
     Idle,
 }
 
-fn decision(local: Option<u8>, remote: Option<bool>, latest: Option<i64>, count: usize, changed: i64, time: i64) -> Automatic {
+fn decision(
+    local: Option<u8>,
+    remote: Option<bool>,
+    latest: Option<i64>,
+    count: usize,
+    changed: i64,
+    time: i64,
+) -> Automatic {
     match phase(local, remote) {
         "recovering" if remote == Some(true) && latest.is_some() => Automatic::Restore,
-        "enabled" if count > 0 && latest.is_none_or(|stamp| changed > stamp || time.saturating_sub(stamp) >= 86400) => Automatic::Backup,
+        "enabled"
+            if count > 0
+                && latest
+                    .is_none_or(|stamp| changed > stamp || time.saturating_sub(stamp) >= 86400) =>
+        {
+            Automatic::Backup
+        }
         _ => Automatic::Idle,
     }
 }
@@ -151,7 +184,10 @@ fn verify_active(c: &Context, account: &str) -> Result<()> {
     let state = tauri::async_runtime::block_on(auth::auth_state(c.app.clone()))
         .map_err(|_| anyhow!("Cannot verify account"))?;
     ensure!(
-        state.accounts.iter().any(|p| p.active && p.signed_in && !p.removing && Uuid::parse_str(&p.profile.id).is_ok_and(|id| id.simple().to_string() == account)),
+        state.accounts.iter().any(|p| p.active
+            && p.signed_in
+            && !p.removing
+            && Uuid::parse_str(&p.profile.id).is_ok_and(|id| id.simple().to_string() == account)),
         "Account changed before cloud recovery completed"
     );
     Ok(())
@@ -290,7 +326,10 @@ fn read_manifest(zip: &mut ZipArchive<fs::File>, account: &str) -> Result<Manife
 }
 
 fn backup(c: &Context, folder: &Path, account: &str) -> Result<Value> {
-    ensure!(folder_preference(c, account, folder)? == Some(1), "Finish recovery or enable backups first");
+    ensure!(
+        folder_preference(c, account, folder)? == Some(1),
+        "Finish recovery or enable backups first"
+    );
     match read_consent(folder, account)? {
         Some(true) => (),
         None => write_consent(folder, account, true)?,
@@ -334,7 +373,10 @@ fn backup(c: &Context, folder: &Path, account: &str) -> Result<Value> {
     temp.as_file().sync_all()?;
     c.job.check()?;
     verify_active(c, account)?;
-    ensure!(read_consent(folder, account)? == Some(true), "Recovery has been disabled");
+    ensure!(
+        read_consent(folder, account)? == Some(true),
+        "Recovery has been disabled"
+    );
     c.job.check()?;
     temp.persist_noclobber(folder.join(&filename))?;
     // Keep two complete generations. Never remove a previous backup on failure.
@@ -469,8 +511,17 @@ fn restore(c: &Context, folder: &Path, account: &str, file: &str) -> Result<Valu
             }
         }
         if activate {
-            tx.execute("INSERT OR REPLACE INTO settings(key,value) VALUES(?1,'1')", [setting(account)])?;
-            tx.execute("INSERT OR REPLACE INTO settings(key,value) VALUES(?1,?2)", params![folder_setting(account), folder.to_str().context("Invalid OneDrive folder")?])?;
+            tx.execute(
+                "INSERT OR REPLACE INTO settings(key,value) VALUES(?1,'1')",
+                [setting(account)],
+            )?;
+            tx.execute(
+                "INSERT OR REPLACE INTO settings(key,value) VALUES(?1,?2)",
+                params![
+                    folder_setting(account),
+                    folder.to_str().context("Invalid OneDrive folder")?
+                ],
+            )?;
         }
         tx.commit()?;
         Ok(())
@@ -498,7 +549,9 @@ pub(super) fn run(c: &Context, r: &Request) -> Result<Value> {
     }
     let Some(root) = root else {
         if matches!(r.action, Action::CloudStatus) {
-            return Ok(json!({"available":false,"enabled":local.is_some_and(|n| n != 0),"phase":phase(local,None),"snapshots":[]}));
+            return Ok(
+                json!({"available":false,"enabled":local.is_some_and(|n| n != 0),"phase":phase(local,None),"snapshots":[]}),
+            );
         }
         bail!("Set up OneDrive and let it sync before using instance recovery");
     };
@@ -516,12 +569,15 @@ pub(super) fn run(c: &Context, r: &Request) -> Result<Value> {
                 })
                 .collect();
             let state = phase(local, remote);
-            Ok(json!({"available":true,"enabled":matches!(state,"enabled"|"recovering"),"phase":state,"folder":folder,"snapshots":snapshots}))
+            Ok(
+                json!({"available":true,"enabled":matches!(state,"enabled"|"recovering"),"phase":state,"folder":folder,"snapshots":snapshots}),
+            )
         }
         Action::CloudEnable => {
             ensure!(r.args["enabled"] == true, "Consent is required");
             // Write the account-specific preference into OneDrive so a clean installation can discover it.
-            let pending = local != Some(1) && (remote == Some(true) || !archives(&folder)?.is_empty());
+            let pending =
+                local != Some(1) && (remote == Some(true) || !archives(&folder)?.is_empty());
             write_consent(&folder, &account, true)?;
             bind_folder(c, &account, &folder)?;
             set_preference(c, &account, if pending { 2 } else { 1 })?;
@@ -535,7 +591,9 @@ pub(super) fn run(c: &Context, r: &Request) -> Result<Value> {
 
 // Native background task, independent of the webview, navigation, or tray visibility.
 fn tick(c: &Context, account: &str) -> Result<()> {
-    let Some(root) = cloud_root() else { return Ok(()); };
+    let Some(root) = cloud_root() else {
+        return Ok(());
+    };
     let folder = profile_dir(&root, &c.root, account)?;
     let local = folder_preference(c, account, &folder)?;
     let mut remote = read_consent(&folder, account)?;
@@ -560,7 +618,12 @@ fn tick(c: &Context, account: &str) -> Result<()> {
         [],
         |r| r.get(0),
     )?;
-    let changed = instances.iter().map(|r| r.instance.last_played).max().unwrap_or(0).max(modified);
+    let changed = instances
+        .iter()
+        .map(|r| r.instance.last_played)
+        .max()
+        .unwrap_or(0)
+        .max(modified);
     let plan = decision(local, remote, latest, instances.len(), changed, now());
     let label = match plan {
         Automatic::Idle => return Ok(()),
@@ -574,7 +637,10 @@ fn tick(c: &Context, account: &str) -> Result<()> {
     let _ = c.app.emit("morn-activity", ());
     let result = match plan {
         Automatic::Restore => {
-            let name = snapshots[0].file_name().and_then(|n| n.to_str()).context("Invalid backup name")?;
+            let name = snapshots[0]
+                .file_name()
+                .and_then(|n| n.to_str())
+                .context("Invalid backup name")?;
             restore(c, &folder, account, name)
         }
         Automatic::Backup => backup(c, &folder, account),
@@ -592,7 +658,12 @@ fn tick(c: &Context, account: &str) -> Result<()> {
         }
         Err(error) if work.waiting.lock().unwrap().is_empty() => {
             c.record(label, &format!("{error:#}"));
-            let _ = c.app.emit("morn-backup-error", format!("{label} failed. Check Downloads & activity. Your previous backups were kept."));
+            let _ = c.app.emit(
+                "morn-backup-error",
+                format!(
+                    "{label} failed. Check Downloads & activity. Your previous backups were kept."
+                ),
+            );
         }
         Err(_) => (),
     }
@@ -607,18 +678,33 @@ pub(crate) fn background(app: AppHandle) {
             if cloud_root().is_none() {
                 continue;
             }
-            let Ok(state) = auth::auth_state(app.clone()).await else { continue; };
-            let Some(player) = state.accounts.into_iter().find(|p| p.active && p.signed_in && !p.removing) else { continue; };
-            let Ok(id) = Uuid::parse_str(&player.profile.id) else { continue; };
+            let Ok(state) = auth::auth_state(app.clone()).await else {
+                continue;
+            };
+            let Some(player) = state
+                .accounts
+                .into_iter()
+                .find(|p| p.active && p.signed_in && !p.removing)
+            else {
+                continue;
+            };
+            let Ok(id) = Uuid::parse_str(&player.profile.id) else {
+                continue;
+            };
             let account = id.simple().to_string();
-            if retry_after.get(&account).is_some_and(|until| *until > now()) {
+            if retry_after
+                .get(&account)
+                .is_some_and(|until| *until > now())
+            {
                 continue;
             }
             let work = app.state::<Work>();
             if !work.waiting.lock().unwrap().is_empty() {
                 continue;
             }
-            let Ok(guard) = work.gate.clone().try_lock_owned() else { continue; };
+            let Ok(guard) = work.gate.clone().try_lock_owned() else {
+                continue;
+            };
             let handle = app.clone();
             let job = Arc::new(Job {
                 app: app.clone(),
@@ -633,14 +719,23 @@ pub(crate) fn background(app: AppHandle) {
                 let c = Context::new(handle, job)?;
                 verify_active(&c, &task_account)?;
                 tick(&c, &task_account)
-            }).await;
+            })
+            .await;
             let started = work.current.lock().unwrap().is_some();
             if started {
                 finish_job(&app);
             }
             drop(guard);
             if !matches!(result, Ok(Ok(()))) {
-                retry_after.insert(account, now() + if work.waiting.lock().unwrap().is_empty() { 300 } else { 15 });
+                retry_after.insert(
+                    account,
+                    now()
+                        + if work.waiting.lock().unwrap().is_empty() {
+                            300
+                        } else {
+                            15
+                        },
+                );
             } else {
                 retry_after.remove(&account);
             }
@@ -656,15 +751,42 @@ mod tests {
     fn automation_waits_for_consent_and_recovers_before_uploading() {
         let time = 100_000;
         assert_eq!(decision(None, None, Some(1), 2, 0, time), Automatic::Idle);
-        assert_eq!(decision(Some(0), Some(true), Some(1), 2, 0, time), Automatic::Idle);
-        assert_eq!(decision(Some(1), Some(false), Some(1), 2, 0, time), Automatic::Idle);
-        assert_eq!(decision(None, Some(true), None, 2, 0, time), Automatic::Idle);
-        assert_eq!(decision(None, Some(true), Some(1), 0, 0, time), Automatic::Restore);
-        assert_eq!(decision(Some(2), Some(true), Some(1), 2, 0, time), Automatic::Restore);
-        assert_eq!(decision(Some(1), Some(true), None, 2, 0, time), Automatic::Backup);
-        assert_eq!(decision(Some(1), Some(true), Some(time - 1), 2, time, time), Automatic::Backup);
-        assert_eq!(decision(Some(1), Some(true), Some(time - 1), 2, 0, time), Automatic::Idle);
-        assert_eq!(decision(Some(1), Some(true), Some(1), 0, 0, time), Automatic::Idle);
+        assert_eq!(
+            decision(Some(0), Some(true), Some(1), 2, 0, time),
+            Automatic::Idle
+        );
+        assert_eq!(
+            decision(Some(1), Some(false), Some(1), 2, 0, time),
+            Automatic::Idle
+        );
+        assert_eq!(
+            decision(None, Some(true), None, 2, 0, time),
+            Automatic::Idle
+        );
+        assert_eq!(
+            decision(None, Some(true), Some(1), 0, 0, time),
+            Automatic::Restore
+        );
+        assert_eq!(
+            decision(Some(2), Some(true), Some(1), 2, 0, time),
+            Automatic::Restore
+        );
+        assert_eq!(
+            decision(Some(1), Some(true), None, 2, 0, time),
+            Automatic::Backup
+        );
+        assert_eq!(
+            decision(Some(1), Some(true), Some(time - 1), 2, time, time),
+            Automatic::Backup
+        );
+        assert_eq!(
+            decision(Some(1), Some(true), Some(time - 1), 2, 0, time),
+            Automatic::Idle
+        );
+        assert_eq!(
+            decision(Some(1), Some(true), Some(1), 0, 0, time),
+            Automatic::Idle
+        );
     }
 
     #[test]
