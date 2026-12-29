@@ -79,4 +79,4 @@ main a:hover{text-decoration:underline}
 .skin-meta button{min-height:28px;padding:4px 8px;white-space:nowrap}
 #skin-status{overflow-wrap:anywhere}
 #skin-status[data-error=true]{color:#ff9fc4}
-@media(max-width:565px){#stage{height:540px;padding:10px}.canvas-controls{padding:9px 12px}}
+@media(max-width:565px){main{width:94%}.grid{grid-template-columns:minmax(0,1fr)}#stage{height:540px;padding:10px}.canvas-controls{padding:9px 12px}.canvas-controls .tools{flex-wrap:wrap}}
