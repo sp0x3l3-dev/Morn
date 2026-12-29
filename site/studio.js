@@ -124,26 +124,38 @@ stage.ondragleave=()=>stage.classList.remove('over')
 stage.ondrop=e=>{e.preventDefault();stage.classList.remove('over');load(e.dataTransfer.files[0])}
 // The grid and magnification are DOM-only; canvas, PNG and pack keep their native pixels.
 const surface=$('pixel-surface')
-let magnification=3
-function zoomCanvas(change){
- const previous=magnification
- magnification=Math.max(2,Math.min(12,magnification+change))
+const MIN_SCALE=2, MAX_SCALE=24
+let magnification=8
+function zoomCanvas(next, preserve=true){
+ const previous=magnification, before=surface.getBoundingClientRect(), viewport=stage.getBoundingClientRect()
+ const cx=viewport.left+stage.clientWidth/2, cy=viewport.top+stage.clientHeight/2
+ const px=Math.max(0,Math.min(w,(cx-before.left)/previous))
+ const py=Math.max(0,Math.min(h,(cy-before.top)/previous))
+ magnification=Math.max(MIN_SCALE,Math.min(MAX_SCALE,next))
  surface.style.setProperty('--pixel-scale',magnification+'px')
  $('zoom-level').value=magnification+'×'
- $('zoom-out').disabled=magnification===2
- $('zoom-in').disabled=magnification===12
- if(previous!==magnification){
-  stage.scrollLeft=Math.max(0,(stage.scrollLeft+stage.clientWidth/2)*magnification/previous-stage.clientWidth/2)
-  stage.scrollTop=Math.max(0,(stage.scrollTop+stage.clientHeight/2)*magnification/previous-stage.clientHeight/2)
+ $('zoom-out').disabled=magnification===MIN_SCALE
+ $('zoom-in').disabled=magnification===MAX_SCALE
+ if(preserve&&previous!==magnification){
+  const after=surface.getBoundingClientRect()
+  stage.scrollLeft+=after.left+px*magnification-cx
+  stage.scrollTop+=after.top+py*magnification-cy
  }
 }
-$('zoom-out').onclick=()=>zoomCanvas(-1)
-$('zoom-in').onclick=()=>zoomCanvas(1)
+$('zoom-out').onclick=()=>zoomCanvas(magnification-2)
+$('zoom-in').onclick=()=>zoomCanvas(magnification+2)
+$('zoom-fit').onclick=()=>{
+ const style=getComputedStyle(stage)
+ const availableWidth=stage.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight)
+ const availableHeight=stage.clientHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom)
+ zoomCanvas(Math.floor(Math.min(availableWidth/w,availableHeight/h)),false)
+ stage.scrollTo(0,0)
+}
 $('grid-toggle').onclick=()=>{
  const visible=surface.classList.toggle('show-grid')
  $('grid-toggle').setAttribute('aria-pressed',String(visible))
 }
-zoomCanvas(0)
+zoomCanvas(8,false)
 function pos(e){
  const r=board.getBoundingClientRect()
  return [Math.max(0,Math.min(w-1,Math.floor(w*(e.clientX-r.left)/r.width))),
