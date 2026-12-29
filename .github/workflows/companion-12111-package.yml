@@ -1,0 +1,87 @@
+name: Test and package Companion 1.21.11
+on:
+  push:
+    branches: [companion-0927-release]
+    paths: ['companion/**', '.github/workflows/companion-12111-package.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: companion-12111-package
+  cancel-in-progress: false
+jobs:
+  package:
+    if: github.ref == 'refs/heads/companion-0927-release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
+      - name: Build exact 1.21.11 JAR
+        run: gradle -p companion/legacy --no-daemon build
+      - name: Install virtual display and software graphics
+        run: sudo apt-get update && sudo apt-get install -y xvfb xauth libgl1-mesa-dri libopenal1 xdotool
+      - name: Start the real 1.21.11 development client with Fabric and Companion
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LIBGL_ALWAYS_SOFTWARE=1
+          export ALSOFT_DRIVERS=null
+          mkdir -p companion/legacy/run
+          xvfb-run -a -s '-screen 0 1280x900x24' bash -c '
+            gradle -p companion/legacy --no-daemon runClient > "$RUNNER_TEMP/morn-client.log" 2>&1 &
+            game=$!
+            trap "kill $game 2>/dev/null || true" EXIT
+            for i in $(seq 1 150); do
+              if ! kill -0 "$game" 2>/dev/null; then cat "$RUNNER_TEMP/morn-client.log"; exit 1; fi
+              if grep -Fq "[Morn] Companion client initialized" "$RUNNER_TEMP/morn-client.log" && grep -Eq "Sound engine started|OpenAL initialized" "$RUNNER_TEMP/morn-client.log"; then
+                sleep 12
+                kill -0 "$game"
+                if grep -Ei "Mixin apply failed|Mixin transformation of .* failed|Minecraft has crashed|Crash report saved|Exception in thread \"Render thread\"" "$RUNNER_TEMP/morn-client.log"; then exit 1; fi
+                echo "1.21.11 client initialized and remained running."
+                exit 0
+              fi
+              sleep 3
+            done
+            tail -150 "$RUNNER_TEMP/morn-client.log"
+            exit 1
+          '
+      - name: Upload mod and startup log
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: Morn-Companion-1.21.11
+          path: |
+            companion/legacy/build/libs/Morn-Companion-0.9.27-12111.jar
+            ${{ runner.temp }}/morn-client.log
+          if-no-files-found: warn
+      - name: Embed the tested artifact on the release branch
+        run: |
+          python3 - <<'PY'
+          import base64, hashlib, pathlib, zipfile, json
+          jar = pathlib.Path("companion/legacy/build/libs/Morn-Companion-0.9.27-12111.jar")
+          raw = jar.read_bytes()
+          with zipfile.ZipFile(jar) as z:
+              meta = json.loads(z.read("fabric.mod.json"))
+              assert meta["depends"]["minecraft"] == "1.21.11"
+              assert meta["id"] == "morn_companion"
+              assert z.read("app/morn/client/Morn.class")[:4] == b"\xca\xfe\xba\xbe"
+          encoded = base64.b64encode(raw)
+          split = 120 * ((len(encoded)+479)//480)
+          for i in range(4):
+              part = encoded[i*split:(i+1)*split]
+              pathlib.Path(f"src-tauri/companion-1.21.11-part{i+1}.b64").write_bytes(b"\n".join(part[j:j+120] for j in range(0,len(part),120))+b"\n")
+          print("Companion SHA256:", hashlib.sha256(raw).hexdigest())
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src-tauri/companion-1.21.11-part*.b64
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m 'Embed tested Fabric 1.21.11 Companion'
+          git push origin HEAD:companion-0927-release

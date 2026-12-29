@@ -1,0 +1,43 @@
+plugins {
+    id 'fabric-loom' version '1.14.10'
+}
+repositories {
+    maven { url = 'https://maven.fabricmc.net/' }
+    mavenCentral()
+}
+dependencies {
+    minecraft 'com.mojang:minecraft:1.21.11'
+    mappings loom.officialMojangMappings()
+    modImplementation 'net.fabricmc:fabric-loader:0.18.4'
+    modImplementation 'net.fabricmc.fabric-api:fabric-api:0.141.4+1.21.11'
+}
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+}
+def port = file('../ports/1.21.11')
+def portNames = port.listFiles().findAll { it.name.endsWith('.java') }.collect { it.name }
+tasks.register('preparePort', Sync) {
+    from('..') { include '*.java'; exclude portNames }
+    from(port) { include '*.java' }
+    into(layout.buildDirectory.dir('port-src'))
+}
+sourceSets.main.java.srcDirs = [layout.buildDirectory.dir('port-src')]
+tasks.named('compileJava') { dependsOn 'preparePort' }
+tasks.withType(JavaCompile).configureEach {
+    options.release = 21
+    options.encoding = 'UTF-8'
+    options.compilerArgs += ['-Xmaxerrs', '200', '-proc:none']
+}
+
+version = '0.9.27-12111'
+base.archivesName = 'Morn-Companion'
+tasks.register('prepareResources', Exec) {
+    commandLine 'python3', file('prepare_resources.py'), layout.buildDirectory.dir('port-resources').get().asFile
+    inputs.files(fileTree('../../src-tauri') { include 'companion*.b64' })
+    outputs.dir(layout.buildDirectory.dir('port-resources'))
+}
+sourceSets.main.resources.srcDirs = [layout.buildDirectory.dir('port-resources')]
+tasks.named('processResources') { dependsOn 'prepareResources' }
+loom {
+    mixin { useLegacyMixinAp = false }
+}
