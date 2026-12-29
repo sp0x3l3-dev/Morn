@@ -49,10 +49,25 @@ jobs:
           name: custom-cloaks-${{ matrix.minecraft }}
           path: morn-companion-${{ matrix.minecraft }}.jar
           if-no-files-found: error
+  site-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build:site
+      - run: npm install --no-save --package-lock=false playwright@1.57.0
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/cape-studio-smoke.mjs
   embed-and-check:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
-    needs: [companion]
+    needs: [companion, site-check]
     permissions:
       contents: write
     steps:
