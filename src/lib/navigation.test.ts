@@ -56,3 +56,12 @@ it("saves the last display choice after rapid changes and rolls back a failed wr
   expect(useUi.getState().notice).toContain("Could not save")
   setLook(defaultLook)
 })
+
+it("opens the local guest sandbox without an account dialog", () => {
+  const { open, go, travel } = useUi.getState()
+  open("account")
+  go("Guest Mode")
+  expect(useUi.getState()).toMatchObject({ page: "Guest Mode", modal: null })
+  travel(-1,[])
+  expect(useUi.getState().page).toBe("Home")
+})

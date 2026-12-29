@@ -1,0 +1,39 @@
+name: Test Morn Wilds guest sandbox
+on:
+  pull_request:
+    paths:
+      - 'src/lib/guestWorld*'
+      - 'src/components/GuestWilds.tsx'
+      - 'src/guest.css'
+      - 'src/App.tsx'
+      - 'scripts/guest-smoke.mjs'
+      - '.github/workflows/guest-check.yml'
+permissions:
+  contents: read
+jobs:
+  guest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm install --no-save --package-lock=false playwright@1.57.0
+      - run: npx playwright install --with-deps chromium
+      - name: Play and save a guest world in a browser
+        run: |
+          npm run preview -- --host 127.0.0.1 > "$RUNNER_TEMP/wilds-preview.log" 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173 > /dev/null && break; sleep 1; done
+          node scripts/guest-smoke.mjs
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: guest-smoke
+          path: guest-smoke/
+          if-no-files-found: warn

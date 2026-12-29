@@ -4,6 +4,7 @@ import {
   ArrowUpRight,
   Check,
   CircleAlert,
+  Gamepad2,
   Copy,
   LoaderCircle,
   LogOut,
@@ -174,6 +175,7 @@ export function Accounts() {
   const query = useAccounts()
   const client = useQueryClient()
   const open = useUi((state) => state.open)
+  const go = useUi((state) => state.go)
   const dialog = useRef<HTMLDialogElement>(null)
   const [linked, setLinked] = useState(false)
   const [pending, setPending] = useState(false)
@@ -361,6 +363,9 @@ export function Accounts() {
             )}
           </>
         )}
+        {!confirm && !progress && <button className="account-secondary" disabled={pending} onClick={() => go("Guest Mode")}>
+          <Gamepad2 size={16}/> Play as guest — Morn Wilds
+        </button>}
         {!query.isError && (issue || data?.issue || notice) && (
           <Warning text={issue || (data?.issue ? problems[data.issue] : notice)} />
         )}
