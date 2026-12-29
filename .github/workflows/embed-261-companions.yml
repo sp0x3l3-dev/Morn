@@ -1,0 +1,51 @@
+name: Embed verified 26.1 family Companion variants
+on:
+  push:
+    branches: [companion-0927-release]
+    paths: ['.github/workflows/embed-261-companions.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  embed:
+    if: github.ref == 'refs/heads/companion-0927-release'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          run-id: 52629901701
+          github-token: ${{ github.token }}
+          pattern: morn-companion-26.1*
+          merge-multiple: true
+          path: verified-ports
+      - name: Verify tested JAR hashes and exact game versions
+        run: |
+          python3 - <<'PY'
+          import base64, hashlib, pathlib, zipfile, json
+          hashes = {
+              "26.1": "c76671e2a0c13b43402503b6097f627144cdaad62a66f92f2a2bc44f25896e3b",
+              "26.1.1": "16b1702764241b8f3475f1834efde4721c1b6214e36d7abff571d02c4f55fbf2",
+              "26.1.2": "a8e041410f13fa2c6769c637077f505567799bb7d3529c71bf0db23c61572158"
+          }
+          for version, expected in hashes.items():
+              jar = pathlib.Path(f"verified-ports/morn-companion-{version}.jar")
+              raw = jar.read_bytes()
+              assert hashlib.sha256(raw).hexdigest() == expected
+              with zipfile.ZipFile(jar) as z:
+                  meta = json.loads(z.read("fabric.mod.json"))
+                  assert meta["depends"]["minecraft"] == version
+                  assert meta["id"] == "morn_companion"
+              encoded = base64.b64encode(raw)
+              split = 120 * ((len(encoded)+479)//480)
+              for i in range(4):
+                  part = encoded[i*split:(i+1)*split]
+                  pathlib.Path(f"src-tauri/companion-{version}-part{i+1}.b64").write_bytes(b"\n".join(part[j:j+120] for j in range(0,len(part),120))+b"\n")
+          PY
+      - name: Commit the verified mod assets
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src-tauri/companion-26.1*-part*.b64
+          git commit -m 'Embed verified 26.1 family Companion variants'
+          git push origin HEAD:companion-0927-release

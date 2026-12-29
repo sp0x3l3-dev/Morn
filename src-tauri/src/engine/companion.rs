@@ -17,6 +17,7 @@ pub(super) fn enabled(db: &Connection) -> Result<Vec<String>> {
 fn profile(version: &str) -> Option<([u32; 3], &'static str)> {
     match version {
         "1.21.11" => Some(([0, 18, 4], "0.141.")),
+        "26.1" | "26.1.1" | "26.1.2" => Some(([0, 20, 1], "0.155.")),
         "26.2" => Some(([0, 20, 1], "0.161.")),
         "26.3" => Some(([0, 19, 5], "0.170.")),
         _ => None,
@@ -75,7 +76,9 @@ fn compatible(version: &str, mods: &std::collections::HashMap<String, String>) -
         .get("fabric-api")
         .context("Enable Fabric API in Content or disable Morn Companion in Skins → In game.")?;
     ensure!(
-        if version == "26.2" {
+        if matches!(version, "26.1" | "26.1.1" | "26.1.2") {
+            api == "0.155.5+26.1.2"
+        } else if version == "26.2" {
             api == "0.161.2+26.2"
         } else if version == "1.21.11" {
             api.strip_prefix(api_prefix)
@@ -147,6 +150,24 @@ fn stage(db: &Connection, version: &str, temp: &Path, vm: &mut Vec<String>) -> R
             include_str!("../../companion-1.21.11-part3.b64"),
             include_str!("../../companion-1.21.11-part4.b64")
         ),
+        "26.1" => concat!(
+            include_str!("../../companion-26.1-part1.b64"),
+            include_str!("../../companion-26.1-part2.b64"),
+            include_str!("../../companion-26.1-part3.b64"),
+            include_str!("../../companion-26.1-part4.b64")
+        ),
+        "26.1.1" => concat!(
+            include_str!("../../companion-26.1.1-part1.b64"),
+            include_str!("../../companion-26.1.1-part2.b64"),
+            include_str!("../../companion-26.1.1-part3.b64"),
+            include_str!("../../companion-26.1.1-part4.b64")
+        ),
+        "26.1.2" => concat!(
+            include_str!("../../companion-26.1.2-part1.b64"),
+            include_str!("../../companion-26.1.2-part2.b64"),
+            include_str!("../../companion-26.1.2-part3.b64"),
+            include_str!("../../companion-26.1.2-part4.b64")
+        ),
         "26.2" => concat!(
             include_str!("../../companion-26.2-part1.b64"),
             include_str!("../../companion-26.2-part2.b64"),
@@ -212,7 +233,7 @@ pub fn install(c: &Context, i: &mut Instance, args: &Value) -> Result<Value> {
     }
     ensure!(
         supported(i),
-        "Choose Fabric 1.21.11 (loader 0.18.4+), 26.2 (0.20.1+) or 26.3 (0.19.5+)."
+        "Choose Fabric 1.21.11, 26.1–26.1.2, 26.2 or 26.3 with a compatible loader."
     );
     let dir = c.dir(i)?;
     let mods = components(&dir)?;
@@ -274,6 +295,33 @@ mod tests {
         assert_eq!(meta["depends"]["minecraft"], "26.2");
         i.version = "26.4".into();
         assert!(!supported(&i));
+        Ok(())
+    }
+
+    #[test]
+    fn exact_26_1_variants_are_selected() -> Result<()> {
+        let db = Connection::open_in_memory()?;
+        db.execute_batch("CREATE TABLE skins(id TEXT PRIMARY KEY,body TEXT);")?;
+        let temp = tempfile::tempdir()?;
+        for version in ["26.1", "26.1.1", "26.1.2"] {
+            let i = Instance {
+                version: version.into(),
+                loader: "Fabric".into(),
+                loader_version: "0.20.1".into(),
+                ..Default::default()
+            };
+            assert!(supported(&i));
+            let mods =
+                std::collections::HashMap::from([("fabric-api".into(), "0.155.5+26.1.2".into())]);
+            assert!(compatible(version, &mods).is_ok());
+            assert!(compatible("26.2", &mods).is_err());
+            stage(&db, version, temp.path(), &mut vec![])?;
+            let mut jar =
+                zip::ZipArchive::new(fs::File::open(temp.path().join("morn-companion.jar"))?)?;
+            let meta: Value = serde_json::from_reader(jar.by_name("fabric.mod.json")?)?;
+            assert_eq!(meta["depends"]["minecraft"], version);
+            assert!(jar.by_name("app/morn/client/Morn.class")?.size() > 0);
+        }
         Ok(())
     }
 

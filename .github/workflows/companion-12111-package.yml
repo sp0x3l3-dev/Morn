@@ -2,7 +2,7 @@ name: Test and package Companion 1.21.11
 on:
   push:
     branches: [companion-0927-release]
-    paths: ['companion/**', '.github/workflows/companion-12111-package.yml']
+    paths: ['companion/legacy/**', 'companion/ports/1.21.11/**']
   workflow_dispatch:
 permissions:
   contents: write
