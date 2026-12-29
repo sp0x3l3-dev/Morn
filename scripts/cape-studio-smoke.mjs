@@ -25,10 +25,13 @@ try{
  await page.goto("http://127.0.0.1:"+server.address().port+"/cape-studio/")
  await page.locator("#reset:not([disabled])").waitFor()
  await page.locator("#blank").click()
+ assert.equal(await page.locator("#zoom-level").textContent(),"8×")
+ assert.equal(await page.locator("#design").evaluate(el=>el.getBoundingClientRect().width),640)
  const pixel=async(x,y)=>page.locator("#design").evaluate((el,[x,y])=>[...el.getContext("2d").getImageData(x,y,1,1).data],[x,y])
  const pink=[255,67,136,255], blank=[9,7,25,255]
  async function point(x,y){
-  await page.locator("#design").scrollIntoViewIfNeeded()
+  await page.locator("#stage").scrollIntoViewIfNeeded()
+  await page.locator("#stage").evaluate((stage,[x,y])=>{const r=stage.getBoundingClientRect(), b=stage.querySelector("canvas").getBoundingClientRect(); const px=b.left+(x+.5)*b.width/80,py=b.top+(y+.5)*b.height/128; if(px<r.left+12||px>r.right-20)stage.scrollLeft+=px-r.left-stage.clientWidth/2;if(py<r.top+12||py>r.bottom-20)stage.scrollTop+=py-r.top-stage.clientHeight/2},[x,y])
   const r=await page.locator("#design").boundingBox()
   return [r.x+(x+.5)*r.width/80,r.y+(y+.5)*r.height/128]
  }
@@ -60,8 +63,16 @@ try{
  assert.equal(await page.locator("#grid-toggle").getAttribute("aria-pressed"),"false")
  assert.deepEqual(await pixel(5,5),pink)
  await page.locator("#zoom-in").click()
- assert.equal(await page.locator("#zoom-level").textContent(),"4×")
+ assert.equal(await page.locator("#zoom-level").textContent(),"10×")
  assert.equal(await page.locator("#design").evaluate(el=>el.width),80)
+ for(let i=0;i<7;i++)await page.locator("#zoom-in").click()
+ assert.equal(await page.locator("#zoom-level").textContent(),"24×")
+ assert.equal(await page.locator("#design").evaluate(el=>el.getBoundingClientRect().width),1920)
+ assert.equal(await page.locator("#zoom-in").isDisabled(),true)
+ await page.locator("#zoom-fit").click()
+ assert.ok(Number.parseInt(await page.locator("#zoom-level").textContent())<8)
+ assert.equal(await page.locator("#stage").evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1),true)
+ assert.deepEqual(await pixel(5,5),pink)
  const png=Buffer.from(await page.evaluate(()=>{
   const c=document.createElement("canvas");c.width=c.height=64
   const g=c.getContext("2d");g.fillStyle="#48e9a1";g.fillRect(0,0,64,64)
@@ -95,8 +106,11 @@ try{
  await mkdir("cape-smoke",{recursive:true})
  await page.screenshot({path:"cape-smoke/desktop.png",fullPage:true})
  await page.setViewportSize({width:390,height:844})
+ await page.reload()
+ assert.equal(await page.locator("#zoom-level").textContent(),"8×")
  await page.locator("#canvas").scrollIntoViewIfNeeded()
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true)
+ assert.equal(await page.locator("#stage").evaluate(el=>el.scrollWidth>el.clientWidth),true)
  await page.screenshot({path:"cape-smoke/mobile.png",fullPage:true})
  assert.deepEqual(errors,[])
  console.log("Cape Studio browser smoke: pixel stamp, lines, Shift snap, undo/redo, grid, zoom, skin lookup, error/reset, PNG and mobile passed.")
