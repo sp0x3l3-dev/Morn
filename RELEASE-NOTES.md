@@ -1,3 +1,10 @@
+## Morn 0.9.27 — Minecraft 1.21.11 and 26.1 Companion ports
+
+- Added the matching Fabric 1.21.11 Companion JAR (Java 21, Loader 0.18.4+, Fabric API 0.141.4–0.141.7 for 1.21.11).
+- Added separate 26.1, 26.1.1 and 26.1.2 builds (Loader 0.20.1+, Fabric API 0.155.5+26.1.2). All three passed Fabric mixin and entry-point smoke tests; full gameplay QA remains pending.
+- Enable it from Locker → In game on eligible Fabric instances. Existing 26.2 and 26.3 Companion support and saved instances remain intact.
+- Unsupported versions are not given an incompatible JAR. Additional versions need their own builds and checks.
+
 ## Morn 0.9.26 — Companion version expansion (first port)
 
 - Added a separate Minecraft Fabric 26.2 Companion build using Java 25, Loader 0.20.1 or newer, and Fabric API 0.161.2+26.2.

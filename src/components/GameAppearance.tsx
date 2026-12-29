@@ -34,7 +34,7 @@ export function GameAppearance({instance,name,enabled,eligible}:GameProps) {
       <small>Soft corners, four accent colours and a sliding slot marker. Switch to instant motion at any time.</small></div></div>
     <div className="row"><Keyboard size={18}/><div><b>Right Ctrl → Morn Settings</b>
       <small>Press Right Shift for the locker. Remap either shortcut in Minecraft’s key binds.</small></div></div>
-    {!eligible&&<small>Choose Fabric 26.2 (Loader 0.20.1+) or 26.3 (Loader 0.19.5+).</small>}
+    {!eligible&&<small>Choose Fabric 1.21.11 (Loader 0.18.4+), 26.1–26.1.2 or 26.2 (0.20.1+), or 26.3 (0.19.5+).</small>}
     <button className={enabled?"soft":"primary"} disabled={busy||!!data?.job||(!eligible&&!enabled)||!instance} onClick={()=>void toggle()}>
       <SlidersHorizontal size={15}/>{busy?"Saving…":enabled?"Disable companion":"Enable companion"}
     </button>

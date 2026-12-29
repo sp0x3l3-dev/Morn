@@ -1,7 +1,8 @@
 public class Smoke{
  public static void main(String[] args)throws Exception{
+ var hud=java.util.Arrays.asList(args).contains("26.1")?"net.minecraft.client.gui.Gui":"net.minecraft.client.gui.Hud";
  var cl=new net.fabricmc.loader.impl.launch.knot.Knot(net.fabricmc.api.EnvType.CLIENT).init(new String[0]);
- for(String name:new String[]{"net.minecraft.client.renderer.SkyRenderer","net.minecraft.world.level.biome.Biome","net.minecraft.client.renderer.texture.SkinTextureDownloader","net.minecraft.client.multiplayer.PlayerInfo","net.minecraft.client.gui.Hud","net.minecraft.client.gui.components.AbstractButton","net.minecraft.client.renderer.entity.EntityRenderer","net.minecraft.client.gui.components.PlayerTabOverlay","net.minecraft.client.model.player.PlayerModel"}){
+ for(String name:new String[]{"net.minecraft.client.renderer.SkyRenderer","net.minecraft.world.level.biome.Biome","net.minecraft.client.renderer.texture.SkinTextureDownloader","net.minecraft.client.multiplayer.PlayerInfo",hud,"net.minecraft.client.gui.components.AbstractButton","net.minecraft.client.renderer.entity.EntityRenderer","net.minecraft.client.gui.components.PlayerTabOverlay","net.minecraft.client.model.player.PlayerModel"}){
  var clazz=Class.forName(name,false,cl);var methods=java.util.Arrays.stream(clazz.getDeclaredMethods()).map(m->m.getName()).filter(n->n.contains("morn$")).toList();System.out.println(name+" "+methods); if(methods.isEmpty())throw new AssertionError(name);
  }
  var main=Class.forName("app.morn.client.Presence",true,cl);main.getMethod("onInitialize").invoke(main.getConstructor().newInstance());

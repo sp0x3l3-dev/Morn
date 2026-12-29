@@ -73,10 +73,13 @@ describe("Tauri request and response shapes", () => {
 describe("Morn Companion compatibility", () => {
   it("supports only the matching tested Fabric variants", () => {
     const fabric = { ...defaults(), loader: "Fabric" as const, loaderVersion: "0.20.1" }
-    for (const version of ["26.2", "26.3"]) expect(supportsCompanion({...fabric, version})).toBe(true)
-    for (const version of ["26.1", "26.4", "26.4.1", "1.21.11", "26.2-pre1"]) {
+    for (const version of ["1.21.11", "26.1", "26.1.1", "26.1.2", "26.2", "26.3"]) expect(supportsCompanion({...fabric, version})).toBe(true)
+    for (const version of ["26.4", "26.4.1", "1.21.10", "1.21.8", "26.2-pre1"]) {
       expect(supportsCompanion({...fabric, version})).toBe(false)
     }
+    expect(supportsCompanion({...fabric, version:"1.21.11", loaderVersion:"0.18.3"})).toBe(false)
+    expect(supportsCompanion({...fabric, version:"1.21.11", loaderVersion:"0.18.4"})).toBe(true)
+    expect(supportsCompanion({...fabric, version:"1.21.11", loader:"Vanilla"})).toBe(false)
     expect(supportsCompanion({...fabric, version:"26.2", loaderVersion:"0.19.5"})).toBe(false)
     expect(supportsCompanion({...fabric, version:"26.3", loaderVersion:"0.19.5"})).toBe(true)
     expect(supportsCompanion({...fabric, version:"26.2", loader:"Vanilla"})).toBe(false)

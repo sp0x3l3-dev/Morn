@@ -67,7 +67,8 @@ export function describe(instance: Instance): string {
 /** Match the exact, packaged Companion variants in the native launcher. */
 export function supportsCompanion(instance: Instance | undefined): boolean {
   if (!instance || instance.loader !== "Fabric") return false
-  const minimum = instance.version === "26.2" ? [0, 20, 1] :
+  const minimum = instance.version === "1.21.11" ? [0, 18, 4] :
+    ["26.1", "26.1.1", "26.1.2", "26.2"].includes(instance.version) ? [0, 20, 1] :
     instance.version === "26.3" ? [0, 19, 5] : undefined
   if (!minimum) return false
   if (!instance.loaderVersion) return true
