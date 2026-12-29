@@ -14,10 +14,15 @@ dependencies {
 java {
     toolchain.languageVersion = JavaLanguageVersion.of(21)
 }
-sourceSets.main.java {
-    srcDirs = ['..']
-    include '*.java'
+def port = file('../ports/1.21.11')
+def portNames = port.listFiles().findAll { it.name.endsWith('.java') }.collect { it.name }
+tasks.register('preparePort', Sync) {
+    from('..') { include '*.java'; exclude portNames }
+    from(port) { include '*.java' }
+    into(layout.buildDirectory.dir('port-src'))
 }
+sourceSets.main.java.srcDirs = [layout.buildDirectory.dir('port-src')]
+tasks.named('compileJava') { dependsOn 'preparePort' }
 tasks.withType(JavaCompile).configureEach {
     options.release = 21
     options.encoding = 'UTF-8'
