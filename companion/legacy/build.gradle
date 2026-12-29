@@ -28,3 +28,16 @@ tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
     options.compilerArgs += ['-Xmaxerrs', '200', '-proc:none']
 }
+
+version = '0.9.26-12111-preview'
+base.archivesName = 'Morn-Companion'
+tasks.register('prepareResources', Exec) {
+    commandLine 'python3', file('prepare_resources.py'), layout.buildDirectory.dir('port-resources').get().asFile
+    inputs.files(fileTree('../../src-tauri') { include 'companion*.b64' })
+    outputs.dir(layout.buildDirectory.dir('port-resources'))
+}
+sourceSets.main.resources.srcDirs = [layout.buildDirectory.dir('port-resources')]
+tasks.named('processResources') { dependsOn 'prepareResources' }
+loom {
+    mixin { useLegacyMixinAp = false }
+}

@@ -20,5 +20,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.2.1'
-      - name: Compile Morn Companion against official 1.21.11 mappings
-        run: gradle -p companion/legacy --no-daemon compileJava
+      - name: Build and remap Morn Companion against official 1.21.11 mappings
+        run: gradle -p companion/legacy --no-daemon build
+      - name: Inspect remapped mod
+        run: |
+          jar tf companion/legacy/build/libs/Morn-Companion-0.9.26-12111-preview.jar | grep -E 'fabric.mod.json|morn.mixins.json|app/morn/client/Morn.class|assets/morn/locker.json'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Morn-Companion-1.21.11-preview
+          path: companion/legacy/build/libs/Morn-Companion-0.9.26-12111-preview.jar
+          if-no-files-found: error
