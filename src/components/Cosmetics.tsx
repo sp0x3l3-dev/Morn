@@ -2,6 +2,7 @@ import { useState, useId } from "react"
 import { Check, RotateCcw, Search } from "lucide-react"
 import { closet, cloth, bannerIndex, ownsItem, bundles } from "../lib/locker"
 import { sculptKind } from "../lib/cosmeticGeometry"
+import { licensedItems } from "../lib/licensedModels"
 import type { Fit } from "../lib/engine"
 
 const groups=["All items",...new Set(closet.map(item=>item.group)), "Bundles"]
@@ -12,6 +13,8 @@ type Box=[number,number,number,number,number,number,number,number,number]
 export function Thumbnail({index}:{index:number}){
   const model=closet[index]!
   const lighting=useId()
+  const licensed=licensedItems[index]
+  if(licensed)return <svg className="locker-thumb" aria-hidden="true" viewBox="0 0 128 128"><image href={"data:image/png;base64,"+licensed.thumb} width="128" height="128"/></svg>
   const back=model.slot==="back"
   const boxes=(model.boxes as Box[]).slice().sort((a,b)=>(a[2]-b[2])*(back?1:-1))
   const points=boxes.map(([x,y,z,w,h,d,rgb,channel,print])=>{

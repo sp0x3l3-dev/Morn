@@ -1,7 +1,7 @@
 """Rebuild the opt-in Fabric 26.3 client with JDK 25, Python 3.11 and Node 24.
 Run python3 companion/build.py --fetch to verify and compile against upstream
 dependencies in a temporary directory. Alternatively use an existing CLASSPATH.
-The distributable contains only Morn's own classes, geometry and animations.
+Includes attributed CC0 cosmetic meshes; see THIRD-PARTY-COSMETICS.md.
 """
 import base64
 import hashlib
@@ -18,7 +18,7 @@ import zlib
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-VERSION = "0.9.21"
+VERSION = "0.9.22"
 PINNED = {
     "https://maven.fabricmc.net/org/ow2/asm/asm/9.10.1/asm-9.10.1.jar": "ed825d10ab1399c8c0cb669e688cf0c8c82629b4c8399b58352b68e92ca10fcb",
     "https://maven.fabricmc.net/net/fabricmc/sponge-mixin/0.17.5+mixin.0.8.7/sponge-mixin-0.17.5+mixin.0.8.7.jar": "03f0065023bfc3045d71bfb99872451d9ad5a0800a5a0dac34ab8c7d5c134f5d",
@@ -102,6 +102,13 @@ def build(path):
         files[f"assets/morn/textures/{stem}.png"]=(art/(stem+".png")).read_bytes()
     files["assets/morn/font/badge.json"]={"providers":[{"type":"bitmap","file":"morn:badge.png",
         "height":11,"ascent":9,"chars":[chr(0xe982)]}]}
+    imported=json.loads((HERE/"licensed-items.json").read_bytes())
+    for i,item in imported.items():
+        files[f"assets/morn/textures/licensed_thumb_{i}.png"]=base64.b64decode(item.pop("thumb"))
+    files["assets/morn/licensed-items.json"]=imported
+    for source in (HERE/"licensed").glob("*.json"):
+        files[f"assets/morn/licensed/{source.name}"]=source.read_bytes()
+    files["assets/morn/THIRD-PARTY-COSMETICS.md"]=(ROOT/"THIRD-PARTY-COSMETICS.md").read_bytes()
     files["assets/morn/locker.json"]=json.loads((HERE/"locker.json").read_bytes())
     files["assets/morn/emote-shop.json"]=json.loads((HERE/"emote-shop.json").read_bytes())
     files["assets/morn/sounds.json"]={"moon_bounce":{"sounds":[{"name":"morn:moon_bounce","stream":False}]}}
