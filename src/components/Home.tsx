@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { ChevronLeft, ChevronRight, ArrowRight, Box, Clock3, Compass, FolderOpen, Layers3, Pin, Play, Plus } from "lucide-react"
-import { useDashboard, usePlay, useRead } from "../lib/engine"
+import { useDashboard, usePlay, useRead, useOfflinePlay, offlineSupported } from "../lib/engine"
 import { greeting, type Instance } from "../lib/home"
 import { useUi } from "../lib/store"
 import { Scenery } from "./Scenery"
@@ -71,6 +71,7 @@ export function Home() {
   const title = useGreeting()
   const { open, go } = useUi()
   const play = usePlay()
+  const offline = useOfflinePlay()
   const list = useDashboard().data?.instances ?? []
   const recent = [...list].sort((a, b) => b.lastPlayed - a.lastPlayed)
   const [focus, feature] = useState("")
@@ -98,6 +99,7 @@ export function Home() {
           <div className="hero-controls">
             {last ? <>
               <button className="play" onClick={() => play(last)}><Play fill="currentColor" />Play</button>
+              {offline.ready && offlineSupported(last) && <button className="manage" onClick={() => offline.play(last)}>Play offline</button>}
               <button className="manage" onClick={() => go("Detail", last)}><FolderOpen />Manage</button>
             </> : <>
               <button className="play" onClick={() => open("create")}><Plus />Create instance</button>

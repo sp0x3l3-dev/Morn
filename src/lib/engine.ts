@@ -164,6 +164,7 @@ type Results = Queries & {
   icon: [Empty, null]
   folder: [Empty, null]
   launch: [{ quick?: string }, null]
+  offlineLaunch: [{ quick?: string }, null]
   demoLaunch: [{ dryRun: boolean }, DemoPreview | null]
   prepare: [Empty, { java: number; version: string; main: string }]
   settings: [Config, null]
@@ -257,12 +258,46 @@ export function useArtwork(kind: Queries["artwork"][0]["kind"], enabled = true) 
 export function useDashboard() {
   return useRead("dashboard", "", {})
 }
+export function offlineSupported(i: Pick<Instance, "loader" | "version">) {
+  const match = /^(\d+)\.(\d+)(?:\.\d+)?$/.exec(i.version)
+  return i.loader === "Vanilla" && !!match &&
+    ((Number(match[1]) === 1 && Number(match[2]) >= 21) || Number(match[1]) === 26)
+}
+export function useOfflinePlay() {
+  const { data } = useAccounts()
+  const ready = !!data?.accounts.some(p => p.active && p.offlineReady)
+  return {
+    ready,
+    play(i: Instance, quick?: string) {
+      const ui = useUi.getState()
+      if (!offlineSupported(i)) {
+        ui.notify("Offline singleplayer requires a modern Vanilla instance.")
+        return
+      }
+      if (!ready) {
+        ui.notify("Connect and verify Minecraft ownership once to cache a session for offline play.")
+        return
+      }
+      if (quick && !quick.startsWith("world:")) {
+        ui.notify("Offline play only supports singleplayer worlds.")
+        return
+      }
+      ui.select(i)
+      void run("offlineLaunch", i.id, quick === undefined ? {} : { quick })
+    }
+  }
+}
 export function usePlay() {
   const { data } = useAccounts()
+  const offline = useOfflinePlay()
   return (i: Instance, quick?: string) => {
     const ui = useUi.getState()
     ui.select(i)
     if (!data?.accounts.some((p) => p.active && p.signedIn)) {
+      if (offline.ready && offlineSupported(i) && (!quick || quick.startsWith("world:"))) {
+        offline.play(i, quick)
+        return
+      }
       ui.open("account")
       return
     }

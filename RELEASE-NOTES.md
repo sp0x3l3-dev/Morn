@@ -1,3 +1,9 @@
+## Morn 0.9.23 — Offline singleplayer
+
+- Play modern Vanilla singleplayer worlds without an online account refresh using a securely cached, unexpired session from an account that previously verified ownership.
+- Offline launches use prepared local files and managed Java; no custom hooks, JVM overrides, mod loaders, server Quick Play or Realms. The official client multiplayer and chat restrictions are applied.
+- Existing worlds, settings and automatic local backups are preserved. Sign out, account rejection or expiry prevents offline launch. First-time Java Edition ownership verification still requires signing in.
+
 ## Morn 0.9.22 — Licensed cosmetic models
 
 - Replaced 34 existing cosmetic entries, or their chest pieces, with actual licensed Quaternius meshes: packs, crowns, fish, fox, ray, robots, crystals and armour.

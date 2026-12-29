@@ -1,7 +1,7 @@
 import {readFileSync} from "node:fs"
 import {expect,it,vi} from "vitest"
 import {invoke} from "@tauri-apps/api/core"
-import {run} from "./engine"
+import {run,offlineSupported} from "./engine"
 import {defaults} from "./home"
 
 vi.mock("@tauri-apps/api/core",()=>({invoke:vi.fn(),isTauri:()=>false}))
@@ -37,4 +37,19 @@ it("requests an explicit OptiFine loader build without exposing a local path",as
   const args={version:"1.21.11",loader:"Forge" as const,loaderVersion:"61.0.8"}
   expect(await run("importOptifine","",args)).toBe("new-id")
   expect(invoke).toHaveBeenCalledWith("operate",{request:{action:"importOptifine",id:"",args}})
+})
+
+
+it("supports modern vanilla singleplayer, not modded or legacy versions", () => {
+  expect(offlineSupported({loader:"Vanilla",version:"1.21.11"})).toBe(true)
+  expect(offlineSupported({loader:"Vanilla",version:"26.3"})).toBe(true)
+  expect(offlineSupported({loader:"Fabric",version:"26.3"})).toBe(false)
+  expect(offlineSupported({loader:"Vanilla",version:"1.20.6"})).toBe(false)
+  expect(offlineSupported({loader:"Vanilla",version:"26.3-pre1"})).toBe(false)
+})
+
+it("routes offline launches without credential or multiplayer arguments",async()=>{
+  vi.mocked(invoke).mockResolvedValueOnce(null)
+  await run("offlineLaunch","id",{quick:"world:My world"})
+  expect(invoke).toHaveBeenLastCalledWith("operate",{request:{action:"offlineLaunch",id:"id",args:{quick:"world:My world"}}})
 })

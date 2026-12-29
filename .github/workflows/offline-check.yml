@@ -1,0 +1,45 @@
+name: Validate offline singleplayer
+on:
+  pull_request:
+    paths:
+      - 'src-tauri/src/auth/**'
+      - 'src-tauri/src/engine/game.rs'
+      - 'src-tauri/src/engine/mod.rs'
+      - 'src-tauri/src/engine/net.rs'
+      - '.github/workflows/offline-check.yml'
+permissions:
+  contents: read
+jobs:
+  format:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup component add rustfmt
+      - run: cargo fmt --manifest-path src-tauri/Cargo.toml
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: formatted-offline-sources
+          path: |
+            src-tauri/src/auth/store.rs
+            src-tauri/src/auth/mod.rs
+            src-tauri/src/auth/tests.rs
+            src-tauri/src/engine/game.rs
+            src-tauri/src/engine/mod.rs
+            src-tauri/src/engine/net.rs
+          if-no-files-found: error
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libdbus-1-dev libssl-dev
+      - run: rustup update stable --no-self-update && rustup default stable
+      - run: npm ci
+      - run: npm run check

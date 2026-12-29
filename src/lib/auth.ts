@@ -73,6 +73,7 @@ export type Profile = {
 export type Player = {
   active: boolean
   signedIn: boolean
+  offlineReady?: boolean
   refreshing: boolean
   needsLogin: boolean
   removing: boolean
