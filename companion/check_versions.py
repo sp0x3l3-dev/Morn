@@ -78,13 +78,14 @@ def classpath(folder, version):
 
 def sources(version):
     original = {p.name: p for p in build.HERE.glob("*.java")}
-    for path in (build.HERE / "ports" / version).glob("*.java"):
+    family = "26.1" if version in {"26.1", "26.1.1", "26.1.2"} else version
+    for path in (build.HERE / "ports" / family).glob("*.java"):
         if path.name not in original:
             raise ValueError("Unknown port source " + path.name)
         original[path.name] = path
     return sorted(original.values())
 
-def smoke(folder, package):
+def smoke(folder, package, version):
     # Fabric's runtime also needs the ASM modules not used by javac.
     for module in ("asm-tree", "asm-commons", "asm-util", "asm-analysis"):
         name = f"{module}-9.10.1.jar"
@@ -106,7 +107,7 @@ def smoke(folder, package):
     client = next(folder.glob("mc-0-*.jar"))
     subprocess.run(["java", "-cp", cp + os.pathsep + str(tests),
                     "-Dfabric.gameJarPath=" + str(client), "-Dfabric.development=false",
-                    "Smoke"], cwd=run, check=True)
+                    "Smoke", "26.1" if version.startswith("26.1") else version], cwd=run, check=True)
 
 def check(version, package=None):
     with tempfile.TemporaryDirectory(prefix="morn-compat-") as temp:
@@ -115,7 +116,7 @@ def check(version, package=None):
         if package is not None:
             build.build(folder, game_version=version, cp=cp, source_files=sources(version), output=package)
             if version != "26.3":
-                smoke(folder, package)
+                smoke(folder, package, version)
             return
         classes = folder / "classes"
         classes.mkdir()

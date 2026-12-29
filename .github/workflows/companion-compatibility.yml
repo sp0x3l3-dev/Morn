@@ -26,17 +26,17 @@ jobs:
           distribution: temurin
           java-version: '25'
       - uses: actions/setup-node@v7.2.0
-        if: matrix.minecraft == '26.2'
+        if: startsWith(matrix.minecraft, '26.1') || matrix.minecraft == '26.2'
         with:
           node-version: 24
       - name: Compile against exact Minecraft and Fabric API versions
         run: python3 companion/check_versions.py '${{ matrix.minecraft }}'
-      - name: Package and load the 26.2 companion
-        if: matrix.minecraft == '26.2'
-        run: python3 companion/check_versions.py 26.2 --package "$RUNNER_TEMP/morn-companion-26.2.jar"
+      - name: Package and load matching companion variant
+        if: startsWith(matrix.minecraft, '26.1') || matrix.minecraft == '26.2'
+        run: python3 companion/check_versions.py '${{ matrix.minecraft }}' --package "$RUNNER_TEMP/morn-companion-${{ matrix.minecraft }}.jar"
       - uses: actions/upload-artifact@v7.0.2
-        if: matrix.minecraft == '26.2'
+        if: startsWith(matrix.minecraft, '26.1') || matrix.minecraft == '26.2'
         with:
-          name: morn-companion-26.2
-          path: ${{ runner.temp }}/morn-companion-26.2.jar
+          name: morn-companion-${{ matrix.minecraft }}
+          path: ${{ runner.temp }}/morn-companion-${{ matrix.minecraft }}.jar
           if-no-files-found: error
