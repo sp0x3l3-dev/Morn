@@ -1,0 +1,24 @@
+name: Companion 1.21.11 port audit
+on:
+  push:
+    branches: [companion-legacy-12111]
+    paths: ['companion/**', '.github/workflows/companion-legacy-audit.yml']
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
+      - name: Compile Morn Companion against official 1.21.11 mappings
+        run: gradle -p companion/legacy --no-daemon compileJava
