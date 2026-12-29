@@ -5,6 +5,7 @@
 - Supported Companion instances include the profile's custom cloaks as independent entries in the in-game Cloaks collection. Existing catalogue assets and Fireworks cloak are unchanged.
 - Cloak selection is stored independently for each account across its supported instances on the same device. No external upload or other-player visibility.
 - Walk animation now has greater cloth curvature and travelling lower-hem ripples.
+- Morn has a dedicated Key Binds category for its Locker, Settings and Emotes shortcuts.
 
 ## Morn 0.9.30 — Spotify account connection
 

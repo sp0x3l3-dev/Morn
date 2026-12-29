@@ -29,7 +29,7 @@ public final class Emotes {
     private static final SoundEvent MUSIC=SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("morn","moon_bounce"));
     private Emotes() {}
     static void register(){
-        key=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.morn.emotes",InputConstants.KEY_B,KeyMapping.Category.INVENTORY));
+        key=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.morn.emotes",InputConstants.KEY_B,Morn.KEY_CATEGORY));
     }
     static void tick(Minecraft mc){
         while(key.consumeClick()){

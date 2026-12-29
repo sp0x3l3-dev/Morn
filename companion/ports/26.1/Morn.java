@@ -24,6 +24,7 @@ import net.minecraft.network.chat.Component;
 public final class Morn implements ClientModInitializer {
     static final Gson JSON = new Gson();
     private static KeyMapping locker, preferences;
+    static KeyMapping.Category KEY_CATEGORY;
     static Wallet wallet;
     static boolean creator;
     static String notice = "";
@@ -85,8 +86,9 @@ public final class Morn implements ClientModInitializer {
     }
 
     @Override public void onInitializeClient() {
+        KEY_CATEGORY=KeyMapping.Category.register(net.minecraft.resources.Identifier.fromNamespaceAndPath("morn","controls"));
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STARTED.register(Morn::load);
-        locker=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.morn.locker",InputConstants.KEY_RSHIFT,KeyMapping.Category.INVENTORY));
+        locker=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.morn.locker",InputConstants.KEY_RSHIFT,KEY_CATEGORY));
         preferences=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.morn.settings",InputConstants.KEY_RCONTROL,KeyMapping.Category.INVENTORY));
         Badges.register();
         Emotes.register();

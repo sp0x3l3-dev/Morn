@@ -4,6 +4,9 @@ on:
     branches: [morn-0931-custom-cloaks]
 permissions:
   contents: read
+concurrency:
+  group: private-cloaks-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   companion:
     runs-on: ubuntu-24.04
@@ -75,6 +78,7 @@ jobs:
                   assert meta['id']=='morn_companion' and meta['depends']['minecraft']==version
                   assert b'customId' in z.read('app/morn/client/Catalog$Item.class')
                   assert b'morn.customCloakSelection' in z.read('app/morn/client/Catalog.class')
+                  assert json.loads(z.read('assets/morn/lang/en_us.json'))['key.category.morn.controls']=='Morn'
               encoded=base64.b64encode(raw)
               split=120*((len(encoded)+479)//480)
               for i in range(4):
