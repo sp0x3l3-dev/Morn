@@ -45,9 +45,10 @@ public final class Attachments extends RenderLayer<AvatarRenderState,PlayerModel
 // All dimensions are skin pixels in the parent bone's space. Positive Y is up,
 // positive Z is behind the player. A single submission shares light and material.
 final class Locker {
-    private record Blocks(PoseStack.Pose pose,VertexConsumer vertices,int light) {
+    private record Blocks(PoseStack.Pose pose,VertexConsumer vertices,int light,int alpha) {
+        Blocks(PoseStack.Pose pose,VertexConsumer vertices,int light){this(pose,vertices,light,255);}
         void vertex(float x,float y,float z,float nx,float ny,float nz,int rgb,float u,float v) {
-            vertices.addVertex(pose,x,y,z).setColor(0xff000000|rgb).setUv(u/64,v/64)
+            vertices.addVertex(pose,x,y,z).setColor((alpha<<24)|(rgb&0xffffff)).setUv(u/64,v/64)
                 .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose,nx,ny,nz);
         }
         void face(float x,float y,float z,float dx,float dy,float dz,float ax,float ay,float az,
@@ -89,7 +90,8 @@ final class Locker {
         for(int i:fit.gear())item(s,c,light,state,model,Catalog.ITEMS[i]);
     }
     private static final CapeMotion capeMotion=new CapeMotion();
-    private static void cape(PoseStack s, SubmitNodeCollector c,int light,AvatarRenderState state,float[] a){
+    private static void cape(PoseStack s, SubmitNodeCollector c,int light,AvatarRenderState state,Catalog.Item item){
+        float[] a=item.boxes()[0];
         var player=Minecraft.getInstance().player;
         float stride=0;
         if(player!=null){
@@ -124,7 +126,7 @@ final class Locker {
                 b.vertex(5,fy[j-1],fz[j-1],1,0,0,side,0,0);
             }
         });
-        if(id>=0)printCape(s,c,light,id,mesh,half+.006f,frame,count);
+        if(id>=0)printCape(s,c,light,Catalog.PRINTS[id],mesh,half+.006f,frame,count,false,255);
         else c.submitCustomGeometry(s,RenderTypes.entityCutout(Attachments.WHITE),(pose,v)->{
             Blocks b=new Blocks(pose,v,light);
             for(int j=1;j<=CapeMotion.N;j++){
@@ -133,14 +135,17 @@ final class Locker {
                 b.face(5,back.y()[j],back.z()[j],-10,0,0,0,back.y()[j-1]-back.y()[j],back.z()[j-1]-back.z()[j],0,nz,ny,rgb,0,0,1,1);
             }
         });
-        if(id==16)printCape(s,c,0xf000f0,17,mesh,half+.018f,frame,count);
+        if(id==16)printCape(s,c,0xf000f0,Catalog.PRINTS[17],mesh,half+.018f,frame,count,true,255);
+        // The moon follows the same cloth strips. Its single transparent print is
+        // full-bright, while the base fabric keeps the world's normal lighting.
+        if(item.moonGlow())printCape(s,c,0xf000f0,Catalog.VIDAV_MOON,mesh,half+.018f,0,1,true,Catalog.moonAlpha());
     }
-    private static void printCape(PoseStack s,SubmitNodeCollector c,int light,int id,CapeMotion.Mesh mesh,float offset,
-                                  float frame,int count){
-        var layer=id==17?RenderTypes.entityTranslucentEmissive(Catalog.PRINTS[id]):RenderTypes.entityCutout(Catalog.PRINTS[id]);
+    private static void printCape(PoseStack s,SubmitNodeCollector c,int light,Identifier texture,CapeMotion.Mesh mesh,
+                                  float offset,float frame,int count,boolean emissive,int alpha){
+        var layer=emissive?RenderTypes.entityTranslucentEmissive(texture):RenderTypes.entityCutout(texture);
         var back=mesh.surface(offset);
         c.submitCustomGeometry(s,layer,(pose,v)->{
-            Blocks b=new Blocks(pose,v,light);
+            Blocks b=new Blocks(pose,v,light,alpha);
             float strip=64f/(count*CapeMotion.N);
             for(int j=1;j<=CapeMotion.N;j++){
                 float ny=(mesh.y()[j-1]-mesh.y()[j])/CapeMotion.LENGTH;
@@ -194,7 +199,7 @@ final class Locker {
             s.popPose();return;
         }
         if(item.group().equals("Cloaks")){
-            cape(s,c,light,state,item.boxes()[0]);
+            cape(s,c,light,state,item);
             s.popPose();return;
         }
         c.submitCustomGeometry(s,RenderTypes.entityCutout(Attachments.WHITE),(pose,v)->{

@@ -146,6 +146,8 @@ public final class Wardrobe extends Screen {
                 }else g.fill(px-half,py-h/2+row,px+half+1,py-h/2+row+1,tone);
             }
             if(id>=0)thumb(PRINTS[id],px-w/2,py-h/2,w,h,80,128,id<5?1:16);
+            if(it.moonGlow())g.blit(RenderPipelines.GUI_TEXTURED,VIDAV_MOON,px-w/2,py-h/2,
+                0f,0f,w,h,80,128,80,128,(moonAlpha()<<24)|0xffffff);
         }
     }
     private void settings(){

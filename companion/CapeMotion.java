@@ -5,6 +5,13 @@ final class CapeMotion {
     static final int N=16;
     static final float LENGTH=16f/N;
     static final float DEPTH=1.4f;
+    // Match the launcher's 3.2 s glow. Wall time also works in the paused locker.
+    static int moonAlpha(long nanos,boolean reduced){
+        if(reduced)return 153;
+        double phase=Math.floorMod(nanos,3_200_000_000L)/3_200_000_000.0;
+        return 153-(int)Math.round(102*Math.cos(2*Math.PI*phase));
+    }
+
     private final float[] pitch=new float[N], speed=new float[N];
     private float last=Float.NaN, movement;
     private int player=-1;

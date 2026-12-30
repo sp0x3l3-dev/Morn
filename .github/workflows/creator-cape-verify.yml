@@ -87,6 +87,8 @@ jobs:
                   assert 'key.morn.emotes' not in json.loads(z.read('assets/morn/lang/en_us.json'))
                   assert b'customId' in z.read('app/morn/client/Catalog$Item.class')
                   assert b'creatorCape' in z.read('app/morn/client/Catalog$Item.class')
+                  assert b'moonGlow' in z.read('app/morn/client/Catalog$Item.class')
+                  assert b'vidavafk-moon.png' in z.read('app/morn/client/Catalog.class')
                   assert b'Creators' in z.read('app/morn/client/Wardrobe.class')
                   assert b'morn.customCloakSelection' in z.read('app/morn/client/Catalog.class')
                   assert json.loads(z.read('assets/morn/lang/en_us.json'))['key.category.morn.controls']=='Morn'

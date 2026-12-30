@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { renderToStaticMarkup } from "react-dom/server"
+import { moonOpacity } from "./skinMotion"
 import { CreatorCapes } from "../components/CreatorCapes"
 
 function card(points: number, owned = false, equipped = false, signedIn = true, disabled = false) {
@@ -10,6 +11,13 @@ function card(points: number, owned = false, equipped = false, signedIn = true, 
 }
 
 describe("Creator capes", () => {
+  it("loops the moon smoothly and holds steady for reduced motion", () => {
+    expect(moonOpacity(0, false)).toBeCloseTo(0.2)
+    expect(moonOpacity(1.6, false)).toBeCloseTo(1)
+    expect(moonOpacity(3.2, false)).toBeCloseTo(moonOpacity(0, false))
+    for (const t of [0, 0.8, 1.6, 3.2]) expect(moonOpacity(t, true)).toBe(0.6)
+    expect(card(50)).toContain('class="creator-moon"')
+  })
   it("offers a guest preview without showing cached account data", () => {
     const html = card(60, true, true, false)
     expect(html).toContain("VidavAFK")

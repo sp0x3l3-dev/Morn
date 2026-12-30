@@ -1,6 +1,7 @@
 import { CalendarCheck, Check, LockKeyhole, Sparkles } from "lucide-react"
 import type { CreatorBalance } from "../lib/engine"
 import cape from "../art/vidavafk.png?inline"
+import moon from "../art/vidavafk-moon.png?inline"
 
 type Props = {
   signedIn: boolean
@@ -25,7 +26,10 @@ export function CreatorCapes({ signedIn, rewards, equipped, disabled, signIn, un
     </div>
     <div className="creator-feature">
       <div className="creator-print">
-        <img src={cape} width={80} height={128} alt="Navy cape with a pale crescent and a teal hem"/>
+        <span>
+          <img src={cape} width={80} height={128} alt="Navy cape with a glowing cyan crescent and a teal hem"/>
+          <img className="creator-moon" src={moon} width={80} height={128} alt=""/>
+        </span>
       </div>
       <div>
         <small>Creator collaboration</small>

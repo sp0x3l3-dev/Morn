@@ -112,10 +112,19 @@
   mask-image: linear-gradient(100deg, #000, transparent 60%)
 }
 .creator-feature .creator-print { perspective: 560px; display: grid; justify-items: center }
-.creator-print img {
-  width: min(100%, 109px); height: auto; image-rendering: pixelated;
+.creator-print > span {
+  position: relative; display: block; width: min(100%, 109px);
   transform: rotateY(-22deg) rotateZ(-6deg); box-shadow: 4px 3px #081726, 7px 13px 18px #07162188;
   outline: 1px solid #83ebe941
+}
+.creator-print img { display: block; width: 100%; height: auto; image-rendering: pixelated }
+.creator-moon { position: absolute; inset: 0; pointer-events: none; opacity: .6 }
+@keyframes vidav-moon {
+  0%, 100% { opacity: .2 }
+  50% { opacity: 1 }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-reduced="true"]) .creator-moon { animation: vidav-moon 3.2s ease-in-out infinite }
 }
 .creator-feature h2 { font-size: clamp(18px,5.2cqi,28px); letter-spacing: -.045em; line-height: 1.13; margin: 7px 0 13px }
 .creator-feature h2 span, .creator-feature small { color: #87e3dd }

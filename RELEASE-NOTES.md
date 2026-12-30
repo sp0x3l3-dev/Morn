@@ -1,6 +1,6 @@
 # 0.9.34 — Creator capes
 
-- Preview the VidavAFK × Morn crescent cape in **Skins → Creator capes**.
+- Preview the VidavAFK × Morn cape in **Skins → Creator capes**. The crescent pulses cyan in the launcher and in game. Choose reduced motion in Morn or instant motion in Companion for a steady glow.
 - Earn 10 free points per signed-in day, then spend 50 points to unlock the cape. Days reset at midnight UTC. Each profile keeps its own progress on this device.
 - Equip it in Morn or under **Creators** in the in-game Locker on supported Fabric instances. All 16 custom cloak slots remain available.
 - Fixed a Companion title screen crash when a button first renders.

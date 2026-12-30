@@ -304,7 +304,16 @@ fn patch_jar(path: &Path, list: &[Cloak]) -> Result<()> {
         for (i, item) in list.iter().enumerate() {
             let print = 18 + i;
             let (atlas, _) = png_data(&STANDARD.decode(&item.atlas)?)?;
-            items.push(json!({"name":item.name,"group":"Cloaks","slot":"back","bone":"body","customId":item.id,"creatorCape":item.id == creator::CAPE,"boxes":[[0,-8,2.71,10,16,0.36,591629,1,print]]}));
+            let vidav = item.id == creator::CAPE;
+            if vidav {
+                output.start_file("assets/morn/textures/vidavafk-moon.png", options)?;
+                output.write_all(include_bytes!("../../../src/art/vidavafk-moon.png"))?;
+            }
+            items.push(json!({
+                "name": item.name, "group": "Cloaks", "slot": "back", "bone": "body",
+                "customId": item.id, "creatorCape": vidav, "moonGlow": vidav,
+                "boxes": [[0, -8, 2.71, 10, 16, 0.36, 591629, 1, print]]
+            }));
             output.start_file(format!("assets/morn/textures/cloth{print}.png"), options)?;
             output.write_all(&atlas)?;
         }
@@ -387,7 +396,16 @@ mod tests {
         patch_jar(&jar, &list)?;
         let mut z = ZipArchive::new(fs::File::open(jar)?)?;
         let items: Vec<Value> = serde_json::from_reader(z.by_name("assets/morn/locker.json")?)?;
-        assert!(items[..LIMIT].iter().all(|item| item["creatorCape"] == false));
+        for item in &items[..LIMIT] {
+            assert_eq!(item["creatorCape"], false);
+            assert_eq!(item["moonGlow"], false);
+        }
+        assert_eq!(items[LIMIT]["moonGlow"], true);
+        let mut glow = Vec::new();
+        z.by_name("assets/morn/textures/vidavafk-moon.png")?
+            .read_to_end(&mut glow)?;
+        let expected = include_bytes!("../../../src/art/vidavafk-moon.png");
+        assert_eq!(glow, expected.as_slice());
         assert_eq!(items[LIMIT]["creatorCape"], true);
         assert_eq!(items[LIMIT]["customId"], creator::CAPE);
         assert_eq!(items[LIMIT]["boxes"][0][8], 34);
@@ -433,6 +451,7 @@ mod tests {
         patch_jar(&jar, &list)?;
         let mut z = ZipArchive::new(fs::File::open(jar)?)?;
         let items: Vec<Value> = serde_json::from_reader(z.by_name("assets/morn/locker.json")?)?;
+        assert!(z.by_name("assets/morn/textures/vidavafk-moon.png").is_err());
         assert_eq!(items[0]["name"], "Fireworks");
         assert_eq!(items[1]["customId"], json!(list[0].id));
         let mut original = vec![];

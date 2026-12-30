@@ -8,7 +8,7 @@ import net.minecraft.network.chat.*;
 import net.minecraft.resources.Identifier;
 
 public final class Catalog {
-    record Item(String name,String group,String slot,String bone,float[][] boxes,String customId,boolean creatorCape) {}
+    record Item(String name,String group,String slot,String bone,float[][] boxes,String customId,boolean creatorCape,boolean moonGlow) {}
     // Preserve legacy slots for users who switch back to 0.9.14. No actions read these slots.
     record Fit(int[] wheel,int[] gear,UUID[] pins,boolean banner) {
         Fit(int[] wheel,int[] gear){this(wheel,gear,null,false);}
@@ -54,6 +54,10 @@ public final class Catalog {
     }
     static boolean owned(int n){
         return retained(n) && (n!=BANNER || Morn.creator);
+    }
+    static final Identifier VIDAV_MOON=Identifier.fromNamespaceAndPath("morn","textures/vidavafk-moon.png");
+    static int moonAlpha(){
+        return CapeMotion.moonAlpha(System.nanoTime(),Morn.wallet!=null&&Morn.wallet.instantMotion);
     }
     static final Identifier BADGE=Identifier.fromNamespaceAndPath("morn","textures/badge.png");
     static final Identifier FONT=Identifier.fromNamespaceAndPath("morn","badge");

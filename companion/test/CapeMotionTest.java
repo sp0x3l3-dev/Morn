@@ -2,6 +2,16 @@ package app.morn.client;
 public final class CapeMotionTest {
     static void check(boolean condition,String message){if(!condition)throw new AssertionError(message);}
     public static void main(String[] args) {
+        check(CapeMotion.moonAlpha(0,false)==51,"Dim moon must stay visible");
+        check(CapeMotion.moonAlpha(1_600_000_000L,false)==255,"Peak glow");
+        int previous=CapeMotion.moonAlpha(0,false);
+        for(long t=0;t<=3_200_000_000L;t+=10_000_000L){
+            int glow=CapeMotion.moonAlpha(t,false);
+            check(glow==CapeMotion.moonAlpha(t-3_200_000_000L,false),"Moon loop seam");
+            check(CapeMotion.moonAlpha(t,true)==153,"Instant motion should keep steady light");
+            check(Math.abs(glow-previous)<=3,"Moon brightness jumped");
+            previous=glow;
+        }
         for(float lean:new float[]{0,35,80}){
             CapeMotion cape=new CapeMotion();
             var idle=cape.sample(1,0,0,0,0);

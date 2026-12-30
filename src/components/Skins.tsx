@@ -10,6 +10,7 @@ import { Status, Dialog } from "./Shared"
 import { GameAppearance } from "./GameAppearance"
 import { CreatorCapes } from "./CreatorCapes"
 import creatorCape from "../art/vidavafk.png?inline"
+import creatorMoon from "../art/vidavafk-moon.png?inline"
 import { Cosmetics } from "./Cosmetics"
 import { SkinStage } from "./SkinStage"
 
@@ -165,8 +166,9 @@ function Wardrobe({ player }: { player: Player | undefined }) {
   const gear=useMemo(()=>panel==="skins"||panel==="cloaks"||panel==="creators"?[]:chosen<0||wornGear.includes(chosen)?wornGear:chooseItem(wornGear,chosen),[panel,wornGear,chosen])
   const variant = skin?.variant ?? "classic"
   const capeImage = creators ? creatorCape : panel==="cloaks" ? customCape?.image??null : cape ? cloth.data?.image ?? null : null
-  const clothes = useMemo<ModelClothes | null>(() => image ? { image, variant, gear, cape: capeImage } : null,
-    [image, variant, gear, capeImage])
+  const clothes = useMemo<ModelClothes | null>(() => image ? {
+    image, variant, gear, cape: capeImage, capeGlow: creators ? creatorMoon : null,
+  } : null, [image, variant, gear, capeImage, creators])
   const preview = chosen>=0 || !!selected || capeId !== equipped || panel==="cloaks" || creators
   const matches = saved.data?.filter(s => (s.name + " " + s.tags).toLowerCase().includes(filter.trim().toLowerCase()))
   function choose(next: string) { show("skins"); tryItem(-1); select(next); face({ back: false }) }
