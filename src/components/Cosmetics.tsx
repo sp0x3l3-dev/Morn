@@ -1,11 +1,11 @@
 import { useState, useId } from "react"
 import { Check, RotateCcw, Search } from "lucide-react"
-import { closet, cloth, bannerIndex, ownsItem, bundles } from "../lib/locker"
+import { closet, cloth, bannerIndex, ownsItem } from "../lib/locker"
 import { sculptKind } from "../lib/cosmeticGeometry"
 import { licensedItems } from "../lib/licensedModels"
 import type { Fit } from "../lib/engine"
 
-const groups=["All items",...new Set(closet.map(item=>item.group)), "Bundles"]
+const groups=["All items","Cloaks","Pets"]
 type Box=[number,number,number,number,number,number,number,number,number]
 
 // Project sculpted silhouettes and shaded material highlights into the gallery.
@@ -45,34 +45,29 @@ export function Thumbnail({index}:{index:number}){
   </svg>
 }
 
-export function Cosmetics({fit,owner,unlocks,chosen,choose,save,saveBundle,blocked,enabled}:{
-  fit:Fit;owner:boolean;unlocks:number;chosen:number;choose:(n:number)=>void;save:()=>void;saveBundle:(gear:number[])=>void;blocked:boolean;enabled:boolean
+export function Cosmetics({fit,owner,chosen,choose,save,blocked,enabled}:{
+  fit:Fit;owner:boolean;chosen:number;choose:(n:number)=>void;save:()=>void;blocked:boolean;enabled:boolean
 }){
   const [group,category]=useState(groups[0]!)
   const [term,search]=useState("")
   const [sort,order]=useState(false)
   const current=closet[chosen]
-  const available=closet.map((item,i)=>({...item,i})).filter(m=>ownsItem(m.i,owner,unlocks))
-  if(owner)available.unshift(...available.splice(bannerIndex,1))
+  const available=closet.map((item,i)=>({...item,i})).filter(m=>ownsItem(m.i,owner))
+  if(owner){const index=available.findIndex(m=>m.i===bannerIndex);if(index>=0)available.unshift(...available.splice(index,1))}
   const filtered=available.filter(m=>(group===groups[0]||m.group===group)
     &&(m.name+" "+m.slot).toLowerCase().includes(term.trim().toLowerCase()))
   if(sort)filtered.sort((a,b)=>a.name.localeCompare(b.name))
   const wearing=fit.gear.includes(chosen)
   return <div className="locker-grid">
     <nav aria-label="Locker categories">{groups.map(g=><button key={g} aria-pressed={group===g}
-      onClick={()=>category(g)}>{g}<small>{g===groups[0]?available.length:g==="Bundles"?bundles.length:available.filter(c=>c.group===g).length}</small></button>)}</nav>
+      onClick={()=>category(g)}>{g}<small>{g===groups[0]?available.length:available.filter(c=>c.group===g).length}</small></button>)}</nav>
     <section className="stack">
       <div className="row">
         <label className="locker-search"><Search size={15}/><input placeholder="Search locker" aria-label="Search cosmetics" value={term}
           onChange={e=>search(e.target.value)}/></label>
         <button className="soft" aria-pressed={sort} onClick={()=>order(!sort)}>A–Z</button>
       </div>
-      {group==="Bundles"?<div className="locker-tiles">
-        {bundles.filter(b=>b.name.toLowerCase().includes(term.trim().toLowerCase())).map(b=>
-          <button key={b.name} disabled={blocked} title={"Equip "+b.name+" collection"} onClick={()=>saveBundle(b.gear)}>
-            <Thumbnail index={b.gear[1]!}/><span>{b.name} collection</span><small>Equip 7 items</small>
-          </button>)}
-      </div>:<><div className="locker-tiles">
+      <div className="locker-tiles">
         {filtered.map(({name,i})=><button key={i} aria-pressed={chosen===i} title={name} onClick={()=>choose(i)}>
           <Thumbnail index={i}/><span>{name}</span>
           {fit.gear.includes(i)&&<i aria-label="Equipped"><Check size={12}/></i>}
@@ -84,8 +79,8 @@ export function Cosmetics({fit,owner,unlocks,chosen,choose,save,saveBundle,block
           <button className="back" onClick={()=>choose(-1)}><RotateCcw size={14}/> Reset preview</button></div>
         {chosen===bannerIndex&&<small>Owner banner · Glowing crown on lavender fabric. Unequip to restore your previous back item.</small>}
         <button className="primary" disabled={blocked} onClick={save}>{wearing?"Unequip":"Equip"}</button>
-      </div>:<small>Pick an item to try it on. Drag the model to rotate.</small>}</>}
-      <small>{enabled?"Local to this instance. The companion loads changes at launch.":"Enable Morn Companion under In game to wear these items in Fabric 26.3."}</small>
+      </div>:<small>Pick an item to try it on. Drag the model to rotate.</small>}
+      <small>{enabled?"Local to this instance. The companion loads changes at launch.":"Enable Morn Companion under In game to wear these items in supported Fabric versions."}</small>
     </section>
   </div>
 }

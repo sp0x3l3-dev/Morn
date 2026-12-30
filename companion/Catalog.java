@@ -17,15 +17,14 @@ public final class Catalog {
         boolean valid(){
             if(pins.length!=8 || wheel==null || wheel.length!=8 || gear==null || gear.length>9)return false;
             Set<String> used=new HashSet<>();
-            for(int n:gear)if(n<0 || n==BANNER || n>=ITEMS.length || !used.add(ITEMS[n].slot()))return false;
+            for(int n:gear)if(n<0 || n==BANNER || n>=ITEMS.length || !retained(n) || !used.add(ITEMS[n].slot()))return false;
             return true;
         }
         boolean has(int n){for(int a:gear)if(a==n)return true;return false;}
         Fit dressed(){
-            if(!Morn.creator){
-                for(int n:gear)if(!owned(n))return new Fit(wheel,Arrays.stream(gear).filter(Catalog::owned).toArray(),pins,false);
-                return this;
-            }
+            int[] kept=Arrays.stream(gear).filter(Catalog::owned).toArray();
+            if(kept.length!=gear.length)return new Fit(wheel,kept,pins,banner).dressed();
+            if(!Morn.creator)return this;
             if(!banner)return this;
             int[] shown=Arrays.stream(gear).filter(i->!ITEMS[i].slot().equals("back")).toArray();
             int len=shown.length;
@@ -49,10 +48,12 @@ public final class Catalog {
         catch(IOException e){throw new UncheckedIOException(e);}
     }
     static final Item[] ITEMS=read("locker.json",Item[].class);
-    static final int BANNER=37, SHOP=38, SHOP_END=42;
+    static final int BANNER=37;
+    static boolean retained(int n){
+        return n>=0 && n<ITEMS.length && ("Cloaks".equals(ITEMS[n].group()) || n==36);
+    }
     static boolean owned(int n){
-        if(n<0 || n>=ITEMS.length)return false;
-        return n<BANNER || n>=SHOP_END || Morn.creator || (n>=SHOP && n<SHOP_END && Morn.wallet!=null && (Morn.wallet.shopUnlocks & (1<<(n-SHOP)))!=0);
+        return retained(n) && (n!=BANNER || Morn.creator);
     }
     static final Identifier BADGE=Identifier.fromNamespaceAndPath("morn","textures/badge.png");
     static final Identifier FONT=Identifier.fromNamespaceAndPath("morn","badge");
@@ -102,9 +103,12 @@ public final class Catalog {
             if(Files.isRegularFile(file(),LinkOption.NOFOLLOW_LINKS)){
                 if(Files.size(file())>4096)throw new IOException();
                 Fit data=Morn.JSON.fromJson(Files.readString(file()),Fit.class);
-                if(data==null||!data.valid())throw new IOException();
-                int[] builtIn=Arrays.stream(data.gear()).filter(n->ITEMS[n].customId()==null).toArray();
-                fit=new Fit(data.wheel(),builtIn,data.pins(),data.banner());
+                if(data==null||data.gear()==null)throw new IOException();
+                int[] builtIn=Arrays.stream(data.gear()).filter(Catalog::retained)
+                    .filter(n->n!=BANNER && ITEMS[n].customId()==null).toArray();
+                Fit migrated=new Fit(data.wheel(),builtIn,data.pins(),data.banner());
+                if(!migrated.valid())throw new IOException();
+                fit=migrated;
             }
             loadCustom();
         }catch(IOException|RuntimeException e){Morn.notice="Could not read this instance's locker.";}

@@ -43,7 +43,7 @@ export function Scenery({version=""}:{version?:string}){
   const initial=artworkIndex(version)
   const [frames,show]=useState<number[]>([initial])
   useEffect(()=>{
-    if(displaying)return
+    if(displaying||!version)return
     let current=initial
     let deck=shuffledScenes().filter(index=>index!==initial)
     const images=versionArtwork.map(src=>{
@@ -63,7 +63,7 @@ export function Scenery({version=""}:{version?:string}){
     }
     const timer=window.setInterval(advance,sceneDuration)
     return ()=>window.clearInterval(timer)
-  },[initial,displaying])
+  },[initial,displaying,version])
   return <><span className="mc-scene" aria-hidden="true">
     {frames.map(index=><span key={index}>
       <img alt="" src={versionArtwork[index]} draggable={false}/>

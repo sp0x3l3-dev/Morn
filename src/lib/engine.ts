@@ -107,7 +107,6 @@ export function callHost<K extends HostAction>(id:string, op:K, args:HostInput={
   return call("host",id,{op,...args}) as Promise<HostData[K]>
 }
 
-export type Shop = { coins:number; owned:number; prices:number[]; emoteOwned:number }
 export type Fit = {
   gear: number[]
   wheel: number[]
@@ -119,7 +118,6 @@ type Queries = {
   cloudStatus: [Empty, CloudState]
   customCloaks: [Empty, CloakCollection]
   locker: [Empty, Fit]
-  shop: [{account:string}, Shop]
   activity: [Empty, { enabled: boolean; sessions: import("./activity").Session[] }]
   graphics: [Empty, GraphicsPlan]
   dashboard: [Empty, Dashboard]
@@ -158,7 +156,6 @@ type Results = Queries & {
   cloudBackup: [Empty, { count: number; created: number }]
   cloudRestore: [{ file: string }, { restored: number; skipped: number }]
   saveLocker: [Fit & {account:string}, Fit]
-  buyCosmetic: [{account:string;item:number}, Shop]
   host: [HostInput & { op: HostAction }, HostData[HostAction]]
   setActivity: [{ enabled: boolean } | { clear: true }, null]
   create: [Instance, string]

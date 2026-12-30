@@ -530,8 +530,6 @@ pub enum Action {
     SetCompanion,
     Locker,
     SaveLocker,
-    Shop,
-    BuyCosmetic,
     SkinFind,
     SkinApply,
     SkinDelete,
@@ -626,14 +624,7 @@ impl Context {
                         self.save(&i)?;
                     }
                     Locker => return companion::locker(&dir, None),
-                    SaveLocker => return companion::save_outfit(self, &dir, a),
-                    Shop | BuyCosmetic => {
-                        ensure!(
-                            companion::supported(&i),
-                            "Choose a supported Fabric 26.2 or 26.3 instance."
-                        );
-                        return companion::shop(self, &dir, a, matches!(r.action, BuyCosmetic));
-                    }
+                    SaveLocker => return companion::locker(&dir, Some(a)),
                     SetCompanion => return companion::install(self, &mut i, a),
                     Folder => open::that(dir)?,
                     Graphics => return graphics::preview(&dir),
@@ -684,7 +675,7 @@ pub async fn operate(app: AppHandle, request: Request) -> Result<Value, String> 
     if (is_game
         || matches!(
             request.action,
-            BuyCosmetic | SaveLocker | ImportCloak | EquipCloak | DeleteCloak
+            SaveLocker | ImportCloak | EquipCloak | DeleteCloak
         ))
         && app
             .state::<Work>()
@@ -737,7 +728,6 @@ pub async fn operate(app: AppHandle, request: Request) -> Result<Value, String> 
                 | Logs
                 | Ping
                 | Locker
-                | Shop
                 | Skins
                 | SkinTexture
                 | CustomCloaks
@@ -940,8 +930,6 @@ mod contracts {
             "skinDesign",
             "locker",
             "saveLocker",
-            "shop",
-            "buyCosmetic",
             "setCompanion",
             "artwork",
             "archive",

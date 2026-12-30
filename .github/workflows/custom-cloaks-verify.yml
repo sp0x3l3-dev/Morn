@@ -35,7 +35,7 @@ jobs:
         if: matrix.minecraft == '1.21.11'
         run: |
           gradle -p companion/legacy --no-daemon build
-          cp companion/legacy/build/libs/Morn-Companion-0.9.27-12111.jar "morn-companion-1.21.11.jar"
+          cp companion/legacy/build/libs/Morn-Companion-0.9.33-12111.jar "morn-companion-1.21.11.jar"
       - name: Build exact modern mod
         if: matrix.minecraft != '1.21.11'
         run: python3 companion/check_versions.py "${{ matrix.minecraft }}" --package "morn-companion-${{ matrix.minecraft }}.jar"

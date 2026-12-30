@@ -244,4 +244,5 @@ for(const [i,[name,base,accent,light]] of collections.entries()){
  }
 }
 
-writeFileSync(new URL("../companion/locker.json",import.meta.url),JSON.stringify(items)+"\n")
+const retained = new Set([0,1,2,3,4,5,6,7,8,9,10,11,12,13,36,37,42,50,58,66,74,82])
+writeFileSync(new URL("../companion/locker.json",import.meta.url),JSON.stringify(items.map((item,i)=>retained.has(i)?item:{name:"",group:"Retired",slot:"retired",bone:"body",boxes:[]}))+"\n")

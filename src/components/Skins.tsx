@@ -1,7 +1,6 @@
-import { applyBundle, chooseItem, closet, emptyFit, displayedGear, equipItem, ownsBanner, ownsItem, shopStart } from "../lib/locker"
+import { chooseItem, closet, emptyFit, displayedGear, equipItem, ownsBanner, ownsItem } from "../lib/locker"
 import { useMemo, useState } from "react"
 import { supportsCompanion } from "../lib/home"
-import { paidEmotes, ownsEmote } from "../lib/emoteShop"
 import { Check, Plus, RefreshCw, Search, Shirt, UserRound, X } from "lucide-react"
 import { authCall, describeError, useAccounts, type Player } from "../lib/auth"
 import { useUi } from "../lib/store"
@@ -9,7 +8,6 @@ import { run, useRead, useDashboard, type Fit, type Skin } from "../lib/engine"
 import type { ModelClothes } from "../lib/skinStage"
 import { Status, Dialog } from "./Shared"
 import { GameAppearance } from "./GameAppearance"
-import { CosmeticShop } from "./CosmeticShop"
 import { Cosmetics } from "./Cosmetics"
 import { SkinStage } from "./SkinStage"
 
@@ -69,8 +67,8 @@ export function Skins() {
 function Wardrobe({ player }: { player: Player | undefined }) {
   const { open, notify } = useUi()
   const saved = useRead("skins", "", {})
-  const [panel, show] = useState<"skins" | "cosmetics" | "cloaks" | "shop" | "game">("skins")
-  const studio = panel === "cosmetics" || panel === "shop"
+  const [panel, show] = useState<"skins" | "cosmetics" | "cloaks" | "game">("skins")
+  const studio = panel === "cosmetics"
   function switchPanel(value: typeof panel) {
     if (value === panel) return
     show(value)
@@ -92,18 +90,15 @@ function Wardrobe({ player }: { player: Player | undefined }) {
   const [cloakName,setCloakName]=useState("")
   const customId=customPick??custom.data?.equipped??""
   const customCape=custom.data?.items.find(c=>c.id===customId)
-  const shop=useRead("shop",item?.id??"",{account},!!player&&eligible&&studio)
-  const wallet=eligible && player ? shop.data : undefined
   const raw=locker.data??emptyFit
   const owner=ownsBanner(account)
-  const fit=useMemo(()=>({...raw,gear:raw.gear.filter(n=>ownsItem(n,owner,wallet?.owned))}),[raw,owner,wallet?.owned])
+  const fit=useMemo(()=>({...raw,gear:raw.gear.filter(n=>ownsItem(n,owner))}),[raw,owner])
   const [chosen,tryItem]=useState(-1)
   function inspect(n:number){
     tryItem(n)
     face({back:closet[n]?.slot==="back"})
   }
-  const blocked=!!dashboard?.job||!eligible||!locker.data||locker.isFetching||
-    (!!player && (!wallet||shop.isFetching||shop.isError))
+  const blocked=!!dashboard?.job||!eligible||!locker.data||locker.isFetching
   async function save(next:Fit){
     if(!item||busy||blocked)return
     wait(true)
@@ -113,20 +108,6 @@ function Wardrobe({ player }: { player: Player | undefined }) {
         tryItem(-1)
         notify("Locker saved for "+item.name+".")
       }
-    }finally{wait(false)}
-  }
-  async function purchase(id=chosen){
-    const emote=paidEmotes.find(offer=>offer.id===id)
-    const model=emote??closet[id]
-    const price=emote?.price??wallet?.prices[id-shopStart]
-    if(!item||!wallet||!model||busy||blocked||price===undefined||wallet.coins<price||
-      (emote?ownsEmote(id,wallet.emoteOwned):ownsItem(id,owner,wallet.owned)))return
-    if(!window.confirm("Unlock "+model.name+" for "+price+" coins in "+item.name+"? You’ll have "+(wallet.coins-price)+" left."))return
-    wait(true)
-    try{
-      const result=await run("buyCosmetic",item.id,{account,item:id})
-      await shop.refetch()
-      if(result)notify(model.name+(emote?" is available in the in-game Emotes menu.":" is now in your locker."))
     }finally{wait(false)}
   }
   const [adding, add] = useState(false)
@@ -178,7 +159,7 @@ function Wardrobe({ player }: { player: Player | undefined }) {
   }
   return <>
     <div className="row">
-      <h1 className="grow">{panel==="skins"?"Skins":panel==="shop"?"Shop":"Locker"}</h1>
+      <h1 className="grow">{panel==="skins"?"Skins":"Locker"}</h1>
       {profile && <button className="soft" disabled={busy || player.refreshing} onClick={async () => {
         wait(true)
         try { await authCall("refresh_account", { accountId: account }); reset() }
@@ -201,9 +182,8 @@ function Wardrobe({ player }: { player: Player | undefined }) {
       <aside className="stack skin-options">
         <div className="period wardrobe-mode">
           <button aria-pressed={panel==="skins"} onClick={() => switchPanel("skins")}>Skins</button>
-          <button aria-pressed={panel==="cosmetics"} onClick={() => switchPanel("cosmetics")}>Cosmetics</button>
+          <button aria-pressed={panel==="cosmetics"} onClick={() => switchPanel("cosmetics")}>Cloaks &amp; fish</button>
           <button aria-pressed={panel==="cloaks"} onClick={() => switchPanel("cloaks")}>My cloaks</button>
-          <button aria-pressed={panel==="shop"} onClick={() => switchPanel("shop")}>Shop</button>
           <button aria-pressed={panel==="game"} onClick={() => switchPanel("game")}>In game</button>
         </div>
         {panel!=="skins"&&panel!=="cloaks"&&item&&<select aria-label="Locker instance" value={item.id}
@@ -211,7 +191,6 @@ function Wardrobe({ player }: { player: Player | undefined }) {
           {targets.map(i=><option key={i.id} value={i.id}>{i.name} · {i.loader} {i.version}</option>)}
         </select>}
         {studio&&eligible&&locker.error&&<Status query={locker}/>}
-        {studio&&eligible&&player&&shop.error&&<Status query={shop}/>}
         {panel==="cloaks"?<section className="box stack">
           <div className="row"><h3 className="grow">My custom cloaks</h3><small>{custom.data?.items.length??0} / 16</small></div>
           {!player?<button className="primary" onClick={()=>open("account")}>Sign in to import cloaks</button>:<>
@@ -238,17 +217,9 @@ function Wardrobe({ player }: { player: Player | undefined }) {
             </div>}
             <small>Works in supported Fabric versions with Morn Companion. Your imported cloaks also appear in Minecraft’s Morn Locker → Cloaks. Stored privately on this device; other players do not see them.</small>
           </>}
-        </section>:panel==="shop"?<>
-          {!eligible?<small>Preview emotes for free. Select a supported Fabric 1.21.11, 26.1–26.1.2, 26.2 or 26.3 instance to purchase items.</small>
-            :!player?<button className="soft" onClick={()=>open("account")}>Sign in to purchase items</button>
-            :dashboard?.job?<small>Finish your current task or close Minecraft to update your locker.</small>
-            :!enabled?<button className="soft" onClick={()=>switchPanel("game")}>Enable Morn Companion to wear items in game</button>
-            :shop.isLoading?<small>Loading wallet…</small>:null}
-          <CosmeticShop wallet={wallet} owner={owner} chosen={chosen} equipped={wornGear}
-            choose={inspect} buy={()=>void purchase()} buyEmote={id=>void purchase(id)} equip={()=>void save(equipItem(fit,chosen,owner))} blocked={busy||blocked}/>
-        </>:panel==="game"?<GameAppearance key={item?.id} instance={item?.id} name={item?.name} enabled={enabled} eligible={eligible}/> : studio ?
-          <Cosmetics key={item?.id} owner={owner} unlocks={wallet?.owned??0} fit={{...fit,gear:wornGear}} chosen={chosen} choose={inspect}
-           save={()=>void save(equipItem(fit,chosen,owner))} saveBundle={gear=>void save(applyBundle(fit,gear))} blocked={busy||blocked} enabled={enabled&&eligible}/> : <>
+        </section>:panel==="game"?<GameAppearance key={item?.id} instance={item?.id} name={item?.name} enabled={enabled} eligible={eligible}/> : studio ?
+          <Cosmetics key={item?.id} owner={owner} fit={{...fit,gear:wornGear}} chosen={chosen} choose={inspect}
+           save={()=>void save(equipItem(fit,chosen,owner))} blocked={busy||blocked} enabled={enabled&&eligible}/> : <>
         {profile && <section className="box stack">
           <div className="row"><h3 className="grow">Now wearing</h3>
             {preview && <button className="back" onClick={reset}>Reset preview</button>}

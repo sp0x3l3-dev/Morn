@@ -1,17 +1,8 @@
 // Shared artist-authored triangle meshes, baked from CC0 glTF assets.
 import * as T from "three"
 import itemData from "../../companion/licensed-items.json"
-import armor from "../../companion/licensed/armor.json"
-import backpack from "../../companion/licensed/backpack.json"
-import circlet from "../../companion/licensed/circlet.json"
-import crown from "../../companion/licensed/crown.json"
-import crystal from "../../companion/licensed/crystal.json"
-import fieldpack from "../../companion/licensed/fieldpack.json"
-import fox from "../../companion/licensed/fox.json"
 import goldfish from "../../companion/licensed/goldfish.json"
-import ray from "../../companion/licensed/ray.json"
-import robot from "../../companion/licensed/robot.json"
-const meshes={armor,backpack,circlet,crown,crystal,fieldpack,fox,goldfish,ray,robot}
+const meshes={goldfish}
 export type LicensedItem={key:keyof typeof meshes;center:number[];scale:number[];tint:number;blend:number;motion:string;flip:boolean;thumb:string}
 export const licensedItems=itemData as unknown as Record<number,LicensedItem>
 const buffers=new Map<string,DataView>()

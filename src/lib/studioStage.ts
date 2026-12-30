@@ -1,7 +1,7 @@
 import * as T from "three"
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js"
 import type { PlayerObject } from "skinview3d"
-import { cloth, closet } from "./locker"
+import { cloth, closet, retainedItem } from "./locker"
 import { sculptGeometry, sculptKind } from "./cosmeticGeometry"
 import { licensedItems, licensedGeometry } from "./licensedModels"
 import type { Pose } from "./skinMotion"
@@ -60,7 +60,7 @@ export function buildLook(player:PlayerObject, redraw:()=>void) {
     else {player.skin.body.add(root);root.position.y=6}
     const licensed=licensedItems[index]
     if(licensed){
-      const material=()=>new T.MeshStandardMaterial({vertexColors:true,roughness:.62,metalness:licensed.key==="armor"||licensed.key==="crown"||licensed.key==="circlet"?.3:.08,side:T.DoubleSide})
+      const material=()=>new T.MeshStandardMaterial({vertexColors:true,roughness:.62,metalness:.08,side:T.DoubleSide})
       if(licensed.motion==="orbit"){
         for(const [x,y,z,w,h,d,rgb] of model.boxes as Box[]){
           const mesh=new T.Mesh(licensedGeometry(licensed,[w,h,d],rgb),material())
@@ -155,7 +155,7 @@ export function buildLook(player:PlayerObject, redraw:()=>void) {
       if(next===key)return
       clear()
       key=next
-      for(const i of gear)if(closet[i])add(closet[i]!,i)
+      for(const i of gear)if(retainedItem(i)&&closet[i])add(closet[i]!,i)
     },
     pose(t:number,p:Pose){moves.forEach(fn=>fn(t,p))}
   }

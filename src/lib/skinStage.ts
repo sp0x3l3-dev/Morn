@@ -1,7 +1,6 @@
 import { buildLook } from "./studioStage"
-import { closet } from "./locker"
+import { closet, retainedItem } from "./locker"
 import * as THREE from "three"
-import { dressStage } from "./accessoryStage"
 import { createStageLogo } from "./stageLogo"
 import { PlayerObject } from "skinview3d"
 import { loadCapeToCanvas, loadSkinToCanvas } from "skinview-utils"
@@ -160,7 +159,6 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
   const player = new PlayerObject()
   const look = buildLook(player,request)
   let gear:number[]=[]
-  const pieces = dressStage(player,resize)
   const waveCape = tailorCape(player.cape.cape)
   player.backEquipment = null
   player.visible = false
@@ -194,7 +192,6 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
     posePlayer(player, pose, yaw)
     look.pose(clock,pose)
     if (player.cape.visible) waveCape(clock, pose.cape)
-    pieces.animate(clock, options.motion === "Walk")
     logo.pose(clock)
     arcs.rotation.y = -clock * 0.32
     dust.rotation.y = clock * 0.036
@@ -211,7 +208,7 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
     const w = canvas.clientWidth, h = canvas.clientHeight
     if (!w || !h) return
     camera.aspect = w / h
-    camera.zoom = pieces.extended || gear.includes(32) ? Math.min(.84, camera.aspect / 1.08) : Math.min(1, camera.aspect / 0.72)
+    camera.zoom = Math.min(1, camera.aspect / 0.72)
     camera.updateProjectionMatrix()
     logo.fit(camera, h)
     renderer.setSize(w, h, false)
@@ -242,7 +239,7 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
   }
 
   function mount(clothes: ModelClothes | null) {
-    gear=clothes?.gear??[]
+    gear=(clothes?.gear??[]).filter(retainedItem)
     look.mount(gear)
     logo.mesh.material.color.setHex(gear.length>0?0x492c47:0xbb8da5)
     resize()
@@ -252,7 +249,6 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
     if (key !== skinKey) {
       skinKey = key
       const ticket = ++skinVersion
-      pieces.clear()
       player.visible = false
       player.skin.map?.dispose()
       player.skin.map = null
@@ -262,9 +258,6 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
         player.skin.map = texture
         player.skin.modelType = clothes?.variant === "slim" ? "slim" : "default"
         updateLayers()
-        void pieces.load(texture.image as HTMLCanvasElement).catch(() => {
-          if (!dead && ticket === skinVersion) problem("This accessory texture could not be read.")
-        })
         player.visible = true
         resize()
       }).catch(() => {
@@ -350,7 +343,6 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
     dispose() {
       dead = true
       look.reset()
-      pieces.clear()
       cancelAnimationFrame(frame)
       listeners.abort()
       size.disconnect()

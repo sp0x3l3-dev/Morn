@@ -123,10 +123,6 @@ def check(version, package=None):
         subprocess.run(["javac", "-proc:none", "--release", "25", "-encoding", "UTF-8",
                         "-Xmaxerrs", "200", "-cp", cp, "-d", str(classes),
                         *map(str, sources(version))], check=True)
-        model = subprocess.check_output(["javap", "-classpath", cp, "-s",
-                                         "net.minecraft.client.model.player.PlayerModel"], text=True)
-        if "setupAnim(net.minecraft.client.renderer.entity.state.AvatarRenderState)" not in model:
-            raise RuntimeError("PlayerModel emote mixin target differs")
         print(f"Compiled Morn Companion for {version}; runtime/rendering testing still required.", flush=True)
 
 if __name__ == "__main__":
