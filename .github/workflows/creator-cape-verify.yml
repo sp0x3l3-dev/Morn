@@ -2,7 +2,11 @@ name: Morn 0.9.34 checks and Windows preview
 on:
   push:
     branches: [morn-0934-vidavafk]
-    paths: ['companion/**', '.github/workflows/creator-cape-verify.yml']
+    paths:
+      - 'companion/**'
+      - 'src/components/Discover.tsx'
+      - 'src/lib/discover.test.tsx'
+      - '.github/workflows/creator-cape-verify.yml'
 permissions:
   contents: read
 concurrency:

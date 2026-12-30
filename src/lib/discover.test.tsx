@@ -13,13 +13,15 @@ const hit = {
   project_id: "testmod", project_type: "mod", title: "Test mod", author: "Test",
   downloads: 20, icon_url: "https://cdn.modrinth.com/data/testmod/icon.png", description: "A mod",
 }
-const initial = useUi.getState()
-afterEach(() => { useUi.setState(initial, true) })
+// Zustand's server renderer reads the initial snapshot, not updates from setState.
+const snapshot = useUi.getInitialState()
+const initial = { ...snapshot }
+afterEach(() => { Object.assign(snapshot, initial) })
 
 function discover(id: string, detail = false) {
   const client = new QueryClient()
   const selected = first.id === id ? first : second
-  useUi.setState({ selected, category: "mod", project: detail ? hit : null })
+  Object.assign(snapshot, { selected, category: "mod", project: detail ? hit : null })
   client.setQueryData(["morn", "dashboard", "", {}], { instances: [first, second] })
   client.setQueryData(["morn", "search", "", {
     query: "", kind: "mod", sort: "relevance", version: first.version,
