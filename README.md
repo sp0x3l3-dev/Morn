@@ -4,6 +4,14 @@ A desktop launcher for Minecraft Java Edition built with Tauri 2, Rust, React an
 
 **Development preview.** Published builds require Morn’s registered Microsoft application ID. Live sign-in and gameplay still need verification. Use a separate instance and keep independent world backups. Only install trusted mods or launch hooks.
 
+## Trust and security
+
+**Minecraft Java Edition service API access: approved.** Mojang Enforcement confirmed the registered AppID's allowlist approval on 15 December 2026. This is API access only, not an endorsement or security certification of Morn.
+
+[Trust and verification](TRUST.md) · [Security policy](SECURITY.md) · [GitHub Releases](https://github.com/sp0x3l3-dev/Morn/releases)
+
+Not an official Minecraft product, not approved by or associated with Mojang or Microsoft.
+
 ![Morn Home](site/home.svg)
 
 ## License and branding
@@ -119,9 +127,6 @@ For Windows publisher signing with a compatible exportable certificate, set the 
 
 Optional integrations use `MORN_DISCORD_ID` at build time and `CURSEFORGE_API_KEY` in the local app environment. Never distribute a CurseForge key in the repository. Morn codes and .mrpack exports share supported downloadable files, loader and version. Local settings, credentials and worlds are excluded.
 
-Morn’s registered AppID is approved by Mojang Enforcement for Minecraft Java Edition service API access. This approval applies to API access, not product endorsement.
-
-Not an official Minecraft product, not approved by or associated with Mojang or Microsoft.
 
 
 ### Automatic full-instance recovery (Windows/OneDrive)
