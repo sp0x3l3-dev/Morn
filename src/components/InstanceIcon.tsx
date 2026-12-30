@@ -1,11 +1,13 @@
 import { useState } from "react"
 import type { Instance } from "../lib/home"
-import { artworkForVersion, releaseArtworkKind } from "../lib/versionArtwork"
+import { artworkForVersion, officialArtwork, releaseArtworkKind } from "../lib/versionArtwork"
 import { useArtwork } from "../lib/engine"
 
 export function InstanceIcon({ item }: { item: Instance }) {
   const kind=releaseArtworkKind(item.version)
-  const official=useArtwork(kind ?? "release-0.0",!item.icon && !!kind)
+  const known=officialArtwork(item.version)
+  const remote=useArtwork(kind ?? "release-0.0",!item.icon && !!kind && !known)
+  const official=known?.image ?? remote
   const [failed,markFailed]=useState<string>()
   const source=official && failed!==official ? official : undefined
   return (

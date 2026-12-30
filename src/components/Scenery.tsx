@@ -1,6 +1,8 @@
 import {useEffect, useState} from "react"
+import {invoke} from "@tauri-apps/api/core"
+import {useUi} from "../lib/store"
 import {useArtwork} from "../lib/engine"
-import {artworkIndex, releaseArtworkKind, versionArtwork} from "../lib/versionArtwork"
+import {artworkIndex, keyArtwork, officialArtwork, releaseArtworkKind, versionArtwork, type EditorialArtwork} from "../lib/versionArtwork"
 
 export const sceneDuration = 10_000
 
@@ -18,10 +20,26 @@ export function shuffledScenes(previous=-1, random=Math.random){
 }
 
 export function Scenery({version=""}:{version?:string}){
-  const kind=releaseArtworkKind(version || "26.3")
-  const official=useArtwork(kind ?? "release-0.0",!!kind)
-  const [loaded,markLoaded]=useState<string>()
-  const displaying=!!official && official===loaded
+  const kind=releaseArtworkKind(version)
+  const known=officialArtwork(version)
+  const remote=useArtwork(kind ?? "release-0.0",!!kind&&!known)
+  const release=known ?? (remote && kind ? {image:remote,title:`Minecraft Java Edition ${version}`,version} : undefined)
+  const pictures:EditorialArtwork[] = release ? [keyArtwork,release] : [keyArtwork]
+  const [loaded,markLoaded]=useState<string[]>([])
+  const [showRelease,chooseRelease]=useState(false)
+  const keyReady=loaded.includes(keyArtwork.image)
+  const releaseReady=!!release && loaded.includes(release.image)
+  const active=showRelease && releaseReady ? release : keyReady ? keyArtwork : releaseReady ? release : undefined
+  const displaying=!!active
+  useEffect(()=>{
+    if(!keyReady||!releaseReady)return
+    const timer=window.setInterval(()=>{
+      if(document.hidden || window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+         document.documentElement.dataset.reduced==="true")return
+      chooseRelease(old=>!old)
+    },sceneDuration)
+    return ()=>window.clearInterval(timer)
+  },[keyReady,releaseReady])
   const initial=artworkIndex(version)
   const [frames,show]=useState<number[]>([initial])
   useEffect(()=>{
@@ -50,8 +68,13 @@ export function Scenery({version=""}:{version?:string}){
     {frames.map(index=><span key={index}>
       <img alt="" src={versionArtwork[index]} draggable={false}/>
     </span>)}
-    {official && <span className="official-scene" style={{opacity:displaying?1:0}} title="Official Minecraft release article image">
-      <img alt="" src={official} draggable={false} referrerPolicy="no-referrer" onLoad={()=>markLoaded(official)} onError={()=>markLoaded(undefined)}/>
-    </span>}
-  </span>{displaying && <small className="art-credit">Release image · Mojang / minecraft.net</small>}</>
+    {pictures.map(picture=><span key={picture.image} className="official-scene" style={{opacity:active?.image===picture.image?1:0}}>
+      <img alt="" src={picture.image} draggable={false} referrerPolicy="no-referrer"
+        onLoad={()=>markLoaded(old=>old.includes(picture.image)?old:[...old,picture.image])}
+        onError={()=>markLoaded(old=>old.filter(image=>image!==picture.image))}/>
+    </span>)}
+  </span>{active && <button className="art-credit" title={active.title+" · Read on minecraft.net"}
+    onClick={()=>void invoke("open_minecraft_artwork",{version:active.version}).catch(error=>useUi.getState().notify(String(error)))}>
+    {active.version ? "Release artwork" : "Minecraft key art"} · Mojang ↗
+  </button>}</>
 }

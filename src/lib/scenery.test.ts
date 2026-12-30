@@ -1,6 +1,6 @@
 import {describe,it,expect} from "vitest"
 import {shuffledScenes,sceneDuration} from "../components/Scenery"
-import {artworkIndex, artworkForVersion, releaseArtworkKind, versionArtwork} from "./versionArtwork"
+import {artworkIndex, artworkForVersion, keyArtwork, officialArtwork, releaseArtworkKind, versionArtwork} from "./versionArtwork"
 import {capeCurve} from "./studioStage"
 import {capeDepth} from "./skinMotion"
 describe("scenery and cloak motion",()=>{
@@ -23,6 +23,18 @@ describe("scenery and cloak motion",()=>{
     expect(releaseArtworkKind("26.3")).toBe("release-26.3")
     expect(releaseArtworkKind("26.3-snapshot-1")).toBeUndefined()
     expect(releaseArtworkKind("../bad")).toBeUndefined()
+  })
+  it("links exact source artwork for the six new releases and the key-art article",()=>{
+    const versions=["1.21.11","26.1","26.1.1","26.1.2","26.2","26.3"]
+    const links=versions.map(version=>officialArtwork(version))
+    expect(new Set(links.map(art=>art?.image)).size).toBe(6)
+    for(const [index,art] of links.entries()){
+      expect(art?.version).toBe(versions[index])
+      expect(new URL(art!.image).origin).toBe("https://www.minecraft.net")
+    }
+    expect(keyArtwork.image).toContain("/key-art/NewKeyArt_Header.jpg")
+    expect(officialArtwork("constructor")).toBeUndefined()
+    expect(officialArtwork("unknown")).toBeUndefined()
   })
   it("has a substantial fabric depth and moving hem even at full stride",()=>{
     expect(capeDepth).toBeGreaterThan(1)

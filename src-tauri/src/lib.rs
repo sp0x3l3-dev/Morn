@@ -51,6 +51,7 @@ pub fn run() {
             engine::control_job,
             engine::updates::check_update,
             engine::shell::open_support,
+            engine::shell::open_minecraft_artwork,
             auth::auth_state,
             engine::shell::open_channel,
             auth::begin_login,
