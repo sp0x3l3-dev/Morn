@@ -1,0 +1,48 @@
+name: Publish Morn 0.9.34 signed preview
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-0934-preview.yml']
+permissions:
+  contents: read
+jobs:
+  verify-embedded:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Require 0.9.34 and all six matching Companion builds
+        run: |
+          python3 - <<'PY'
+          import base64, io, json, pathlib, zipfile
+          root = pathlib.Path('src-tauri')
+          for name in ['package.json', 'package-lock.json', 'src-tauri/tauri.conf.json']:
+              assert json.loads(pathlib.Path(name).read_text())['version'] == '0.9.34'
+          for version in ['1.21.11', '26.1', '26.1.1', '26.1.2', '26.2', '26.3']:
+              stem = 'companion' if version == '26.3' else 'companion-' + version
+              parts = [stem + ('' if i == 1 and version == '26.3' else f'-part{i}') + '.b64' for i in range(1, 5)]
+              data = base64.b64decode(b''.join((root / p).read_bytes() for p in parts))
+              with zipfile.ZipFile(io.BytesIO(data)) as jar:
+                  assert jar.testzip() is None
+                  meta = json.loads(jar.read('fabric.mod.json'))
+                  assert meta['id'] == 'morn_companion' and meta['version'].split('-')[0] == '0.9.34'
+                  assert meta['depends']['minecraft'] == version
+                  assert 'WingsMixin' in json.loads(jar.read('morn.mixins.json'))['client']
+                  for name in ['client/CapeWings', 'client/WorldTime', 'hooks/WingsMixin']:
+                      assert jar.read('app/morn/' + name + '.class')[:4] == bytes.fromhex('cafebabe')
+              print('Verified', version)
+          PY
+  preview:
+    needs: verify-embedded
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml
+    with:
+      publish_preview: true
+    secrets:
+      MORN_WINDOWS_PFX_BASE64: ${{ secrets.MORN_WINDOWS_PFX_BASE64 }}
+      MORN_WINDOWS_PFX_PASSWORD: ${{ secrets.MORN_WINDOWS_PFX_PASSWORD }}
+      MORN_MICROSOFT_CLIENT_ID: ${{ secrets.MORN_MICROSOFT_CLIENT_ID }}
+      MORN_UPDATE_SIGNING_KEY: ${{ secrets.MORN_UPDATE_SIGNING_KEY }}

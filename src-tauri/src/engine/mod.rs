@@ -570,6 +570,10 @@ impl Context {
             MoveFolder => return extras::move_root(self),
             Ping => return extras::ping(string(a, "server")?),
             Search | Project => return content::discover(self, r),
+            InstalledMods | ProjectIcons => {
+                let dir = self.dir(&self.instance(&r.id)?)?;
+                return content::metadata(self, &dir, r.action);
+            }
             Skins | SkinTexture | SkinFile | SkinDesign | SkinFind | SkinApply | SkinDelete
             | Cape | SaveSkin => return skins::run(self, r),
             DailyPoints | UnlockVidavCape | CustomCloaks | ImportCloak | EquipCloak
@@ -643,7 +647,7 @@ impl Context {
                     DemoLaunch => return game::demo::run(self, &i, a),
                     Export | Share => return packs::export(self, &i, r.action),
                     Worlds | Backup | Restore | Logs => return extras::run(self, &i, r),
-                    Install | Content | InstalledMods | ProjectIcons | Toggle | Lock | Remove | Updates | Update | Rollback
+                    Install | Content | Toggle | Lock | Remove | Updates | Update | Rollback
                     | Performance => return content::run(self, &mut i, r),
                     _ => unreachable!(),
                 }

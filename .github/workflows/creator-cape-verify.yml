@@ -1,4 +1,4 @@
-name: Build Morn 0.9.34 creator cape companions
+name: Morn 0.9.34 checks and Windows preview
 on:
   push:
     branches: [morn-0934-vidavafk]
@@ -53,7 +53,7 @@ jobs:
           if-no-files-found: error
   embed-and-check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 60
     needs: [companion]
     permissions:
       contents: write
@@ -103,14 +103,29 @@ jobs:
                   name=('companion.b64' if i==0 else f'companion-part{i+1}.b64') if version=='26.3' else f'companion-{version}-part{i+1}.b64'
                   pathlib.Path(f'src-tauri/{name}').write_bytes(b'\n'.join(part[j:j+120] for j in range(0,len(part),120))+b'\n')
           PY
+      - name: Check the launcher with the newly embedded mods
+        run: |
+          rustup default stable
+          rustup component add rustfmt clippy
+          cargo fmt --manifest-path src-tauri/Cargo.toml
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libdbus-1-dev libssl-dev
+          npm ci
+          npm run check
+          cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D warnings
       - name: Save rebuilt Companion libraries to the update branch
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add src-tauri/companion*.b64
+          git add src-tauri/companion*.b64 src-tauri/src/engine/{content,mod,creator,cloaks}.rs
+          git diff --exit-code -- src-tauri/src
           git diff --cached --quiet && exit 0
           git commit -m "Embed the six verified Morn Companion 0.9.34 builds"
           git push origin HEAD:morn-0934-vidavafk
+      - id: embedded
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+    outputs:
+      sha: ${{ steps.embedded.outputs.sha }}
   windows-preview:
     runs-on: windows-latest
     timeout-minutes: 60
@@ -118,7 +133,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
         with:
-          ref: morn-0934-vidavafk
+          ref: ${{ needs.embed-and-check.outputs.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v7.2.0
         with:
