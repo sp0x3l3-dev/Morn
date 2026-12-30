@@ -26,24 +26,40 @@ struct Cloak {
 }
 
 fn folder(root: &Path, account: &str) -> Result<PathBuf> {
-    safe(root, &format!("custom-cloaks/{}", Uuid::parse_str(account)?))
+    safe(
+        root,
+        &format!("custom-cloaks/{}", Uuid::parse_str(account)?),
+    )
 }
 
 fn load(dir: &Path) -> Result<Vec<Cloak>> {
     let path = safe(dir, "collection.json")?;
-    if !path.exists() { return Ok(vec![]); }
-    let list: Vec<Cloak> = serde_json::from_slice(&net::data(fs::File::open(path)?, (LIMIT * MAX_FILE) as u64)?)?;
+    if !path.exists() {
+        return Ok(vec![]);
+    }
+    let list: Vec<Cloak> = serde_json::from_slice(&net::data(
+        fs::File::open(path)?,
+        (LIMIT * MAX_FILE) as u64,
+    )?)?;
     ensure!(list.len() <= LIMIT, "Too many custom cloaks");
     let mut ids = std::collections::HashSet::new();
     for item in &list {
-        ensure!(Uuid::parse_str(&item.id)?.to_string() == item.id && ids.insert(&item.id), "Invalid or duplicate custom cloak");
+        ensure!(
+            Uuid::parse_str(&item.id)?.to_string() == item.id && ids.insert(&item.id),
+            "Invalid or duplicate custom cloak"
+        );
         validate_name(&item.name)?;
     }
     Ok(list)
 }
 
 fn validate_name(name: &str) -> Result<()> {
-    ensure!(!name.trim().is_empty() && name.chars().count() <= 48 && !name.chars().any(char::is_control), "Choose a cloak name of 1–48 characters");
+    ensure!(
+        !name.trim().is_empty()
+            && name.chars().count() <= 48
+            && !name.chars().any(char::is_control),
+        "Choose a cloak name of 1–48 characters"
+    );
     Ok(())
 }
 
@@ -59,9 +75,15 @@ fn atomic(dir: &Path, name: &str, bytes: &[u8]) -> Result<()> {
 
 fn selected(dir: &Path) -> Result<Option<String>> {
     let path = safe(dir, "selected.txt")?;
-    if !path.exists() { return Ok(None); }
+    if !path.exists() {
+        return Ok(None);
+    }
     let s = String::from_utf8(net::data(fs::File::open(path)?, 64)?)?;
-    if s.trim().is_empty() { Ok(None) } else { Ok(Some(Uuid::parse_str(s.trim())?.to_string())) }
+    if s.trim().is_empty() {
+        Ok(None)
+    } else {
+        Ok(Some(Uuid::parse_str(s.trim())?.to_string()))
+    }
 }
 
 fn set_selected(dir: &Path, id: Option<&str>) -> Result<()> {
@@ -75,17 +97,35 @@ fn png_data(bytes: &[u8]) -> Result<(Vec<u8>, String)> {
     decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
     let mut reader = decoder.read_info()?;
     let (w, h) = reader.info().size();
-    ensure!(w == WIDTH && (h == HEIGHT || h == HEIGHT * FRAMES), "Choose an 80×128 cloak PNG or a Cape Studio .morncloak file");
+    ensure!(
+        w == WIDTH && (h == HEIGHT || h == HEIGHT * FRAMES),
+        "Choose an 80×128 cloak PNG or a Cape Studio .morncloak file"
+    );
     let size = reader.output_buffer_size().context("Invalid cloak PNG")?;
-    ensure!(size <= (WIDTH * HEIGHT * FRAMES * 4) as usize, "Cloak image is too large");
+    ensure!(
+        size <= (WIDTH * HEIGHT * FRAMES * 4) as usize,
+        "Cloak image is too large"
+    );
     let mut data = vec![0; size];
     let info = reader.next_frame(&mut data)?;
-    let mut rgba = Vec::with_capacity((w*h*4) as usize);
+    let mut rgba = Vec::with_capacity((w * h * 4) as usize);
     match info.color_type {
         png::ColorType::Rgba => rgba.extend_from_slice(&data[..info.buffer_size()]),
-        png::ColorType::Rgb => for rgb in data[..info.buffer_size()].as_chunks::<3>().0 { rgba.extend_from_slice(&[rgb[0],rgb[1],rgb[2],255]); },
-        png::ColorType::GrayscaleAlpha => for p in data[..info.buffer_size()].as_chunks::<2>().0 { rgba.extend_from_slice(&[p[0],p[0],p[0],p[1]]); },
-        png::ColorType::Grayscale => for &v in &data[..info.buffer_size()] { rgba.extend_from_slice(&[v,v,v,255]); },
+        png::ColorType::Rgb => {
+            for rgb in data[..info.buffer_size()].as_chunks::<3>().0 {
+                rgba.extend_from_slice(&[rgb[0], rgb[1], rgb[2], 255]);
+            }
+        }
+        png::ColorType::GrayscaleAlpha => {
+            for p in data[..info.buffer_size()].as_chunks::<2>().0 {
+                rgba.extend_from_slice(&[p[0], p[0], p[0], p[1]]);
+            }
+        }
+        png::ColorType::Grayscale => {
+            for &v in &data[..info.buffer_size()] {
+                rgba.extend_from_slice(&[v, v, v, 255]);
+            }
+        }
         _ => bail!("Unsupported cloak PNG"),
     }
     let frame_size = (WIDTH * HEIGHT * 4) as usize;
@@ -99,37 +139,83 @@ fn png_data(bytes: &[u8]) -> Result<(Vec<u8>, String)> {
         }
         Ok(out)
     };
-    let preview = format!("data:image/png;base64,{}", STANDARD.encode(encode(&rgba[..frame_size], HEIGHT)?));
-    let atlas = if h == HEIGHT { rgba.repeat(FRAMES as usize) } else { rgba };
+    let preview = format!(
+        "data:image/png;base64,{}",
+        STANDARD.encode(encode(&rgba[..frame_size], HEIGHT)?)
+    );
+    let atlas = if h == HEIGHT {
+        rgba.repeat(FRAMES as usize)
+    } else {
+        rgba
+    };
     Ok((encode(&atlas, HEIGHT * FRAMES)?, preview))
 }
 
 fn add(dir: &Path, path: &Path, name: &str) -> Result<Vec<Cloak>> {
     let mut list = load(dir)?;
-    ensure!(list.len() < LIMIT, "Your cloak collection is full (16 cloaks)");
+    ensure!(
+        list.len() < LIMIT,
+        "Your cloak collection is full (16 cloaks)"
+    );
     let bytes = net::data(fs::File::open(path)?, MAX_FILE as u64)?;
-    let (name, data) = if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("morncloak")) {
+    let (name, data) = if path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("morncloak"))
+    {
         let design: Design = serde_json::from_slice(&bytes)?;
         ensure!(design.schema == 1, "Unsupported cloak file");
-        (if name.trim().is_empty() { design.name } else { name.trim().to_owned() }, STANDARD.decode(design.atlas)?)
+        (
+            if name.trim().is_empty() {
+                design.name
+            } else {
+                name.trim().to_owned()
+            },
+            STANDARD.decode(design.atlas)?,
+        )
     } else {
-        (if name.trim().is_empty() { path.file_stem().and_then(|x|x.to_str()).unwrap_or("My cloak").chars().take(48).collect() } else { name.trim().to_owned() }, bytes)
+        (
+            if name.trim().is_empty() {
+                path.file_stem()
+                    .and_then(|x| x.to_str())
+                    .unwrap_or("My cloak")
+                    .chars()
+                    .take(48)
+                    .collect()
+            } else {
+                name.trim().to_owned()
+            },
+            bytes,
+        )
     };
     validate_name(&name)?;
     let (atlas, preview) = png_data(&data)?;
-    list.push(Cloak { id: Uuid::new_v4().to_string(), name, atlas: STANDARD.encode(atlas), preview });
+    list.push(Cloak {
+        id: Uuid::new_v4().to_string(),
+        name,
+        atlas: STANDARD.encode(atlas),
+        preview,
+    });
     atomic(dir, "collection.json", &serde_json::to_vec(&list)?)?;
     Ok(list)
 }
 
 fn response(dir: &Path, list: &[Cloak]) -> Result<Value> {
     let selection = selected(dir)?.filter(|id| list.iter().any(|c| &c.id == id));
-    Ok(json!({"items":list.iter().map(|c| json!({"id":c.id,"name":c.name,"image":c.preview})).collect::<Vec<_>>(), "equipped":selection}))
+    Ok(
+        json!({"items":list.iter().map(|c| json!({"id":c.id,"name":c.name,"image":c.preview})).collect::<Vec<_>>(), "equipped":selection}),
+    )
 }
 
 fn verify(c: &Context, account: &str) -> Result<()> {
-    let accounts = tauri::async_runtime::block_on(auth::auth_state(c.app.clone())).map_err(|_| anyhow!("Cannot verify account"))?;
-    ensure!(accounts.accounts.iter().any(|p| p.active && p.signed_in && !p.removing && p.profile.id == account), "Sign in to your Minecraft profile first");
+    let accounts = tauri::async_runtime::block_on(auth::auth_state(c.app.clone()))
+        .map_err(|_| anyhow!("Cannot verify account"))?;
+    ensure!(
+        accounts
+            .accounts
+            .iter()
+            .any(|p| p.active && p.signed_in && !p.removing && p.profile.id == account),
+        "Sign in to your Minecraft profile first"
+    );
     Ok(())
 }
 
@@ -146,15 +232,23 @@ pub(super) fn run(c: &Context, r: &Request) -> Result<Value> {
         }
         Action::EquipCloak => {
             let id = r.args["cloak"].as_str();
-            ensure!(id.is_none_or(|id| list.iter().any(|c| c.id == id)), "This cloak is not in your collection");
+            ensure!(
+                id.is_none_or(|id| list.iter().any(|c| c.id == id)),
+                "This cloak is not in your collection"
+            );
             set_selected(&dir, id)?;
         }
         Action::DeleteCloak => {
             let id = Uuid::parse_str(string(&r.args, "cloak")?)?.to_string();
-            ensure!(list.iter().any(|c|c.id == id), "This cloak is not in your collection");
-            list.retain(|c|c.id != id);
+            ensure!(
+                list.iter().any(|c| c.id == id),
+                "This cloak is not in your collection"
+            );
+            list.retain(|c| c.id != id);
             atomic(&dir, "collection.json", &serde_json::to_vec(&list)?)?;
-            if selected(&dir)?.as_deref() == Some(id.as_str()) { set_selected(&dir, None)?; }
+            if selected(&dir)?.as_deref() == Some(id.as_str()) {
+                set_selected(&dir, None)?;
+            }
         }
         _ => bail!("Unknown cloak action"),
     }
@@ -173,9 +267,12 @@ fn patch_jar(path: &Path, list: &[Cloak]) -> Result<()> {
         let mut output = ZipWriter::new(temp.as_file_mut());
         for i in 0..input.len() {
             let entry = input.by_index(i)?;
-            if entry.name() != "assets/morn/locker.json" { output.raw_copy_file(entry)?; }
+            if entry.name() != "assets/morn/locker.json" {
+                output.raw_copy_file(entry)?;
+            }
         }
-        let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+        let options =
+            SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
         for (i, item) in list.iter().enumerate() {
             let print = 18 + i;
             let (atlas, _) = png_data(&STANDARD.decode(&item.atlas)?)?;
@@ -195,13 +292,24 @@ fn patch_jar(path: &Path, list: &[Cloak]) -> Result<()> {
 
 pub(super) fn stage(c: &Context, account: &str, temp: &Path, vm: &mut Vec<String>) -> Result<()> {
     let path = temp.join("morn-companion.jar");
-    if !path.is_file() { return Ok(()); }
-    ensure!(!vm.iter().any(|arg|arg.starts_with("-Dmorn.customCloakSelection=")), "Remove the custom cloak JVM override");
+    if !path.is_file() {
+        return Ok(());
+    }
+    ensure!(
+        !vm.iter()
+            .any(|arg| arg.starts_with("-Dmorn.customCloakSelection=")),
+        "Remove the custom cloak JVM override"
+    );
     let dir = folder(&c.app.path().app_local_data_dir()?, account)?;
     let list = load(&dir)?;
-    if list.is_empty() { return Ok(()); }
+    if list.is_empty() {
+        return Ok(());
+    }
     patch_jar(&path, &list)?;
-    vm.push(format!("-Dmorn.customCloakSelection={}", safe(&dir, "selected.txt")?.display()));
+    vm.push(format!(
+        "-Dmorn.customCloakSelection={}",
+        safe(&dir, "selected.txt")?.display()
+    ));
     Ok(())
 }
 
@@ -220,34 +328,40 @@ mod tests {
             let mut encoder = png::Encoder::new(&mut bytes, WIDTH, HEIGHT);
             encoder.set_color(png::ColorType::Rgba);
             encoder.set_depth(png::BitDepth::Eight);
-            encoder.write_header()?.write_image_data(&vec![255;(WIDTH*HEIGHT*4) as usize])?;
+            encoder
+                .write_header()?
+                .write_image_data(&vec![255; (WIDTH * HEIGHT * 4) as usize])?;
         }
         let path = temp.path().join("cape.png");
         fs::write(&path, bytes)?;
         let list = add(&a, &path, "My cloak")?;
-        assert_eq!(list.len(),1);
+        assert_eq!(list.len(), 1);
         assert!(load(&b)?.is_empty());
-        set_selected(&a,Some(&list[0].id))?;
-        assert_eq!(selected(&a)?,Some(list[0].id.clone()));
-        assert_eq!(selected(&b)?,None);
+        set_selected(&a, Some(&list[0].id))?;
+        assert_eq!(selected(&a)?, Some(list[0].id.clone()));
+        assert_eq!(selected(&b)?, None);
         let jar = temp.path().join("morn-companion.jar");
         {
             let mut z = ZipWriter::new(fs::File::create(&jar)?);
             z.start_file("assets/morn/locker.json", SimpleFileOptions::default())?;
             z.write_all(br#"[{"name":"Fireworks"}]"#)?;
-            z.start_file("assets/morn/textures/cloth8.png", SimpleFileOptions::default())?;
+            z.start_file(
+                "assets/morn/textures/cloth8.png",
+                SimpleFileOptions::default(),
+            )?;
             z.write_all(b"unchanged")?;
             z.finish()?;
         }
-        patch_jar(&jar,&list)?;
+        patch_jar(&jar, &list)?;
         let mut z = ZipArchive::new(fs::File::open(jar)?)?;
         let items: Vec<Value> = serde_json::from_reader(z.by_name("assets/morn/locker.json")?)?;
-        assert_eq!(items[0]["name"],"Fireworks");
-        assert_eq!(items[1]["customId"],json!(list[0].id));
-        let mut original=vec![];
-        z.by_name("assets/morn/textures/cloth8.png")?.read_to_end(&mut original)?;
-        assert_eq!(original,b"unchanged");
-        assert!(z.by_name("assets/morn/textures/cloth18.png")?.size()>0);
+        assert_eq!(items[0]["name"], "Fireworks");
+        assert_eq!(items[1]["customId"], json!(list[0].id));
+        let mut original = vec![];
+        z.by_name("assets/morn/textures/cloth8.png")?
+            .read_to_end(&mut original)?;
+        assert_eq!(original, b"unchanged");
+        assert!(z.by_name("assets/morn/textures/cloth18.png")?.size() > 0);
         Ok(())
     }
 }

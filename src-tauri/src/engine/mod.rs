@@ -2,8 +2,8 @@ mod activity;
 mod artwork;
 mod cloud;
 pub(crate) use cloud::background as cloud_background;
-mod companion;
 mod cloaks;
+mod companion;
 mod content;
 mod extras;
 mod game;
@@ -681,7 +681,11 @@ pub async fn operate(app: AppHandle, request: Request) -> Result<Value, String> 
     let preview = matches!(request.action, DemoLaunch) && request.args["dryRun"] == true;
     #[cfg(debug_assertions)]
     let is_game = is_game || (matches!(request.action, DemoLaunch) && !preview);
-    if (is_game || matches!(request.action, BuyCosmetic | SaveLocker | ImportCloak | EquipCloak | DeleteCloak))
+    if (is_game
+        || matches!(
+            request.action,
+            BuyCosmetic | SaveLocker | ImportCloak | EquipCloak | DeleteCloak
+        ))
         && app
             .state::<Work>()
             .current
