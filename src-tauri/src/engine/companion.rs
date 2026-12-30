@@ -477,7 +477,13 @@ fn saved_locker_migrates_retired_gear_and_rejects_new_retired_items() -> Result<
     fit["gear"] = json!([0, 36]);
     locker(dir.path(), Some(&fit))?;
     let mut invalid = fit.clone();
-    for gear in [json!([0, 14]), json!([0, 42]), json!([37]), json!([90]), json!([1008])] {
+    for gear in [
+        json!([0, 14]),
+        json!([0, 42]),
+        json!([37]),
+        json!([90]),
+        json!([1008]),
+    ] {
         invalid["gear"] = gear;
         assert!(locker(dir.path(), Some(&invalid)).is_err());
     }
