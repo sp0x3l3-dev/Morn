@@ -31,13 +31,22 @@ const art = {
   sunset:minecraft(hashes[3]), grove:minecraft(hashes[1]), village:minecraft(hashes[7]),
   valley:minecraft(hashes[10]), grass:minecraft(hashes[14])
 }
-const cfg = { repo: repo || "", contact, art }
+const donation = process.env.MORN_DONATION_URL || ""
+let donationUrl = ""
+if (donation) {
+  const url = new URL(donation)
+  if (url.protocol !== "https:" || url.username || url.password)
+    throw Error("MORN_DONATION_URL must be a public HTTPS donation link")
+  donationUrl = url.href
+}
+const cfg = { repo: repo || "", contact, art, donationUrl }
 const entries = {
   index: "Morn · Minecraft Java Edition launcher",
   "cape-studio": "Cape Studio · Morn",
   download: "Download Morn",
   changelog: "Changelog · Morn",
   support: "Support · Morn",
+  donate: "Support Morn · Donate",
   terms: "Terms · Morn",
   privacy: "Privacy · Morn",
 }
@@ -91,6 +100,7 @@ for (const [page,title] of Object.entries(entries)) {
     here: page === "index" ? "./" : page,
     description: editor
       ? "Draw, import and preview a custom cape for Morn Companion on Fabric 26.3. Export a resource pack right in your browser."
+      : page === "donate" ? "Help support Morn’s independent open-source development. Donations are completely optional."
       : "Morn is a free, open-source launcher for Minecraft Java Edition. Manage mods, run local servers and create your own cape.",
     extra: editor
       ? '<link rel="stylesheet" href="studio.css"><script defer src="studio.js"></script>'

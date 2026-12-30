@@ -30,6 +30,7 @@ jobs:
       - name: Generate Morn Pages site
         env:
           MORN_CONTACT: ${{ vars.MORN_CONTACT }}
+          MORN_DONATION_URL: ${{ vars.MORN_DONATION_URL }}
         run: node scripts/site.mjs
       - uses: actions/upload-pages-artifact@v5.0.0
         with:

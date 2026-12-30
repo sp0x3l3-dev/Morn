@@ -267,3 +267,12 @@ a:focus-visible,summary:focus-visible {outline:2px solid #ff77ad;outline-offset:
 .notes li::marker{color:var(--hot)}
 .notes p{font:inherit;color:inherit;margin:12px 0}
 .notes code{display:inline;background:#ffffff0d;border-radius:3px;padding:2px 4px}
+
+/* Voluntary project support */
+.support-strip{display:flex;align-items:center;justify-content:space-between;gap:26px;margin:0 auto 42px;padding:32px;border:1px solid #ff528f33;border-radius:21px;background:radial-gradient(ellipse at top right,#6a284742,transparent 65%),var(--panel)}
+.support-strip h2{font-size:25px;margin-bottom:10px}.support-strip p{max-width:610px;color:var(--muted)}
+.donation-intro{padding:34px;border:1px solid #ff528f4d;border-radius:24px;background:radial-gradient(ellipse at top right,#79274873,transparent 72%),#1b1924f3}
+.donation-intro>p{max-width:640px}.donation .donation-note{color:var(--muted);margin:16px 0 0;font-size:13px}
+.donation-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.donation-grid article{padding:22px;border:1px solid var(--line);border-radius:16px;background:var(--panel)}
+.donation-grid h3{font-size:19px;margin-bottom:9px}.donation-grid p{margin:0;font-size:13px}
+@media (max-width:850px){.support-strip{flex-direction:column;align-items:flex-start;padding:25px}.donation-grid{grid-template-columns:1fr}.donation-intro{padding:25px}}

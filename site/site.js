@@ -1,5 +1,5 @@
 "use strict"
-const { repo, contact } = window.MORN
+const { repo, contact, donationUrl } = window.MORN
 const git = repo ? "https://github.com/" + repo : ""
 const main = document.querySelector("main")
 const page = document.body.dataset.page
@@ -120,6 +120,7 @@ function home() {
       </a>`).join("")}
     </div>
   </section>
+  <section class="wrap support-strip"><div><h2>Help Morn grow</h2><p>Morn is free and open source. Voluntary donations help us improve the launcher and build better resources for everyone.</p></div><a class="button primary" href="donate">Support Morn</a></section>
   <section class="wrap faq"><div><h2>Common questions</h2><a href="support">Visit support ${arrow}</a></div>
   <div>
     <details><summary>How do I wear my cape?</summary><p>Open <a href="cape-studio">Cape Studio</a>, download the .morncloak file, import it in Morn’s Locker → My cloaks, and equip it. Enable Morn Companion in a supported Fabric instance. The cloak is private to your profile on this device.</p></details>
@@ -327,10 +328,37 @@ function support() {
   )
   if (git) link(root, "Report on GitHub", git + "/issues/new", "button primary")
 }
+function donate() {
+  main.innerHTML = `<section class="text donation">
+    <div class="donation-intro"><h1>Support Morn</h1>
+    <p>Morn is a free, independent Minecraft launcher. If you enjoy using it and would like to help it grow, a voluntary contribution can make a real difference.</p><div id="donation-action"></div></div>
+    <h2>What your support can help fund</h2>
+    <div class="donation-grid">
+      <article><h3>Development</h3><p>New features, cleaner interfaces, performance improvements and bug fixes.</p></article>
+      <article><h3>Better resources</h3><p>Build and testing infrastructure, hosting and project tools.</p></article>
+      <article><h3>Community support</h3><p>Documentation, more reliable releases and time to help players.</p></article>
+    </div>
+    <h2>No payment required</h2>
+    <p>Donations are entirely optional. Morn's normal launcher features remain free. A donation does not purchase Minecraft, a cosmetic, a support priority or guaranteed future features.</p>
+    <h2>Other ways to help</h2><p>Report bugs, suggest improvements, contribute code and share feedback. Every contribution matters, whether or not it involves money.</p><div id="donation-alternatives" class="controls"></div>
+  </section>`
+  const action = document.getElementById("donation-action")
+  if (donationUrl) {
+    const button = link(action, "Make a voluntary donation", donationUrl, "button primary")
+    button.rel = "noopener noreferrer"
+    node("p", "You'll be taken to the external donation provider to choose your amount. Morn does not collect payment card details.", action, "donation-note")
+  } else {
+    node("p", "Online donations are not open yet. Thank you for wanting to support us!", action, "donation-note")
+  }
+  const alternatives = document.getElementById("donation-alternatives")
+  link(alternatives, "Get help or share feedback", "support", "button")
+  if (git) link(alternatives, "Contribute on GitHub", git, "button")
+}
 if (page === "index") home()
 else if (page === "privacy") privacy()
 else if (page === "terms") terms()
 else if (page === "support") support()
+else if (page === "donate") donate()
 else if(page === "download" || page === "changelog") void releases()
 document.querySelectorAll(".repo").forEach((a) => {
   if (git) a.href = git
