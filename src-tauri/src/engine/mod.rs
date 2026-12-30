@@ -5,6 +5,7 @@ pub(crate) use cloud::background as cloud_background;
 mod cloaks;
 mod companion;
 mod content;
+mod creator;
 mod extras;
 mod game;
 mod graphics;
@@ -345,6 +346,7 @@ fn database(app: &AppHandle) -> Result<Connection> {
     CREATE TABLE IF NOT EXISTS logs(instance TEXT,line TEXT);",
     )?;
     db.execute_batch(activity::SCHEMA)?;
+    db.execute_batch(creator::SCHEMA)?;
     Ok(db)
 }
 fn settings(db: &Connection) -> Result<Settings> {
@@ -521,6 +523,8 @@ pub enum Action {
     Ping,
     Skins,
     SkinTexture,
+    DailyPoints,
+    UnlockVidavCape,
     CustomCloaks,
     ImportCloak,
     EquipCloak,
@@ -566,7 +570,8 @@ impl Context {
             Search | Project => return content::discover(self, r),
             Skins | SkinTexture | SkinFile | SkinDesign | SkinFind | SkinApply | SkinDelete
             | Cape | SaveSkin => return skins::run(self, r),
-            CustomCloaks | ImportCloak | EquipCloak | DeleteCloak => return cloaks::run(self, r),
+            DailyPoints | UnlockVidavCape | CustomCloaks | ImportCloak | EquipCloak
+            | DeleteCloak => return cloaks::run(self, r),
             InstallPack => return content::install_pack(self, a),
             ImportOptifine => return packs::optifine(self, a),
             Import | Receive => return packs::import(self, r),
@@ -675,7 +680,7 @@ pub async fn operate(app: AppHandle, request: Request) -> Result<Value, String> 
     if (is_game
         || matches!(
             request.action,
-            SaveLocker | ImportCloak | EquipCloak | DeleteCloak
+            SaveLocker | ImportCloak | EquipCloak | DeleteCloak | UnlockVidavCape
         ))
         && app
             .state::<Work>()
@@ -686,7 +691,7 @@ pub async fn operate(app: AppHandle, request: Request) -> Result<Value, String> 
             .is_some_and(|j| j.metrics.lock().unwrap().label == "Playing")
     {
         if !is_game {
-            return Err("Close Minecraft before editing the locker or buying items.".into());
+            return Err("Close Minecraft before changing the locker or unlocking a cape.".into());
         }
         return Err("Close the running game before starting another instance.".into());
     }
@@ -730,6 +735,7 @@ pub async fn operate(app: AppHandle, request: Request) -> Result<Value, String> 
                 | Locker
                 | Skins
                 | SkinTexture
+                | DailyPoints
                 | CustomCloaks
                 | Folder
                 | Share
@@ -930,6 +936,8 @@ mod contracts {
             "skinDesign",
             "locker",
             "saveLocker",
+            "dailyPoints",
+            "unlockVidavCape",
             "setCompanion",
             "artwork",
             "archive",

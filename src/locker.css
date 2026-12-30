@@ -88,3 +88,43 @@
   .shop-shelf button:is(:hover,:focus-visible) .locker-thumb { transform:translateY(-3px) scale(1.05) }
 }
 .shop-detail { padding:14px; border:var(--edge); border-radius:14px; background:var(--panel) }
+
+/* Creator rewards use the regular Locker preview and one account-bound back slot. */
+.surface .wardrobe-mode { flex-wrap: wrap }
+.surface .wardrobe-mode button { padding-inline: 5px; flex: 1 0 auto }
+.creator-capes { min-width: 0; container-type: inline-size }
+.creator-points, .creator-daily { display: flex; gap: 8px; align-items: center }
+.creator-points {
+  background: var(--tint); color: var(--active); border-radius: 24px;
+  padding: 6px 11px; font-variant-numeric: tabular-nums; font-size: 13px
+}
+.creator-feature {
+  isolation: isolate; position: relative; display: grid; align-items: center;
+  grid-template-columns: 38% 1fr; gap: 4%; overflow: hidden;
+  padding: 26px 18px; border-radius: 14px; color: #f5ffff;
+  background: radial-gradient(ellipse 50% 95% at 19% 47%, #1f797e, transparent),
+    linear-gradient(128deg,#113443,#102031 68%,#19293b);
+  box-shadow: inset 0 0 0 1px #acf5f52b
+}
+.creator-feature::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; opacity: .24;
+  background: radial-gradient(#a6ffff 1px, transparent 1.5px) 0 0 / 19px 19px;
+  mask-image: linear-gradient(100deg, #000, transparent 60%)
+}
+.creator-feature .creator-print { perspective: 560px; display: grid; justify-items: center }
+.creator-print img {
+  width: min(100%, 109px); height: auto; image-rendering: pixelated;
+  transform: rotateY(-22deg) rotateZ(-6deg); box-shadow: 4px 3px #081726, 7px 13px 18px #07162188;
+  outline: 1px solid #83ebe941
+}
+.creator-feature h2 { font-size: clamp(18px,5.2cqi,28px); letter-spacing: -.045em; line-height: 1.13; margin: 7px 0 13px }
+.creator-feature h2 span, .creator-feature small { color: #87e3dd }
+.creator-feature small { font-size: 11px; font-weight: 650; letter-spacing: .1em; text-transform: uppercase }
+.creator-feature b { display: inline-block; padding: 5px 10px; border-radius: 7px; font-size: 12px; background: #c4ffff15 }
+.creator-daily { align-items: flex-start; gap: 11px; padding: 4px 0 }
+.creator-daily svg { color: var(--active); flex: none }
+.creator-daily small { display: block; margin-top: 4px }
+.creator-capes small { line-height: 1.5 }
+.creator-capes progress { width: 100%; height: 8px; border: 0; border-radius: 8px; overflow: hidden; accent-color: var(--accent) }
+.creator-capes progress::-webkit-progress-bar { background: var(--line) }
+.creator-capes progress::-webkit-progress-value { background: var(--accent); border-radius: 8px }

@@ -23,6 +23,8 @@ describe("3D wardrobe", () => {
     client.setQueryData(["morn","skinTexture","p",{ kind:"cape", texture:"cape", revision:"cape-url" }], { image:"cape-png",variant:null })
     client.setQueryData(["morn","skins","",{}], [{id:"saved",name:"Saved",tags:"",image:"other-png",variant:"classic"}])
     const result = renderToStaticMarkup(<QueryClientProvider client={client}><Skins/></QueryClientProvider>)
+    expect(result).toMatch(/My cloaks<\/button>.*Creator capes<\/button>.*In game<\/button>/)
+    expect(result).not.toContain("VidavAFK")
     expect(result).toContain("Tester in 3D")
     expect(result).toContain("Now wearing")
     expect(result).toContain("Slim · Pan")
