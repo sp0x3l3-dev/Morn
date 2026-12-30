@@ -398,21 +398,16 @@ mod tests {
         assert_eq!(meta["depends"]["minecraft"], "26.3");
         assert!(meta["depends"].get("emotecraft").is_none());
         assert!(jar.by_name("assets/morn/dances.json").is_err());
+        assert!(jar.by_name("app/morn/client/Emotes.class").is_err());
+        assert!(jar.by_name("assets/morn/emote-shop.json").is_err());
+        assert!(jar.by_name("assets/morn/sounds/moon_bounce.ogg").is_err());
         for file in [
             "app/morn/client/Morn.class",
-            "app/morn/client/EmoteMotion.class",
-            "app/morn/client/Emotes.class",
-            "app/morn/hooks/EmoteModelMixin.class",
-            "assets/morn/sounds.json",
-            "assets/morn/sounds/moon_bounce.ogg",
             "app/morn/hooks/HudMixin.class",
             "app/morn/hooks/ButtonMixin.class",
             "app/morn/hooks/LandscapeMixin.class",
-            "assets/morn/forms.bin",
             "assets/morn/textures/cloth16.png",
             "assets/morn/textures/cloth17.png",
-            "assets/morn/emote-shop.json",
-            "app/morn/client/EmoteShop.class",
         ] {
             assert!(jar.by_name(file)?.size() > 0);
         }
@@ -433,12 +428,19 @@ pub(super) fn locker(game: &Path, save: Option<&Value>) -> Result<Value> {
         &file
     };
     let wheel: [usize; 8] = serde_json::from_value(fit["wheel"].clone())?;
-    let gear: Vec<usize> = serde_json::from_value(fit["gear"].clone())?;
+    let mut gear: Vec<usize> = serde_json::from_value(fit["gear"].clone())?;
     ensure!(wheel.iter().all(|&n| n < 176), "Invalid wheel slot.");
     let items: Vec<Value> = serde_json::from_str(include_str!("../../../companion/locker.json"))?;
+    // Old outfit files may contain retired IDs; keep the two remaining slots.
+    if save.is_none() {
+        gear.retain(|&n| items.get(n).is_none_or(|item| item["group"] != "Retired"));
+    }
     let mut occupied = std::collections::HashSet::new();
     for &n in &gear {
-        ensure!(n != 37, "Invalid locker item.");
+        ensure!(
+            n != 37 && (n == 36 || items.get(n).is_some_and(|item| item["group"] == "Cloaks")),
+            "Invalid locker item."
+        );
         let slot = items
             .get(n)
             .and_then(|item| item["slot"].as_str())
@@ -469,206 +471,25 @@ pub(super) fn locker(game: &Path, save: Option<&Value>) -> Result<Value> {
 }
 
 #[test]
-fn saved_locker_rejects_conflicts_and_preserves_the_previous_outfit() -> Result<()> {
+fn saved_locker_migrates_retired_gear_and_rejects_new_retired_items() -> Result<()> {
     let dir = tempfile::tempdir()?;
     let mut fit = locker(dir.path(), None)?;
-    fit["gear"] = json!([0, 14, 22, 32, 33, 36]);
+    fit["gear"] = json!([0, 36]);
     locker(dir.path(), Some(&fit))?;
     let mut invalid = fit.clone();
-    invalid["gear"] = json!([0, 31]);
-    assert!(locker(dir.path(), Some(&invalid)).is_err());
-    invalid["gear"] = json!([37]);
-    assert!(locker(dir.path(), Some(&invalid)).is_err());
+    for gear in [json!([0, 14]), json!([0, 42]), json!([37]), json!([90]), json!([1008])] {
+        invalid["gear"] = gear;
+        assert!(locker(dir.path(), Some(&invalid)).is_err());
+    }
     invalid["gear"] = json!([]);
     invalid["wheel"][4] = json!(176);
     assert!(locker(dir.path(), Some(&invalid)).is_err());
-    assert_eq!(locker(dir.path(), None)?, fit);
-    fit["gear"] = json!([42, 43, 44, 48, 46, 47, 49, 22, 33]);
-    locker(dir.path(), Some(&fit))?;
-    assert_eq!(locker(dir.path(), None)?, fit);
-    invalid = fit.clone();
-    invalid["gear"] = json!([90]);
-    assert!(locker(dir.path(), Some(&invalid)).is_err());
-    invalid["gear"] = json!([42, 45]);
-    assert!(locker(dir.path(), Some(&invalid)).is_err());
-    Ok(())
-}
-// Stable catalogue IDs. Purchases are local to one Minecraft profile and instance.
-// Prices never come from the webview. The engine's job gate serialises writes with play.
-const SHOP_START: usize = 38;
-const PRICES: [u64; 4] = [50, 75, 100, 150];
-const SHOP_END: usize = SHOP_START + PRICES.len();
-
-#[derive(serde::Deserialize)]
-struct EmoteOffer {
-    id: usize,
-    price: u64,
-}
-
-fn wallet(game: &Path, profile: Uuid, buy: Option<usize>) -> Result<Value> {
-    let path = safe(game, &format!("config/morn/{profile}.json"))?;
-    let mut record: Value = if path.try_exists()? {
-        serde_json::from_slice(&net::data(fs::File::open(&path)?, 16384)?)?
-    } else {
-        json!({})
-    };
-    ensure!(record.is_object(), "Invalid Morn wallet");
-    let number = |name: &str, default: u64| -> Result<u64> {
-        record.get(name).map_or(Ok(default), |value| {
-            value.as_u64().context("Invalid Morn wallet")
-        })
-    };
-    let mut coins = number("coins", 50)?;
-    let mut owned = number("shopUnlocks", 0)?;
-    let mut emote_owned = number("emoteUnlocks", 0)?;
-    let offers: Vec<EmoteOffer> =
-        serde_json::from_str(include_str!("../../../companion/emote-shop.json"))?;
-    ensure!(
-        coins <= 999999 && owned <= i32::MAX as u64 && emote_owned < (1u64 << offers.len()),
-        "Invalid Morn wallet"
-    );
-    if profile.simple().to_string() == auth::OWNER {
-        owned |= (1 << PRICES.len()) - 1;
-    }
-    if let Some(item) = buy {
-        let (price, index, emote) = if let Some((index, offer)) = offers
-            .iter()
-            .enumerate()
-            .find(|(_, offer)| offer.id == item)
-        {
-            (offer.price, index, true)
-        } else {
-            let index = item.checked_sub(SHOP_START).context("Unknown shop item")?;
-            (
-                *PRICES.get(index).context("Unknown shop item")?,
-                index,
-                false,
-            )
-        };
-        let unlocks = if emote { &mut emote_owned } else { &mut owned };
-        let bit = 1u64 << index;
-        if *unlocks & bit == 0 {
-            coins = coins
-                .checked_sub(price)
-                .context("You need more coins for this item.")?;
-            *unlocks |= bit;
-            record["coins"] = json!(coins);
-            record["shopUnlocks"] = json!(owned);
-            record["emoteUnlocks"] = json!(emote_owned);
-            let data = serde_json::to_vec(&record)?;
-            ensure!(data.len() <= 16384, "Wallet too large");
-            let mut tmp = tempfile::NamedTempFile::new_in(directory(safe(game, "config/morn")?)?)?;
-            tmp.write_all(&data)?;
-            tmp.as_file().sync_all()?;
-            tmp.persist(path)?;
-        }
-    }
-    Ok(json!({"coins":coins,"owned":owned,"prices":PRICES,"emoteOwned":emote_owned}))
-}
-
-pub(super) fn shop(c: &Context, game: &Path, args: &Value, buy: bool) -> Result<Value> {
-    let view = tauri::async_runtime::block_on(auth::auth_state(c.app.clone()))
-        .map_err(|_| anyhow!("Cannot read accounts"))?;
-    let player = view
-        .accounts
-        .into_iter()
-        .find(|p| p.active && p.signed_in && !p.removing)
-        .context("Sign in to your Minecraft profile first.")?;
-    ensure!(
-        args["account"] == player.profile.id,
-        "Account changed. Reopen the shop."
-    );
-    let item = if buy {
-        Some(serde_json::from_value::<usize>(args["item"].clone())?)
-    } else {
-        None
-    };
-    wallet(game, Uuid::parse_str(&player.profile.id)?, item)
-}
-
-pub(super) fn save_outfit(c: &Context, game: &Path, args: &Value) -> Result<Value> {
-    let gear: Vec<usize> = serde_json::from_value(args["gear"].clone())?;
-    if gear.iter().any(|&n| (SHOP_START..SHOP_END).contains(&n)) {
-        let owned = shop(c, game, args, false)?["owned"]
-            .as_u64()
-            .context("Invalid wallet")?;
-        for id in gear
-            .into_iter()
-            .filter(|&n| (SHOP_START..SHOP_END).contains(&n))
-        {
-            let index = id - SHOP_START;
-            ensure!(
-                index < PRICES.len() && owned & (1 << index) != 0,
-                "Unlock this item in the shop first."
-            );
-        }
-    }
-    locker(game, Some(args))
-}
-
-#[test]
-fn purchases_are_atomic_idempotent_and_profile_bound() -> Result<()> {
-    let tmp = tempfile::tempdir()?;
-    let root = tmp.path();
-    let a = Uuid::new_v4();
-    let b = Uuid::new_v4();
-    let path = directory(root.join("config/morn"))?.join(format!("{a}.json"));
-    let initial = wallet(root, a, None)?;
-    assert_eq!(initial["coins"], 50);
-    assert!(!path.exists());
+    let mut old = fit.clone();
+    old["gear"] = json!([0, 14, 32, 36]);
     fs::write(
-        &path,
-        br#"{"coins":230,"active":29,"hideBadge":true,"colours":2}"#,
+        dir.path().join("config/morn/studio.json"),
+        serde_json::to_vec(&old)?,
     )?;
-    let once = wallet(root, a, Some(40))?;
-    assert_eq!(once["coins"], 130);
-    assert_eq!(once["owned"], 4);
-    assert_eq!(wallet(root, a, Some(40))?, once);
-    assert_eq!(wallet(root, b, None)?, initial);
-    assert!(wallet(root, a, Some(37)).is_err());
-    assert!(wallet(root, a, Some(41)).is_err());
-    assert!(wallet(root, a, Some(42)).is_err());
-    assert_eq!(wallet(root, a, None)?, once);
-    let record: Value = serde_json::from_slice(&fs::read(&path)?)?;
-    assert_eq!(record["hideBadge"], true);
-    assert_eq!(record["active"], 29);
-    assert_eq!(record["colours"], 2);
-    let owner = wallet(root, Uuid::parse_str(auth::OWNER)?, Some(41))?;
-    assert_eq!(owner["owned"], 15);
-    assert_eq!(owner["coins"], 50);
-    fs::write(&path, b"broken")?;
-    assert!(wallet(root, a, Some(38)).is_err());
-    assert_eq!(fs::read(&path)?, b"broken");
-    Ok(())
-}
-
-#[test]
-fn premium_emotes_share_coins_but_not_cosmetic_unlocks() -> Result<()> {
-    let tmp = tempfile::tempdir()?;
-    let root = tmp.path();
-    let a = Uuid::new_v4();
-    let b = Uuid::new_v4();
-    let path = directory(root.join("config/morn"))?.join(format!("{a}.json"));
-    fs::write(&path, br#"{"coins":300,"shopUnlocks":5,"active":29}"#)?;
-    assert!(wallet(root, b, Some(1008)).is_err());
-    let first = wallet(root, a, Some(1008))?;
-    assert_eq!(first["coins"], 200);
-    assert_eq!(first["emoteOwned"], 1);
-    assert_eq!(first["owned"], 5);
-    assert_eq!(wallet(root, a, Some(1008))?, first);
-    let second = wallet(root, a, Some(1011))?;
-    assert_eq!(second["coins"], 0);
-    assert_eq!(second["emoteOwned"], 9);
-    for id in [1007, 1009, 1036, 42] {
-        assert!(wallet(root, a, Some(id)).is_err());
-    }
-    assert_eq!(wallet(root, a, None)?, second);
-    assert_eq!(wallet(root, b, None)?["emoteOwned"], 0);
-    fs::write(&path, br#"{"coins":300,"emoteUnlocks":9}"#)?;
-    let finale = wallet(root, a, Some(1035))?;
-    assert_eq!(finale["coins"], 0);
-    assert_eq!(finale["emoteOwned"], (1u64 << 27) | 9);
-    assert_eq!(wallet(root, a, Some(1035))?, finale);
-    assert!(wallet(root, Uuid::parse_str(auth::OWNER)?, Some(1008)).is_err());
+    assert_eq!(locker(dir.path(), None)?, fit);
     Ok(())
 }

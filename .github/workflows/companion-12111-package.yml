@@ -58,14 +58,14 @@ jobs:
         with:
           name: Morn-Companion-1.21.11
           path: |
-            companion/legacy/build/libs/Morn-Companion-0.9.27-12111.jar
+            companion/legacy/build/libs/Morn-Companion-0.9.33-12111.jar
             ${{ runner.temp }}/morn-client.log
           if-no-files-found: warn
       - name: Embed the tested artifact on the release branch
         run: |
           python3 - <<'PY'
           import base64, hashlib, pathlib, zipfile, json
-          jar = pathlib.Path("companion/legacy/build/libs/Morn-Companion-0.9.27-12111.jar")
+          jar = pathlib.Path("companion/legacy/build/libs/Morn-Companion-0.9.33-12111.jar")
           raw = jar.read_bytes()
           with zipfile.ZipFile(jar) as z:
               meta = json.loads(z.read("fabric.mod.json"))

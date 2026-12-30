@@ -18,7 +18,7 @@ import zlib
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-VERSION = "0.9.22"
+VERSION = "0.9.33"
 PINNED = {
     "https://maven.fabricmc.net/org/ow2/asm/asm/9.10.1/asm-9.10.1.jar": "ed825d10ab1399c8c0cb669e688cf0c8c82629b4c8399b58352b68e92ca10fcb",
     "https://maven.fabricmc.net/net/fabricmc/sponge-mixin/0.17.5+mixin.0.8.7/sponge-mixin-0.17.5+mixin.0.8.7.jar": "03f0065023bfc3045d71bfb99872451d9ad5a0800a5a0dac34ab8c7d5c134f5d",
@@ -83,9 +83,6 @@ def build(path, game_version="26.3", cp=None, source_files=None, output=None):
         cp=fetch(path) if "--fetch" in sys.argv else os.environ["CLASSPATH"]
     if source_files is None:
         source_files=sorted(HERE.glob("*.java"))
-    model = subprocess.check_output(["javap","-classpath",cp,"-s","net.minecraft.client.model.player.PlayerModel"],text=True)
-    if "setupAnim(net.minecraft.client.renderer.entity.state.AvatarRenderState)" not in model:
-        raise RuntimeError("PlayerModel no longer declares the emote injection target")
     subprocess.run(["javac","-proc:none","--release","25","-encoding","UTF-8","-g:none","-cp",cp,
                     "-d",str(classes),*map(str,source_files)],check=True)
     files={p.relative_to(classes).as_posix():p.read_bytes() for p in classes.rglob("*.class")}
@@ -95,8 +92,7 @@ def build(path, game_version="26.3", cp=None, source_files=None, output=None):
         "depends":{"minecraft":game_version,"fabricloader":">=0.20.1" if game_version!="26.3" else ">=0.19.5","fabric-api":"*","java":">=25",
                    "mixinextras":">=0.5.0"}}
     files["morn.mixins.json"]={"required":True,"compatibilityLevel":"JAVA_25","package":"app.morn.hooks",
-        "client":["SkinMixin","TextureMixin","TagMixin","TabMixin","LandscapeMixin","SkyMixin","HudMixin","ButtonMixin","EmoteModelMixin"],"injectors":{"defaultRequire":1}}
-    files["assets/morn/forms.bin"]=mesh()
+        "client":["SkinMixin","TagMixin","TabMixin","LandscapeMixin","SkyMixin","HudMixin","ButtonMixin"],"injectors":{"defaultRequire":1}}
     files["assets/morn/textures/white.png"]=white()
     art=HERE/"art"
     if not (art/"cloth17.png").is_file():
@@ -113,10 +109,7 @@ def build(path, game_version="26.3", cp=None, source_files=None, output=None):
         files[f"assets/morn/licensed/{source.name}"]=source.read_bytes()
     files["assets/morn/THIRD-PARTY-COSMETICS.md"]=(ROOT/"THIRD-PARTY-COSMETICS.md").read_bytes()
     files["assets/morn/locker.json"]=json.loads((HERE/"locker.json").read_bytes())
-    files["assets/morn/emote-shop.json"]=json.loads((HERE/"emote-shop.json").read_bytes())
-    files["assets/morn/sounds.json"]={"moon_bounce":{"sounds":[{"name":"morn:moon_bounce","stream":False}]}}
-    files["assets/morn/sounds/moon_bounce.ogg"]=(HERE/"audio/moon_bounce.ogg").read_bytes()
-    files["assets/morn/lang/en_us.json"]={"key.category.morn.controls":"Morn","key.morn.locker":"Open Morn Locker","key.morn.settings":"Open Morn Settings","key.morn.emotes":"Open / stop Morn Emotes"}
+    files["assets/morn/lang/en_us.json"]={"key.category.morn.controls":"Morn","key.morn.locker":"Open Morn Locker","key.morn.settings":"Open Morn Settings"}
     # Dedicated servers need no client mods or custom animation libraries.
     if "--server" in sys.argv:
         server={"schemaVersion":1,"id":"morn_presence","version":VERSION,

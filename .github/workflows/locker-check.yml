@@ -9,20 +9,12 @@ on:
       - 'companion/CosmeticGeometry.java'
       - 'companion/Attachments.java'
       - 'companion/locker.json'
-      - 'companion/emote-shop.json'
-      - 'companion/emote-previews.json'
-      - 'companion/EmoteMotion.java'
-      - 'scripts/emote-previews.mjs'
-      - 'src/lib/emotePreview*'
-      - 'src/components/EmotePreview.tsx'
-      - 'src/lib/emoteShop*'
       - 'src/lib/studio.test.tsx'
       - 'src-tauri/src/engine/companion.rs'
       - 'scripts/locker.mjs'
       - 'src/lib/locker*'
       - 'src/lib/studioStage.ts'
       - 'src/components/Cosmetics.tsx'
-      - 'src/components/CosmeticShop.tsx'
       - 'src/components/Skins.tsx'
       - '.github/workflows/locker-check.yml'
 permissions:
@@ -39,7 +31,6 @@ jobs:
         with:
           node-version: 24
       - run: node scripts/locker.mjs && git diff --exit-code -- companion/locker.json
-      - run: node scripts/emote-previews.mjs && git diff --exit-code -- companion/emote-previews.json
       - run: npm ci
       - run: npm run typecheck
       - run: npm test

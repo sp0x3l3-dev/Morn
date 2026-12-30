@@ -67,9 +67,8 @@ Press **Right Shift** in a world or click **Morn Client** in your inventory. Rem
 
 Press **Right Ctrl** or open **Settings** in the locker to choose Vanilla, Fresh or Vivid colours. The menu and hotbar theme is separate from the motion setting. Select Vanilla for the theme and Instant for motion to restore the original buttons and slot marker. Choose a Rose, Honey, Mint or Iris accent. You can hide your cosmetics and the inventory button, or disable Morn badge sharing.
 
-Open **Skins → Shop** to preview and unlock four extra items. A new local wallet starts with 50 coins and earns 25 every five active minutes of play. Awards are silent. Close Minecraft before buying or equipping in the launcher. Balances and purchases are local to each profile and instance. The owner profile has all items unlocked.
 
-Choose **Skins → Cosmetics** in Morn or select a category in the game locker. Preview an item, rotate the model and choose **Equip**. A new item replaces only the one in its slot. Outfits are local in `config/morn/studio.json`. Morn retains previous slot assignments in the file for compatibility with 0.9.14.
+Choose **Skins → Cloaks & fish** in Morn or select a category in the game locker. Preview an item, rotate the model and choose **Equip**. A new item replaces only the one in its slot. Outfits are local in `config/morn/studio.json`. Morn retains previous slot assignments in the file for compatibility with 0.9.14.
 
 The pink M in game is a presence indicator. Other players need a running Morn companion and a compatible Fabric 26.3 server that relays the signal. A regular server leaves remote names unmarked. No player list is sent to a third party. This signal is self-reported and should never be used for permissions. See [the companion notes](companion/REVIEW.md) to build the optional server mod.
 

@@ -96,26 +96,11 @@ it("rejects stale, non-chat and malformed invitations", () => {
     expect(()=>readInvite(input)).toThrow()
 })
 
-describe("Cosmetic shop", () => {
-  it("shows all four models and only offers purchases with a loaded wallet",async()=>{
-    const { CosmeticShop } = await import("../components/CosmeticShop")
-    const props={owner:false,chosen:41,equipped:[],blocked:false,buy:vi.fn(),buyEmote:vi.fn(),choose:vi.fn(),equip:vi.fn()}
-    const wallet={owned:0,coins:50,prices:[50,75,100,150],emoteOwned:0}
-    const guest=renderToStaticMarkup(<CosmeticShop {...props} wallet={undefined}/>)
-    for(const name of ["Glacier horns","Solar shades","Tuxedo kitten","Seraph wings"])expect(guest).toContain(name)
-    expect(guest).not.toContain("Unlock for")
-    expect(guest.match(/aria-label="Preview [^"]+"/g)).toHaveLength(36)
-    expect(guest).toContain("Preview any emote without signing in.")
-    expect(guest).toContain('aria-label="Preview Galaxy finale"')
-    expect(guest).toContain('aria-label="Preview Hello!"')
-    for(const name of ["Lantern sway","Meteor cheer","Clockwork hop","Prism spell"])expect(guest).toContain(name)
-    expect(renderToStaticMarkup(<CosmeticShop {...props} wallet={{...wallet,coins:200}} owner/>)).toContain("Unlock for 200 coins")
-    expect(renderToStaticMarkup(<CosmeticShop {...props} wallet={{...wallet,emoteOwned:1}}/>)).toContain("Owned · Press B in game")
-    const short=renderToStaticMarkup(<CosmeticShop {...props} wallet={wallet}/>)
-    expect(short).toContain("Earn 100 more coins")
-    expect(short).toContain("disabled")
-    expect(renderToStaticMarkup(<CosmeticShop {...props} wallet={wallet} chosen={38}/>)).toContain("Unlock for 50 coins")
-    expect(renderToStaticMarkup(<CosmeticShop {...props} wallet={wallet} owner/>)).toContain(">Equip<")
-    expect(renderToStaticMarkup(<CosmeticShop {...props} wallet={{...wallet,owned:8}} equipped={[41]}/>)).toContain(">Unequip<")
-  })
+it("only shows retained locker categories",async()=>{
+  const { Cosmetics } = await import("../components/Cosmetics")
+  const { emptyFit } = await import("./locker")
+  const html=renderToStaticMarkup(<Cosmetics owner={false} fit={emptyFit} chosen={-1} choose={vi.fn()} save={vi.fn()} blocked={false} enabled={true}/>)
+  expect(html).toContain("Goldfish")
+  expect(html).toContain("Black &amp; pink cloak")
+  for(const name of ["Wings","Headwear","Emotes","Bundles","Jetpack","Tuxedo kitten"])expect(html).not.toContain(name)
 })

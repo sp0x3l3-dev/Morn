@@ -33,14 +33,13 @@ public final class Morn implements ClientModInitializer {
     static final class Wallet {
         int coins = 50, purchases, active;
         boolean horns, wings, mute, hideInventory, hideBadge;
-        int colours=1, accent, shopUnlocks, emoteUnlocks;
+        int colours=1, accent;
         boolean hideCosmetics;
         boolean classicMenus, instantMotion;
         int head, specs, back, pet, banner, dye;
         String pixels = "";
         void normalize() {
             accent=Math.floorMod(accent,Style.ACCENTS.length);
-            emoteUnlocks=Math.max(0,emoteUnlocks);
             head=Math.floorMod(head,4);
             specs=Math.floorMod(specs,4);
             back=Math.floorMod(back,3);
@@ -92,7 +91,6 @@ public final class Morn implements ClientModInitializer {
         locker=KeyBindingHelper.registerKeyBinding(new KeyMapping("key.morn.locker",InputConstants.KEY_RSHIFT,KEY_CATEGORY));
         preferences=KeyBindingHelper.registerKeyBinding(new KeyMapping("key.morn.settings",InputConstants.KEY_RCONTROL,KeyMapping.Category.INVENTORY));
         Badges.register();
-        Emotes.register();
         ScreenEvents.AFTER_INIT.register((client,screen,w,h) -> {
             if (!(screen instanceof InventoryScreen || screen instanceof CreativeModeInventoryScreen)) return;
             if (wallet==null || wallet.hideInventory) return;
@@ -126,7 +124,6 @@ public final class Morn implements ClientModInitializer {
 
     private static void tick(Minecraft mc) {
         Badges.tick(mc);
-        Emotes.tick(mc);
         while(preferences.consumeClick()){
             if(wallet!=null && mc.player!=null && mc.level!=null && mc.screen==null && mc.player.isAlive())
                 mc.setScreen(new Wardrobe.Preferences(null));

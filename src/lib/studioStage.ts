@@ -1,7 +1,7 @@
 import * as T from "three"
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js"
 import type { PlayerObject } from "skinview3d"
-import { cloth, closet } from "./locker"
+import { cloth, closet, retainedItem } from "./locker"
 import { sculptGeometry, sculptKind } from "./cosmeticGeometry"
 import { licensedItems, licensedGeometry } from "./licensedModels"
 import type { Pose } from "./skinMotion"
@@ -155,7 +155,7 @@ export function buildLook(player:PlayerObject, redraw:()=>void) {
       if(next===key)return
       clear()
       key=next
-      for(const i of gear)if(closet[i])add(closet[i]!,i)
+      for(const i of gear)if(retainedItem(i)&&closet[i])add(closet[i]!,i)
     },
     pose(t:number,p:Pose){moves.forEach(fn=>fn(t,p))}
   }

@@ -1,3 +1,9 @@
+# 0.9.33 — Cloaks & Goldfish
+
+- Removed all Morn emotes, previews, audio, keybind and purchase flow.
+- Kept cloaks, custom account cloaks and Goldfish; retired all other gear without renumbering saved IDs.
+- Old outfits keep compatible gear. Removed shop; existing local coin balances are not charged or refunded.
+
 ## Morn 0.9.32 — Official Minecraft article artwork
 
 - Home can display the official Minecraft key-art article header, directly from Minecraft.net, alongside version-specific release headers.

@@ -4,7 +4,7 @@ import { licensedItems, licensedGeometry } from "./licensedModels"
 describe("licensed cosmetics",()=>{
   it("keeps existing catalogue identifiers and finite authored triangles",()=>{
     expect(closet).toHaveLength(90)
-    expect(Object.keys(licensedItems)).toHaveLength(34)
+    expect(Object.keys(licensedItems)).toEqual(["36"])
     for(const [id,item] of Object.entries(licensedItems)){
       expect(closet[Number(id)]).toBeDefined()
       expect(item.thumb.startsWith("iVBORw0KGgo")).toBe(true)

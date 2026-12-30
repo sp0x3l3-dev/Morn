@@ -17,7 +17,7 @@ import static java.lang.Math.*;
 import static com.mojang.blaze3d.platform.InputConstants.*;
 
 public final class Wardrobe extends Screen {
-    private static final String[] TABS={"All items","Cloaks","Headwear","Bodywear","Pets","Wings","Companions","Suits","Auras"};
+    private static final String[] TABS={"All items","Cloaks","Pets"};
     private static final int FG=0xfffafbff,LOW=0xffbac0d1,ACTIVE=0xffff75a7,BG=0xff191b24;
     record Target(int x,int y,int w,int h,Runnable fn){
         boolean inside(double a,double b){return a>=x&&a<x+w&&b>=y&&b<y+h;}
@@ -196,7 +196,6 @@ public final class Wardrobe extends Screen {
             Style.round(gui,x+(profile?4:-127),y-58,123,2,1,Style.accent);
             if(profile){
                 gui.centeredText(font,Badges.launched?"Badges need a compatible server.":"Badges need the integrated companion.",x,y+45,LOW);
-                gui.centeredText(font,"Spend your coins in Skins / Shop.",x,y+58,LOW);
             }
             if(!Morn.notice.isEmpty())gui.centeredText(font,Morn.notice,x,y+66,0xffff9988);
             super.extractRenderState(gui,mx,my,dt);
@@ -208,13 +207,12 @@ public final class Wardrobe extends Screen {
         Style.round(g,x,y,w,h,7,0xf30f111a);
         Style.round(g,x+2,y+2,l-4,h-4,6,BG);Style.round(g,end+2,y+2,r-4,h-4,6,BG);
         thumb(BADGE,x+3,y+2,20,20,192,192,1);g.text(font,"Locker",x+23,y+8,FG,false);
-        int step=max(10,min(18,(h-53)/(TABS.length+3)));
+        int step=max(10,min(18,(h-53)/(TABS.length+2)));
         for(int i=0;i<TABS.length;i++){
             int index=i;btn(TABS[i],x+4,y+26+step*i,l-8,step-1,i==tab,()->open(index));
         }
         btn("Skins",x+4,y+26+step*TABS.length,l-8,step-1,false,()->minecraft.gui.setScreen(new Studio(this)));
         btn("Settings",x+4,y+26+step*(TABS.length+1),l-8,step-1,false,this::settings);
-        btn("Emotes",x+4,y+26+step*(TABS.length+2),l-8,step-1,false,()->minecraft.gui.setScreen(new Emotes.Menu()));
         btn("Done",x+4,y+h-24,l-8,19,true,this::onClose);
         btn(sort?"Reset":"A-Z",end-34,y+4,30,18,sort,()->{sort=!sort;page=0;});
         var list=items();

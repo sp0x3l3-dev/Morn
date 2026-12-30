@@ -2,13 +2,9 @@ package app.morn.hooks;
 
 import app.morn.client.Attachments;
 import app.morn.client.Skins;
-import com.mojang.blaze3d.platform.NativeImage;
-import java.util.concurrent.CompletableFuture;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.renderer.texture.SkinTextureDownloader;
-import net.minecraft.core.ClientAsset;
 import net.minecraft.world.entity.player.PlayerSkin;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -25,15 +21,6 @@ abstract class SkinMixin {
         if(base!=null && base.cape()!=null && Attachments.localCape(profile))
             result.setReturnValue(new PlayerSkin(base.body(),null,base.elytra(),base.model(),base.secure()));
         else if(updated!=null) result.setReturnValue(updated);
-    }
-}
-
-@Mixin(value=SkinTextureDownloader.class)
-abstract class TextureMixin {
-    @Inject(method="registerTextureInManager",at=@At("HEAD"))
-    private void morn$texture(ClientAsset.Texture texture, NativeImage image,
-                              CallbackInfoReturnable<CompletableFuture<ClientAsset.Texture>> result) {
-        Attachments.capture(texture.texturePath(),image);
     }
 }
 
