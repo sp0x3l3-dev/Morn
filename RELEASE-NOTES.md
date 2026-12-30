@@ -1,3 +1,9 @@
+## Morn 0.9.32 — Official Minecraft article artwork
+
+- Home can display the official Minecraft key-art article header, directly from Minecraft.net, alongside version-specific release headers.
+- The source credit opens the relevant official article. The UI remains independently branded as Morn.
+- Original local fallback artwork remains available offline; custom instance icons remain unchanged.
+
 ## Morn 0.9.31 — Custom account cloaks and flowing cape motion
 
 - Cape Studio exports a .morncloak design (including animation), not a resource pack.

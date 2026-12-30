@@ -90,7 +90,7 @@ fn load(c: &Context, asset: Asset) -> Result<String> {
 
 const RELEASE_SITE: &str = "https://www.minecraft.net/en-us/article/";
 
-fn release_page(version: &str) -> Option<String> {
+pub(super) fn release_page(version: &str) -> Option<String> {
     let parts: Vec<_> = version.split('.').collect();
     if !(2..=3).contains(&parts.len())
         || parts.iter().any(|part| {

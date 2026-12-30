@@ -130,3 +130,12 @@ pub fn open_support() -> Result<(), String> {
     open::that(format!("https://github.com/{repo}/issues/new"))
         .map_err(|_| "Could not open GitHub.".into())
 }
+
+#[tauri::command]
+pub fn open_minecraft_artwork(version: Option<String>) -> Result<(), String> {
+    let page = match version {
+        Some(version) => super::artwork::release_page(&version).ok_or("Invalid release")?,
+        None => "https://www.minecraft.net/en-us/article/key-art-update".into(),
+    };
+    open::that(page).map_err(|_| "Could not open Minecraft.net in your browser.".into())
+}
