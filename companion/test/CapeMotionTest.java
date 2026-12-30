@@ -1,19 +1,34 @@
 package app.morn.client;
 public final class CapeMotionTest {
+    static void check(boolean condition,String message){if(!condition)throw new AssertionError(message);}
     public static void main(String[] args) {
-        CapeMotion cape=new CapeMotion();
-        var idle=cape.sample(1,0,0,0);
-        var walk=cape.sample(1,1,35,8);
-        for(int t=2;t<80;t++)walk=cape.sample(1,t,35,8);
-        if(Math.abs(walk.z()[0]-idle.z()[0])>1e-6)throw new AssertionError("Anchor moved");
-        double min=Double.POSITIVE_INFINITY,max=Double.NEGATIVE_INFINITY;
-        for(int i=1;i<17;i++){
-            double angle=Math.atan2(walk.z()[i]-walk.z()[i-1],walk.y()[i-1]-walk.y()[i]);
-            min=Math.min(min,angle); max=Math.max(max,angle);
+        for(float lean:new float[]{0,35,80}){
+            CapeMotion cape=new CapeMotion();
+            var idle=cape.sample(1,0,0,0,0);
+            float minHem=Float.POSITIVE_INFINITY,maxHem=Float.NEGATIVE_INFINITY;
+            for(int t=1;t<100;t++){
+                var run=cape.sample(1,t,lean,8,1);
+                check(Math.abs(run.z()[0]-idle.z()[0])<1e-6,"Anchor moved");
+                var front=run.surface(-CapeMotion.DEPTH/2);
+                var back=run.surface(CapeMotion.DEPTH/2);
+                double min=Double.POSITIVE_INFINITY,max=Double.NEGATIVE_INFINITY;
+                for(int i=0;i<=CapeMotion.N;i++){
+                    check(Math.abs(Math.hypot(back.z()[i]-front.z()[i],back.y()[i]-front.y()[i])-CapeMotion.DEPTH)<.0001,"Thickness collapsed");
+                    if(i==0)continue;
+                    double dz=run.z()[i]-run.z()[i-1],dy=run.y()[i-1]-run.y()[i];
+                    double angle=Math.atan2(dz,dy);min=Math.min(min,angle);max=Math.max(max,angle);
+                    check(Math.abs(Math.hypot(dz,dy)-1)<.0001,"Cloth stretched");
+                }
+                if(t>20){
+                    check(max-min>.17,"Cape too rigid while running");
+                    minHem=Math.min(minHem,run.z()[CapeMotion.N]);maxHem=Math.max(maxHem,run.z()[CapeMotion.N]);
+                }
+            }
+            check(maxHem-minHem>.4,"Cape hem stopped flowing at steady speed");
+            var still=cape.sample(1,100,0,0,0);
+            for(int t=101;t<160;t++)still=cape.sample(1,t,0,0,0);
+            check(still.z()[CapeMotion.N]<maxHem-2,"Cape did not settle after stopping");
         }
-        if(max-min<.18)throw new AssertionError("Cape too rigid");
-        for(int i=1;i<17;i++)if(Math.abs(Math.hypot(walk.z()[i]-walk.z()[i-1],walk.y()[i]-walk.y()[i-1])-1)>.0001)
-            throw new AssertionError("Cloth stretched");
-        System.out.println("Cape motion: anchored, curved and unstretched.");
+        System.out.println("Cape motion: sprint waves, anchored cloth and constant thickness.");
     }
 }

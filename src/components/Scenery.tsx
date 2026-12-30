@@ -1,5 +1,6 @@
 import {useEffect, useState} from "react"
-import {artworkIndex, versionArtwork} from "../lib/versionArtwork"
+import {useArtwork} from "../lib/engine"
+import {artworkIndex, releaseArtworkKind, versionArtwork} from "../lib/versionArtwork"
 
 export const sceneDuration = 10_000
 
@@ -17,9 +18,14 @@ export function shuffledScenes(previous=-1, random=Math.random){
 }
 
 export function Scenery({version=""}:{version?:string}){
+  const kind=releaseArtworkKind(version || "26.3")
+  const official=useArtwork(kind ?? "release-0.0",!!kind)
+  const [loaded,markLoaded]=useState<string>()
+  const displaying=!!official && official===loaded
   const initial=artworkIndex(version)
   const [frames,show]=useState<number[]>([initial])
   useEffect(()=>{
+    if(displaying)return
     let current=initial
     let deck=shuffledScenes().filter(index=>index!==initial)
     const images=versionArtwork.map(src=>{
@@ -39,10 +45,13 @@ export function Scenery({version=""}:{version?:string}){
     }
     const timer=window.setInterval(advance,sceneDuration)
     return ()=>window.clearInterval(timer)
-  },[initial])
-  return <span className="mc-scene" aria-hidden="true">
+  },[initial,displaying]
+  return <><span className="mc-scene" aria-hidden="true">
     {frames.map(index=><span key={index}>
       <img alt="" src={versionArtwork[index]} draggable={false}/>
     </span>)}
-  </span>
+    {official && <span className="official-scene" style={{opacity:displaying?1:0}} title="Official Minecraft release article image">
+      <img alt="" src={official} draggable={false} referrerPolicy="no-referrer" onLoad={()=>markLoaded(official)} onError={()=>markLoaded(undefined)}/>
+    </span>}
+  </span>{displaying && <small className="art-credit">Release image · Mojang / minecraft.net</small>}</>
 }

@@ -1,7 +1,8 @@
 import {describe,it,expect} from "vitest"
 import {shuffledScenes,sceneDuration} from "../components/Scenery"
-import {artworkIndex, artworkForVersion, versionArtwork} from "./versionArtwork"
+import {artworkIndex, artworkForVersion, releaseArtworkKind, versionArtwork} from "./versionArtwork"
 import {capeCurve} from "./studioStage"
+import {capeDepth} from "./skinMotion"
 describe("scenery and cloak motion",()=>{
   it("rotates every ten seconds with no repeats within a deck or across the join",()=>{
     expect(sceneDuration).toBe(10000)
@@ -19,6 +20,14 @@ describe("scenery and cloak motion",()=>{
     expect(artworkIndex("25w12a")).toBe(3)
     expect(artworkIndex("1.18.2")).toBe(1)
     expect(artworkIndex("unknown")).toBe(0)
+    expect(releaseArtworkKind("26.3")).toBe("release-26.3")
+    expect(releaseArtworkKind("26.3-snapshot-1")).toBeUndefined()
+    expect(releaseArtworkKind("../bad")).toBeUndefined()
+  })
+  it("has a substantial fabric depth and moving hem even at full stride",()=>{
+    expect(capeDepth).toBeGreaterThan(1)
+    const ends=Array.from({length:60},(_,i)=>capeCurve(i*.1,1).at(-1)!.z)
+    expect(Math.max(...ends)-Math.min(...ends)).toBeGreaterThan(.4)
   })
   it("anchors the cloak and lets the hem move without stretching",()=>{
     for(let i=0;i<60;i++){

@@ -204,3 +204,8 @@
   .hero-copy { padding-block: 16px }
   .hero-controls { margin-top: 16px }
 }
+
+.mc-scene > .official-scene { animation:none; transition:opacity .65s ease; }
+.art-credit { position:absolute; right:14px; top:11px; color:#fff; background:#100c18aa; border-radius:6px; padding:4px 7px; font-size:10px; pointer-events:none; text-shadow:0 1px 3px #000; }
+@media(prefers-reduced-motion:reduce){.mc-scene > .official-scene{transition:none}}
+:root[data-reduced="true"] .mc-scene > .official-scene {transition:none}

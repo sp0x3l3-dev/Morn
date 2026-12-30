@@ -32,3 +32,8 @@ export function artworkIndex(version = ""): number {
 export function artworkForVersion(version: string): string {
   return versionArtwork[artworkIndex(version)] ?? versionArtwork[0]
 }
+
+// Only release identifiers may resolve to public official article previews.
+export function releaseArtworkKind(version: string):`release-${string}` | undefined {
+  return /^\d{1,4}\.\d{1,4}(?:\.\d{1,4})?$/.test(version) ? `release-${version}` : undefined
+}

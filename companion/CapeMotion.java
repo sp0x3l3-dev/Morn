@@ -1,21 +1,44 @@
 package app.morn.client;
 
-// Sixteen one-pixel strips. Each spring follows the strip above it. The first
-// vertex stays at the shoulders, and no segment ever stretches.
+// Sixteen fixed-length strips, with a closed lining offset along the cloth normal.
 final class CapeMotion {
     static final int N=16;
     static final float LENGTH=16f/N;
-    static final float DEPTH=.60f;
+    static final float DEPTH=1.4f;
     private final float[] pitch=new float[N], speed=new float[N];
-    private float last=Float.NaN;
+    private float last=Float.NaN, movement;
     private int player=-1;
-    record Mesh(float[] y,float[] z) {}
-    Mesh sample(int id,float time,float lean,float flap){
+    record Surface(float[] y,float[] z) {}
+    record Mesh(float[] y,float[] z,float[] normalY,float[] normalZ) {
+        Surface surface(float offset) {
+            float[] sy=new float[N+1],sz=new float[N+1];
+            for(int i=0;i<=N;i++){
+                sy[i]=y[i]+normalY[i]*offset;
+                sz[i]=z[i]+normalZ[i]*offset;
+            }
+            return new Surface(sy,sz);
+        }
+    }
+    private static float clamp(float value,float low,float high){
+        return Math.max(low,Math.min(high,value));
+    }
+    private static float desired(float target,float motion,float time,int i){
+        float u=i/(N-1f);
+        float bend=(.045f+.48f*motion)*u;
+        float wave=(.018f+.32f*motion)*u*(float)Math.sin(time*(.31f+.19f*motion)-u*7.6f);
+        float ripple=.09f*motion*u*(float)Math.sin(time*.76f-u*12.4f);
+        return clamp(target-bend+wave+ripple,.04f,1.38f);
+    }
+    Mesh sample(int id,float time,float lean,float flap,float stride){
         float dt=time-last;
-        float target=Math.clamp(.13f+(lean+.55f*flap)*.01745f,.095f,1.18f);
-        float motion=Math.clamp((Math.abs(lean)+.45f*Math.abs(flap))/34f,0f,1f);
-        if(id!=player||!Float.isFinite(dt)||dt<0||dt>5){
-            for(int i=0;i<N;i++)pitch[i]=Math.clamp(target-.22f*motion*i/(N-1f),.055f,1.25f);
+        float effort=clamp(stride,0f,1f);
+        boolean reset=id!=player||!Float.isFinite(dt)||dt<0||dt>5;
+        if(reset)movement=effort;
+        else if(dt>0)movement+=(effort-movement)*(1-(float)Math.exp(-dt*.34f));
+        float motion=Math.max(movement,clamp((Math.abs(lean)+.4f*Math.abs(flap))/65f,0f,1f));
+        float target=clamp(.13f+Math.max(0f,lean)*.009f+movement*.88f+.003f*flap,.10f,1.27f);
+        if(reset){
+            for(int i=0;i<N;i++)pitch[i]=desired(target,motion,time,i);
             java.util.Arrays.fill(speed,0);
             player=id;
         }else if(dt>0){
@@ -24,22 +47,24 @@ final class CapeMotion {
             for(int n=1;n<=steps;n++){
                 float t=last+n*step;
                 for(int i=0;i<N;i++){
-                    float u=i/(float)(N-1);
-                    float wave=(.016f+(.045f+.17f*motion)*u)*(float)Math.sin(t*.24f-u*5.1f);
-                    float curve=target-(.055f+.30f*motion)*u;
-                    float desired=i==0?target:.42f*pitch[i-1]+.58f*curve+wave;
-                    speed[i]+=step*((desired-pitch[i])*3.2f-speed[i]*2.3f);
-                    pitch[i]=Math.clamp(pitch[i]+speed[i]*step,.055f,1.25f);
+                    float wanted=desired(target,motion,t,i);
+                    speed[i]+=step*((wanted-pitch[i])*5.4f-speed[i]*2.65f);
+                    pitch[i]=clamp(pitch[i]+speed[i]*step,.04f,1.38f);
                 }
             }
         }
         last=time;
-        float[] y=new float[N+1],z=new float[N+1];
-        z[0]=2.86f;
+        float[] y=new float[N+1],z=new float[N+1],ny=new float[N+1],nz=new float[N+1];
+        z[0]=3.36f;
         for(int i=0;i<N;i++){
             y[i+1]=y[i]-LENGTH*(float)Math.cos(pitch[i]);
             z[i+1]=z[i]+LENGTH*(float)Math.sin(pitch[i]);
         }
-        return new Mesh(y,z);
+        for(int i=0;i<=N;i++){
+            float angle=i==0?pitch[0]:i==N?pitch[N-1]:(pitch[i-1]+pitch[i])*.5f;
+            ny[i]=(float)Math.sin(angle);
+            nz[i]=(float)Math.cos(angle);
+        }
+        return new Mesh(y,z,ny,nz);
     }
 }

@@ -123,7 +123,7 @@ type Queries = {
   activity: [Empty, { enabled: boolean; sessions: import("./activity").Session[] }]
   graphics: [Empty, GraphicsPlan]
   dashboard: [Empty, Dashboard]
-  artwork: [{ kind: "sunset" | "grove" | "grass" | "dirt" | `scene-${number}-${"left" | "right"}` }, string]
+  artwork: [{ kind: "sunset" | "grove" | "grass" | "dirt" | `scene-${number}-${"left" | "right"}` | `release-${string}` }, string]
   versions: [Empty, { id: string; type: string }[]]
   loaders: [{ loader: string; version: string }, string[]]
   search: [

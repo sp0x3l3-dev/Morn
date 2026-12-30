@@ -1,6 +1,7 @@
 import type { PlayerObject } from "skinview3d"
 import { BufferGeometry, Vector3, Float32BufferAttribute, BoxGeometry, type Mesh } from "three"
 
+export const capeDepth = 1.4
 export const motions = ["Idle", "Walk"] as const
 export type Motion = typeof motions[number]
 export type Pose = ReturnType<typeof samplePose>
@@ -36,7 +37,7 @@ export function posePlayer(player: PlayerObject, p: Pose, yaw: number) {
 // Integrating row angles down the cloth keeps its length fixed at the shoulders.
 export function tailorCape(mesh: Mesh) {
   const original = mesh.geometry
-  const panel = new BoxGeometry(10, 16, 1, 6, 16, 1)
+  const panel = new BoxGeometry(10, 16, capeDepth, 6, 16, 1)
   const uv = panel.getAttribute("uv")
   const source = original.getAttribute("uv")
   const at = (face: number, corner: number) => 4 * face + corner

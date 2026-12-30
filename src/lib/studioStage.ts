@@ -5,6 +5,7 @@ import { cloth, closet } from "./locker"
 import { sculptGeometry, sculptKind } from "./cosmeticGeometry"
 import { licensedItems, licensedGeometry } from "./licensedModels"
 import type { Pose } from "./skinMotion"
+import { capeDepth } from "./skinMotion"
 
 type Model=typeof closet[number]
 type Box=[number,number,number,number,number,number,number,number,number]
@@ -12,8 +13,9 @@ type Box=[number,number,number,number,number,number,number,number,number]
 export function capeCurve(t:number,stride:number){
   const rows=[{y:0,z:0}]
   for(let i=0;i<16;i++){
-    const u=i/15, motion=Math.min(1,stride*.8)
-    const angle=.14+Math.min(.52,stride*.22)*(1-.48*u)+(.035+(.025+.2*motion)*u)*Math.sin(t*4.5-u*5.1)
+    const u=i/15, motion=Math.max(0,Math.min(1,stride))
+    const angle=Math.max(.04,Math.min(1.38,.13+.88*motion-(.045+.48*motion)*u+
+      (.018+.32*motion)*u*Math.sin(t*(6.2+3.8*motion)-u*7.6)+.09*motion*u*Math.sin(t*15.2-u*12.4)))
     rows.push({y:rows[i]!.y-Math.cos(angle),z:rows[i]!.z-Math.sin(angle)})
   }
   return rows
@@ -24,8 +26,11 @@ function bendCloth(geometry:T.BufferGeometry,depth:number){
   geometry.boundingSphere=new T.Sphere(new T.Vector3(0,-8,0),14)
   return (rows:ReturnType<typeof capeCurve>)=>{
     for(let i=0;i<vertex.count;i++){
-      const row=rows[Math.round(8-original.getY(i))]!
-      vertex.setXYZ(i,original.getX(i),row.y,row.z+original.getZ(i)+depth)
+      const index=Math.round(8-original.getY(i))
+      const row=rows[index]!, before=rows[Math.max(0,index-1)]!, after=rows[Math.min(16,index+1)]!
+      const angle=Math.atan2(before.z-after.z,before.y-after.y)
+      const offset=original.getZ(i)+depth
+      vertex.setXYZ(i,original.getX(i),row.y-offset*Math.sin(angle),row.z+offset*Math.cos(angle))
     }
     vertex.needsUpdate=true
     geometry.computeVertexNormals()
@@ -74,7 +79,7 @@ export function buildLook(player:PlayerObject, redraw:()=>void) {
     for(const [x,y,z,w,h,d,rgb,channel,pattern] of model.boxes as Box[]){
       if(licensed?.motion==="suit"&&channel===10)continue
       if(model.group==="Cloaks"){
-        root.position.z=-2.86
+        root.position.z=-3.36
         const map=pattern>=0?new T.TextureLoader().load(cloth(pattern),redraw):null
         if(map){
           map.colorSpace=T.SRGBColorSpace;map.magFilter=T.NearestFilter
@@ -82,14 +87,14 @@ export function buildLook(player:PlayerObject, redraw:()=>void) {
           sheets.push(map)
           if(pattern>=5)map.repeat.y=1/16
         }
-        const body=new T.BoxGeometry(w,h,.60,1,16,1)
+        const body=new T.BoxGeometry(w,h,capeDepth,1,16,1)
         const print=new T.PlaneGeometry(w,h,1,16).rotateY(Math.PI)
-        const lining=bendCloth(body,0),outer=bendCloth(print,-.31)
+        const lining=bendCloth(body,0),outer=bendCloth(print,-capeDepth/2-.006)
         root.add(new T.Mesh(body,new T.MeshStandardMaterial({color:rgb,roughness:.86})))
         root.add(new T.Mesh(print,new T.MeshBasicMaterial({map,color:map?0xffffff:rgb})))
         moves.push((t,p)=>{
           if(map&&pattern>=5)map.offset.y=(15-Math.floor(t*10)%16)/16
-          const rows=capeCurve(t,Math.abs(p.leftStep-p.rightStep)+2*Math.abs(p.legX))
+          const rows=capeCurve(t,Math.max((p.cape-.25)*1.7,Math.abs(p.leftStep-p.rightStep),.6*Math.abs(p.legX)))
           lining(rows);outer(rows)
         })
         continue
