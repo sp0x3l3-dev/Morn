@@ -57,7 +57,8 @@ public final class Catalog {
     }
     static final Identifier BADGE=Identifier.fromNamespaceAndPath("morn","textures/badge.png");
     static final Identifier FONT=Identifier.fromNamespaceAndPath("morn","badge");
-    static final Identifier[] PRINTS=new Identifier[34];
+    // 18 built-in prints, 16 imported cloaks and one creator reward.
+    static final Identifier[] PRINTS=new Identifier[35];
     static Fit fit=Fit.initial();
     static int selection=-1;
     static {

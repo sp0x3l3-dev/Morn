@@ -26,9 +26,10 @@ abstract class LandscapeMixin {
 }
 @Mixin(value=AbstractButton.class)
 abstract class ButtonMixin {
-    @Unique private final Style.Ease morn$hover=new Style.Ease();
+    @Unique private Style.Ease morn$hover;
     @Inject(method="renderDefaultSprite",at=@At("HEAD"),cancellable=true)
     private void morn$button(GuiGraphics g,CallbackInfo ci){
+        if(morn$hover==null)morn$hover=new Style.Ease();
         if(Style.button((AbstractButton)(Object)this,g,morn$hover))ci.cancel();
     }
 }
