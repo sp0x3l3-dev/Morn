@@ -59,6 +59,7 @@ for (const file of ["Sora-LICENSE.txt", "sora.woff2", "site.js", "style.css", "s
   await cp("site/" + file, "_site/" + file)
 }
 await cp("branding/morn.svg","_site/morn.svg")
+await cp("site/community","_site/community",{recursive:true})
 await rm("_site/blossom.webp",{force:true})
 // Use the Companion build's source in a temporary working directory. This also
 // works on a clean checkout where the ignored companion/art folder is absent.
