@@ -90,7 +90,7 @@ export function Home() {
         <button className="soft" onClick={() => open("create")}><Plus />Create instance</button>
       </div>
       <section className="landscape" aria-labelledby="hero-title">
-        <Scenery/>
+        <Scenery key={last?.version ?? "welcome"} version={last?.version ?? ""}/>
         <div className="hero-copy" key={last?.id} aria-live="polite">
           <span className="eyebrow">{last?.lastPlayed ? <><Clock3 />{index === 0 ? "Last played" : "Recently played"}</> : <><Box />Minecraft: Java Edition</>}</span>
           <h2 id="hero-title" title={last?.name}>{last?.name ?? "Welcome to Morn"}</h2>

@@ -88,7 +88,7 @@
 .activity-dot { width: 8px; height: 8px; background: var(--accent); border-radius: 50%; position: absolute; right: 6px; top: 6px }
 .block-icon { display: grid; place-items: center; flex: none; width: 48px; height: 48px }
 .block-icon img { width: 100%; height: 100%; object-fit: cover; border-radius: 9px }
-.block-icon .minecraft-block { border-radius: 0; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 3px 3px var(--shadow)) }
+.block-icon .version-art-icon { object-fit: cover; object-position: 73% center; box-shadow: 0 2px 8px var(--shadow); }
 .section-line, .hero-controls, .hero-copy > p, .eyebrow, .hero-controls button, .page-link, .explore-link {
   display: flex;
   align-items: center;
@@ -113,18 +113,18 @@
 .mc-scene > span {position:absolute; inset:0; display:flex; align-items:center}
 .mc-scene > span:last-child {animation:scenery-in .85s ease-out both}
 .mc-scene img {
-  display:block; border-radius:0; flex:0 0 50%; width:50%; height:100%;
-  object-fit:cover; object-position:100% 47%; max-width:none; user-select:none;
+  display:block; border-radius:0; width:100%; height:100%;
+  object-fit:cover; object-position:center 47%; max-width:none; user-select:none;
 }
-.mc-scene img+img {object-position:0% 47%}
 @keyframes scenery-in { from{opacity:0} to{opacity:1} }
 @media(prefers-reduced-motion:reduce){.mc-scene > span:last-child{animation:none}}
+:root[data-reduced="true"] .mc-scene > span:last-child { animation:none }
 .landscape::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(90deg, #181626fa 0%, #1b1628ed 15%, #211832be 33%, #25153344 51%, transparent 70%),
+  background: linear-gradient(90deg, #151221ee 0%, #191525cc 23%, #21183266 46%, transparent 72%),
     linear-gradient(0deg, #120c2733, transparent 35%);
 }
 .hero-copy { padding: 26px clamp(26px, 3.3vw, 48px); max-width: 66%; text-shadow: 0 2px 7px #1c112665 }
