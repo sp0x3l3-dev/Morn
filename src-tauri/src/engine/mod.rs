@@ -499,6 +499,8 @@ pub enum Action {
     InstallPack,
     ImportOptifine,
     Content,
+    InstalledMods,
+    ProjectIcons,
     Toggle,
     Lock,
     Remove,
@@ -641,7 +643,7 @@ impl Context {
                     DemoLaunch => return game::demo::run(self, &i, a),
                     Export | Share => return packs::export(self, &i, r.action),
                     Worlds | Backup | Restore | Logs => return extras::run(self, &i, r),
-                    Install | Content | Toggle | Lock | Remove | Updates | Update | Rollback
+                    Install | Content | InstalledMods | ProjectIcons | Toggle | Lock | Remove | Updates | Update | Rollback
                     | Performance => return content::run(self, &mut i, r),
                     _ => unreachable!(),
                 }
@@ -728,6 +730,8 @@ pub async fn operate(app: AppHandle, request: Request) -> Result<Value, String> 
                 | Search
                 | Project
                 | Content
+                | InstalledMods
+                | ProjectIcons
                 | Graphics
                 | Worlds
                 | Logs

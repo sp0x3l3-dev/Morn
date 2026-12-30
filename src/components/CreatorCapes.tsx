@@ -37,6 +37,7 @@ export function CreatorCapes({ signedIn, rewards, equipped, disabled, signIn, un
         {balance && <b>{balance.owned ? (equipped ? "Equipped" : "Owned") : balance.cost + " points"}</b>}
       </div>
     </div>
+    <small>The crescent glows at night in the Overworld. Wear an Elytra to see the design on both wings.</small>
     {!signedIn && <>
       <p>Earn free points each day you open Morn with your Minecraft profile signed in.</p>
       <button className="primary" onClick={signIn}>Sign in to earn points</button>

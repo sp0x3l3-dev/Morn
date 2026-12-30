@@ -142,6 +142,8 @@ type Queries = {
   ]
   project: [{ project: string }, Project]
   content: [Empty, FileList]
+  installedMods: [Empty, Record<string, { version: string; locked: boolean; disabled: boolean }>]
+  projectIcons: [Empty, Record<string, string>]
   worlds: [Empty, Worlds]
   updates: [Empty, string[][]]
   logs: [Empty, { log: string; crash: string; hints: Finding[] }]

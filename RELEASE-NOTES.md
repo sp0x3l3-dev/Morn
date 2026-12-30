@@ -1,8 +1,11 @@
-# 0.9.34 — Creator capes
+# 0.9.34 — Creator capes, Elytra and quick installs
 
-- Preview the VidavAFK × Morn cape in **Skins → Creator capes**. The crescent pulses cyan in the launcher and in game. Choose reduced motion in Morn or instant motion in Companion for a steady glow.
+- Preview the VidavAFK × Morn cape in **Skins → Creator capes**. The launcher previews the pulse at any time. In game the crescent fades in at sunset in the Overworld and fades out at sunrise. Choose reduced motion in Morn or instant motion in Companion for a steady glow.
 - Earn 10 free points per signed-in day, then spend 50 points to unlock the cape. Days reset at midnight UTC. Each profile keeps its own progress on this device.
 - Equip it in Morn or under **Creators** in the in-game Locker on supported Fabric instances. All 16 custom cloak slots remain available.
+- Wear an Elytra to show your Morn cloak design on both wings, including custom imports and animated creator capes. Removing the Elytra restores the cloak.
+- Use **Add** in Discover to install a compatible mod directly into the selected instance. Downloaded mods show **Already downloaded** even when disabled. Open a mod to choose another release.
+- See Modrinth project icons in **Content** and player faces beside saved skins and in the sidebar.
 - Fixed a Companion title screen crash when a button first renders.
 
 # 0.9.33 — Cloaks & Goldfish

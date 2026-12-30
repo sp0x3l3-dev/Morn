@@ -92,7 +92,7 @@ def build(path, game_version="26.3", cp=None, source_files=None, output=None):
         "depends":{"minecraft":game_version,"fabricloader":">=0.20.1" if game_version!="26.3" else ">=0.19.5","fabric-api":"*","java":">=25",
                    "mixinextras":">=0.5.0"}}
     files["morn.mixins.json"]={"required":True,"compatibilityLevel":"JAVA_25","package":"app.morn.hooks",
-        "client":["SkinMixin","TagMixin","TabMixin","LandscapeMixin","SkyMixin","HudMixin","ButtonMixin"],"injectors":{"defaultRequire":1}}
+        "client":["SkinMixin","WingsMixin","TagMixin","TabMixin","LandscapeMixin","SkyMixin","HudMixin","ButtonMixin"],"injectors":{"defaultRequire":1}}
     files["assets/morn/textures/white.png"]=white()
     art=HERE/"art"
     if not (art/"cloth17.png").is_file():

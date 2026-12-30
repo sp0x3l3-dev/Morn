@@ -24,6 +24,7 @@ import { DemoLaunch } from "./DemoLaunch"
 
 import { InstanceCard } from "./Home"
 import { InstanceIcon } from "./InstanceIcon"
+import { ProjectIcon } from "./Discover"
 
 export function Instances() {
   const list = useDashboard().data?.instances ?? []
@@ -415,6 +416,7 @@ export function Importer() {
 
 function Content({ i }: { i: Instance }) {
   const query = useRead("content", i.id, {})
+  const icons = useRead("projectIcons", i.id, {}, !!query.data?.files.some(f => f.project))
   const [text, filter] = useState("")
   const [status, mode] = useState("all")
   const visible = query.data?.files.filter(f => {
@@ -505,7 +507,11 @@ function Content({ i }: { i: Instance }) {
       </div>}
       {!!query.data?.files.length && !visible?.length && <p>No files match these filters.</p>}
       {visible?.map((file) => (
-        <div className="box row compact" key={file.path}>
+        <div className="box row compact content-file" key={file.path}>
+          <ProjectIcon hit={{
+            title: file.path.split("/").pop() || file.path,
+            icon_url: file.project ? icons.data?.[file.project] ?? null : null,
+          }}/>
           <div className="grow min-w-0">
             <b className="block truncate" title={file.path}>
               {file.path

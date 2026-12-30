@@ -43,8 +43,9 @@ jobs:
         if: matrix.minecraft == '26.3'
         run: |
           mkdir -p "$RUNNER_TEMP/cape-test"
-          javac -d "$RUNNER_TEMP/cape-test" companion/CapeMotion.java companion/test/CapeMotionTest.java
+          javac -d "$RUNNER_TEMP/cape-test" companion/CapeMotion.java companion/WingMesh.java companion/test/CapeMotionTest.java companion/test/WingMeshTest.java
           java -cp "$RUNNER_TEMP/cape-test" app.morn.client.CapeMotionTest
+          java -cp "$RUNNER_TEMP/cape-test" app.morn.client.WingMeshTest
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: creator-cape-${{ matrix.minecraft }}
@@ -76,6 +77,9 @@ jobs:
               raw=jar.read_bytes()
               with zipfile.ZipFile(jar) as z:
                   meta=json.loads(z.read('fabric.mod.json'))
+                  assert 'WingsMixin' in json.loads(z.read('morn.mixins.json'))['client']
+                  assert 'app/morn/client/CapeWings.class' in z.namelist()
+                  assert 'app/morn/client/WorldTime.class' in z.namelist()
                   assert meta['version'].startswith('0.9.34')
                   assert meta['id']=='morn_companion' and meta['depends']['minecraft']==version
                   assert not any('Emote' in name or '/emote' in name or '/sounds/' in name for name in z.namelist())

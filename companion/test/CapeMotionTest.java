@@ -12,6 +12,28 @@ public final class CapeMotionTest {
             check(Math.abs(glow-previous)<=3,"Moon brightness jumped");
             previous=glow;
         }
+        long peak=1_600_000_000L;
+        for(int tick=0;tick<=12000;tick+=10){
+            check(CapeMotion.moonAlpha(tick,peak,false)==0,"Daytime glow");
+            check(CapeMotion.moonAlpha(tick,0,true)==0,"Daytime reduced glow");
+        }
+        check(CapeMotion.moonAlpha(18000,peak,false)==255,"Midnight");
+        check(CapeMotion.moonAlpha(18000,0,false)==51,"Night pulse");
+        check(CapeMotion.moonAlpha(-6000,peak,true)==153,"Clock wraps");
+        check(CapeMotion.moonAlpha(42000,peak,false)==255,"Next night");
+        int last=0;
+        for(int dt=0;dt<=1000;dt++){
+            int dusk=CapeMotion.moonAlpha(12000+dt,peak,false);
+            int dawn=CapeMotion.moonAlpha(24000-dt,peak,false);
+            check(dusk==dawn && dusk>=last && dusk-last<=1,"Twilight fade");
+            last=dusk;
+        }
+        check(last==255,"Dusk reaches full brightness");
+        for(int i=0;i<32;i++){
+            check(CapeMotion.frame(i,1)==0,"Static texture moved");
+            check(CapeMotion.frame(i,16)==(i/2)*4,"Frame selection");
+        }
+        check(CapeMotion.frame(32,16)==0,"Animation seam");
         for(float lean:new float[]{0,35,80}){
             CapeMotion cape=new CapeMotion();
             var idle=cape.sample(1,0,0,0,0);

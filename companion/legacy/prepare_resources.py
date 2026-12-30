@@ -20,6 +20,8 @@ with zipfile.ZipFile(io.BytesIO(raw)) as src:
     mixins = json.loads(src.read("morn.mixins.json"))
     mixins["compatibilityLevel"] = "JAVA_21"
     mixins["client"] = [name for name in mixins["client"] if name not in ("EmoteModelMixin", "TextureMixin")]
+    if "WingsMixin" not in mixins["client"]:
+        mixins["client"].append("WingsMixin")
     dest.mkdir(parents=True, exist_ok=True)
     for name, data in [("fabric.mod.json", mod), ("morn.mixins.json", mixins)]:
         (dest / name).write_text(json.dumps(data, indent=2), encoding="utf-8")

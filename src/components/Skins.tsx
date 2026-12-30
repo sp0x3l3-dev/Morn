@@ -1,7 +1,7 @@
 import { chooseItem, closet, emptyFit, displayedGear, equipItem, ownsBanner, ownsItem } from "../lib/locker"
 import { useMemo, useState } from "react"
 import { supportsCompanion } from "../lib/home"
-import { Check, Plus, RefreshCw, Search, Shirt, UserRound, X } from "lucide-react"
+import { Check, Plus, RefreshCw, Search, X } from "lucide-react"
 import { authCall, describeError, useAccounts, type Player } from "../lib/auth"
 import { useUi } from "../lib/store"
 import { run, useRead, useDashboard, type Fit, type Skin } from "../lib/engine"
@@ -12,6 +12,7 @@ import { CreatorCapes } from "./CreatorCapes"
 import creatorCape from "../art/vidavafk.png?inline"
 import creatorMoon from "../art/vidavafk-moon.png?inline"
 import { Cosmetics } from "./Cosmetics"
+import { SkinFace } from "./SkinFace"
 import { SkinStage } from "./SkinStage"
 
 function AddSkin({ close, choose }: { close: () => void; choose: (id: string) => void }) {
@@ -267,7 +268,7 @@ function Wardrobe({ player }: { player: Player | undefined }) {
             {preview && <button className="back" onClick={reset}>Reset preview</button>}
           </div>
           <button className="skin-row" aria-pressed={!preview} onClick={reset}>
-            <UserRound size={19}/><span><b className="player-badge">{profile.name}</b>
+            <SkinFace image={current.data?.image}/><span><b className="player-badge">{profile.name}</b>
               <small>{(worn?.variant ?? current.data?.variant ?? "classic").toLowerCase() === "slim" ? "Slim" : "Classic"} · {capes.find(c => c.active)?.alias || (equipped ? "Cape" : "No cape")}</small>
             </span>{!preview && <Check size={16}/>}
           </button>
@@ -296,7 +297,7 @@ function Wardrobe({ player }: { player: Player | undefined }) {
           {matches?.length ? <div className="skin-list">
             {matches.map(item => <button key={item.id} className="skin-row"
               aria-pressed={selected?.id === item.id} onClick={() => choose(item.id)}>
-              <Shirt size={18}/><span><b>{item.name}</b>
+              <SkinFace image={item.image}/><span><b>{item.name}</b>
                 <small>{item.variant === "slim" ? "Slim" : "Classic"}{item.tags && " · " + item.tags}</small>
               </span>{selected?.id === item.id && <Check size={16}/>}
             </button>)}

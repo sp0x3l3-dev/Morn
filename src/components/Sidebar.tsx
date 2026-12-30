@@ -1,6 +1,8 @@
 import { ChartNoAxesCombined, Users, Music2, Compass, Download, House, LibraryBig, Plus, Server, Settings, Shirt } from "lucide-react"
 import { useUi, type Page } from "../lib/store"
-import { useDashboard } from "../lib/engine"
+import { useAccounts } from "../lib/auth"
+import { SkinFace } from "./SkinFace"
+import { useDashboard, useRead } from "../lib/engine"
 import { Logo } from "./Logo"
 import { InstanceIcon } from "./InstanceIcon"
 
@@ -10,10 +12,15 @@ const tools = [["Friends", Users], ["Servers", Server], ["Music", Music2], ["Ski
 export function Sidebar() {
   const { page, detail, go, open } = useUi()
   const { data } = useDashboard()
+  const profile = useAccounts().data?.accounts.find(p => p.active && p.signedIn && !p.removing)?.profile
+  const worn = profile?.skins.find(s => s.active)
+  const current = useRead("skinTexture", profile?.id ?? "",
+    { kind: "skin", texture: worn?.id ?? "", revision: worn?.url ?? "" }, !!profile)
   function link([name, Icon]: readonly [Page, typeof House]) {
     return <button key={name} aria-label={name} data-hint={name}
       aria-current={page === name ? "page" : undefined} onClick={() => go(name)}>
-      <Icon />{name === "Downloads" && data?.job && <i className="activity-dot" />}
+      {name === "Skins" && current.data?.image ? <SkinFace image={current.data.image}/> : <Icon />}
+      {name === "Downloads" && data?.job && <i className="activity-dot" />}
     </button>
   }
   return (
