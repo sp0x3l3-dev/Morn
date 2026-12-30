@@ -60,7 +60,7 @@ export function buildLook(player:PlayerObject, redraw:()=>void) {
     else {player.skin.body.add(root);root.position.y=6}
     const licensed=licensedItems[index]
     if(licensed){
-      const material=()=>new T.MeshStandardMaterial({vertexColors:true,roughness:.62,metalness:licensed.key==="armor"||licensed.key==="crown"||licensed.key==="circlet"?.3:.08,side:T.DoubleSide})
+      const material=()=>new T.MeshStandardMaterial({vertexColors:true,roughness:.62,metalness:.08,side:T.DoubleSide})
       if(licensed.motion==="orbit"){
         for(const [x,y,z,w,h,d,rgb] of model.boxes as Box[]){
           const mesh=new T.Mesh(licensedGeometry(licensed,[w,h,d],rgb),material())
