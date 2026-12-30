@@ -1,4 +1,5 @@
-import { describe, it, expect } from "vitest"
+import { describe, it, expect, vi } from "vitest"
+import { Texture, TextureLoader } from "three"
 import { PlayerObject } from "skinview3d/libs/model.js"
 import { displayedGear, equipItem, ownsBanner, ownsItem, bannerIndex, closet, emptyFit, chooseItem, retainedItem } from "./locker"
 import { samplePose } from "./skinMotion"
@@ -27,13 +28,21 @@ describe("Cloaks and goldfish",()=>{
     const player=new PlayerObject()
     const count=()=>{let n=0;player.traverse(()=>n++);return n}
     const before=count()
+    // The Node test checks attachment geometry, not browser image loading.
+    const texture = vi.spyOn(TextureLoader.prototype, "load").mockImplementation(() => new Texture())
     const look=buildLook(player,()=>{})
-    look.mount([14,32,40])
-    expect(count()).toBe(before)
-    look.mount([0,36])
-    look.pose(.45,samplePose("Walk",.45))
-    expect(count()).toBeGreaterThan(before)
-    look.reset()
-    expect(count()).toBe(before)
+    try {
+      look.mount([14,32,40])
+      expect(count()).toBe(before)
+      look.mount([0,36])
+      look.pose(.45,samplePose("Walk",.45))
+      expect(count()).toBeGreaterThan(before)
+      expect(texture).toHaveBeenCalled()
+      look.reset()
+      expect(count()).toBe(before)
+    } finally {
+      look.reset()
+      texture.mockRestore()
+    }
   })
 })
