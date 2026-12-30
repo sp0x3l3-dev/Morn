@@ -45,7 +45,7 @@ export function Scenery({version=""}:{version?:string}){
     }
     const timer=window.setInterval(advance,sceneDuration)
     return ()=>window.clearInterval(timer)
-  },[initial,displaying]
+  },[initial,displaying])
   return <><span className="mc-scene" aria-hidden="true">
     {frames.map(index=><span key={index}>
       <img alt="" src={versionArtwork[index]} draggable={false}/>

@@ -117,7 +117,11 @@ fn release_image(html: &str, page: &str) -> Option<String> {
             continue;
         }
         if let Some(m) = content.captures(tag.as_str()) {
-            let value = m.get(1).or_else(|| m.get(2))?.as_str().replace("&amp;", "&");
+            let value = m
+                .get(1)
+                .or_else(|| m.get(2))?
+                .as_str()
+                .replace("&amp;", "&");
             let Ok(url) = base.join(&value) else {
                 continue;
             };
