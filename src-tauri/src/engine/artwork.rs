@@ -87,7 +87,73 @@ fn load(c: &Context, asset: Asset) -> Result<String> {
     }
     Ok(result)
 }
+
+const RELEASE_SITE: &str = "https://www.minecraft.net/en-us/article/";
+
+fn release_page(version: &str) -> Option<String> {
+    let parts: Vec<_> = version.split('.').collect();
+    if !(2..=3).contains(&parts.len())
+        || parts.iter().any(|part| {
+            part.is_empty() || part.len() > 4 || !part.bytes().all(|b| b.is_ascii_digit())
+        })
+    {
+        return None;
+    }
+    Some(format!(
+        "{RELEASE_SITE}minecraft-java-edition-{}",
+        parts.join("-")
+    ))
+}
+
+// Link to the article's public preview image. Never copy it into the installer.
+// Parse only metadata; do not execute or render HTML from the external page.
+fn release_image(html: &str, page: &str) -> Option<String> {
+    let tags = regex::Regex::new(r#"(?is)<meta\b[^>]*>"#).ok()?;
+    let property = regex::Regex::new(r#"(?i)\b(?:property|name)\s*=\s*["']og:image["']"#).ok()?;
+    let content = regex::Regex::new(r#"(?is)\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)')"#).ok()?;
+    let base = reqwest::Url::parse(page).ok()?;
+    for tag in tags.find_iter(html) {
+        if !property.is_match(tag.as_str()) {
+            continue;
+        }
+        if let Some(m) = content.captures(tag.as_str()) {
+            let value = m
+                .get(1)
+                .or_else(|| m.get(2))?
+                .as_str()
+                .replace("&amp;", "&");
+            let Ok(url) = base.join(&value) else {
+                continue;
+            };
+            if url.scheme() == "https"
+                && matches!(
+                    url.host_str(),
+                    Some("www.minecraft.net" | "minecraft.net" | "launchercontent.mojang.com")
+                )
+                && url.username().is_empty()
+                && url.password().is_none()
+                && url.port().is_none()
+                && (url.path().starts_with("/content/dam/") || url.path().starts_with("/images/"))
+            {
+                return Some(url.to_string());
+            }
+        }
+    }
+    None
+}
+
+fn release_preview(c: &Context, version: &str) -> Result<Value> {
+    let page = release_page(version).context("Invalid Minecraft release")?;
+    let html = c.get(&page, 86400)?;
+    let html = std::str::from_utf8(&html)?;
+    let image = release_image(html, &page).context("No official release preview")?;
+    Ok(Value::String(image))
+}
+
 pub(super) fn get(c: &Context, kind: &str) -> Result<Value> {
+    if let Some(version) = kind.strip_prefix("release-") {
+        return release_preview(c, version);
+    }
     let asset = match kind {
         "sunset" => SCENES[0][1],
         "grove" => SCENES[0][0],
@@ -118,6 +184,29 @@ pub(super) fn get(c: &Context, kind: &str) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn release_preview_only_uses_https_official_images() {
+        let page = release_page("26.3").expect("Release page");
+        assert!(page.ends_with("minecraft-java-edition-26-3"));
+        assert!(release_page("../secret").is_none());
+        assert!(release_page("26.3-snapshot-1").is_none());
+        assert_eq!(
+            release_image(
+                r#"<meta content="/content/dam/minecraftnet/cover.jpg" property="og:image">"#,
+                &page
+            ),
+            Some("https://www.minecraft.net/content/dam/minecraftnet/cover.jpg".into())
+        );
+        for value in [
+            "http://www.minecraft.net/content/dam/cover.jpg",
+            "https://www.minecraft.net.evil.example/content/dam/cover.jpg",
+            "https://evil.example/images/cover.jpg",
+        ] {
+            let html = format!(r#"<meta property="og:image" content="{value}">"#);
+            assert!(release_image(&html, &page).is_none());
+        }
+    }
+
     #[test]
     fn scene_faces_have_distinct_pinned_ids() {
         let mut ids = std::collections::HashSet::new();

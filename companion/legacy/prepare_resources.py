@@ -19,3 +19,8 @@ with zipfile.ZipFile(io.BytesIO(raw)) as src:
     dest.mkdir(parents=True, exist_ok=True)
     for name, data in [("fabric.mod.json", mod), ("morn.mixins.json", mixins)]:
         (dest / name).write_text(json.dumps(data, indent=2), encoding="utf-8")
+
+lang = dest / "assets/morn/lang/en_us.json"
+labels = json.loads(lang.read_text(encoding="utf-8"))
+labels["key.category.morn.controls"] = "Morn"
+lang.write_text(json.dumps(labels, indent=2), encoding="utf-8")

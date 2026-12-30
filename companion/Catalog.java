@@ -8,7 +8,7 @@ import net.minecraft.network.chat.*;
 import net.minecraft.resources.Identifier;
 
 public final class Catalog {
-    record Item(String name,String group,String slot,String bone,float[][] boxes) {}
+    record Item(String name,String group,String slot,String bone,float[][] boxes,String customId) {}
     // Preserve legacy slots for users who switch back to 0.9.14. No actions read these slots.
     record Fit(int[] wheel,int[] gear,UUID[] pins,boolean banner) {
         Fit(int[] wheel,int[] gear){this(wheel,gear,null,false);}
@@ -56,7 +56,7 @@ public final class Catalog {
     }
     static final Identifier BADGE=Identifier.fromNamespaceAndPath("morn","textures/badge.png");
     static final Identifier FONT=Identifier.fromNamespaceAndPath("morn","badge");
-    static final Identifier[] PRINTS=new Identifier[18];
+    static final Identifier[] PRINTS=new Identifier[34];
     static Fit fit=Fit.initial();
     static int selection=-1;
     static {
@@ -74,29 +74,65 @@ public final class Catalog {
     private static Path file(){
         return FabricLoader.getInstance().getConfigDir().resolve("morn/studio.json");
     }
+    // These entries exist only in the temporary JAR for the current account.
+    // Persist the custom cloak UUID separately from shared per-instance gear indices.
+    private static Path customFile(){
+        String value=System.getProperty("morn.customCloakSelection","");
+        if(value.isEmpty())return null;
+        Path path=Path.of(value).toAbsolutePath().normalize();
+        String player=net.minecraft.client.Minecraft.getInstance().getUser().getProfileId().toString();
+        return path.getFileName().toString().equals("selected.txt") && path.getParent()!=null &&
+            path.getParent().getFileName().toString().equals(player) ? path:null;
+    }
+    private static void loadCustom() throws IOException {
+        Path path=customFile();
+        if(path==null || !Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS))return;
+        if(Files.size(path)>64)throw new IOException();
+        String id=Files.readString(path).trim();
+        for(int i=0;i<ITEMS.length;i++)if(id.equals(ITEMS[i].customId())){
+            int chosen=i;
+            int[] gear=Arrays.stream(fit.gear()).filter(n->!ITEMS[n].slot().equals("back")).toArray();
+            gear=Arrays.copyOf(gear,gear.length+1);gear[gear.length-1]=chosen;
+            fit=new Fit(fit.wheel(),gear,fit.pins(),false);
+            return;
+        }
+    }
     static void load(){
-        if(!Files.isRegularFile(file(),LinkOption.NOFOLLOW_LINKS))return;
         try {
-            if(Files.size(file())>4096)throw new IOException();
-            Fit data=Morn.JSON.fromJson(Files.readString(file()),Fit.class);
-            if(!data.valid())throw new IOException();
-            fit=data;
+            if(Files.isRegularFile(file(),LinkOption.NOFOLLOW_LINKS)){
+                if(Files.size(file())>4096)throw new IOException();
+                Fit data=Morn.JSON.fromJson(Files.readString(file()),Fit.class);
+                if(data==null||!data.valid())throw new IOException();
+                int[] builtIn=Arrays.stream(data.gear()).filter(n->ITEMS[n].customId()==null).toArray();
+                fit=new Fit(data.wheel(),builtIn,data.pins(),data.banner());
+            }
+            loadCustom();
         }catch(IOException|RuntimeException e){Morn.notice="Could not read this instance's locker.";}
+    }
+    private static void write(Path path,String data)throws IOException{
+        Path parent=path.getParent();
+        if(Files.isSymbolicLink(parent)||Files.isSymbolicLink(path))throw new IOException();
+        Files.createDirectories(parent);
+        Path tmp=Files.createTempFile(parent,"studio",".tmp");
+        try{
+            Files.writeString(tmp,data);
+            Files.move(tmp,path,StandardCopyOption.REPLACE_EXISTING);
+        }finally{Files.deleteIfExists(tmp);}
     }
     static boolean commit(Fit next){
         if(!next.valid())return false;
         try{
-            Path parent=file().getParent();
-            if(Files.isSymbolicLink(parent))throw new IOException();
-            Files.createDirectories(parent);
-            Path tmp=Files.createTempFile(parent,"studio",".tmp");
-            try{
-                Files.writeString(tmp,Morn.JSON.toJson(next));
-                Files.move(tmp,file(),StandardCopyOption.REPLACE_EXISTING);
-            }finally{Files.deleteIfExists(tmp);}
+            String id="";
+            for(int n:next.gear())if(ITEMS[n].customId()!=null)id=ITEMS[n].customId();
+            int[] builtIn=Arrays.stream(next.gear()).filter(n->ITEMS[n].customId()==null).toArray();
+            Fit stored=new Fit(next.wheel(),builtIn,next.pins(),next.banner());
+            Path path=customFile();
+            if(!id.isEmpty()&&path==null)throw new IOException();
+            write(file(),Morn.JSON.toJson(stored));
+            if(path!=null)write(path,id);
             fit=next;selection=-1;Morn.notice="";
             return true;
-        }catch(IOException e){Morn.notice="Couldn't save the locker.";return false;}
+        }catch(IOException|RuntimeException e){Morn.notice="Couldn't save the locker.";return false;}
     }
     static final Fit EMPTY=Fit.initial();
     static Fit visible(){

@@ -1,6 +1,7 @@
 import type { PlayerObject } from "skinview3d"
 import { BufferGeometry, Vector3, Float32BufferAttribute, BoxGeometry, type Mesh } from "three"
 
+export const capeDepth = 1.4
 export const motions = ["Idle", "Walk"] as const
 export type Motion = typeof motions[number]
 export type Pose = ReturnType<typeof samplePose>
@@ -36,7 +37,7 @@ export function posePlayer(player: PlayerObject, p: Pose, yaw: number) {
 // Integrating row angles down the cloth keeps its length fixed at the shoulders.
 export function tailorCape(mesh: Mesh) {
   const original = mesh.geometry
-  const panel = new BoxGeometry(10, 16, 1, 6, 16, 1)
+  const panel = new BoxGeometry(10, 16, capeDepth, 6, 16, 1)
   const uv = panel.getAttribute("uv")
   const source = original.getAttribute("uv")
   const at = (face: number, corner: number) => 4 * face + corner
@@ -63,11 +64,11 @@ export function tailorCape(mesh: Mesh) {
     let y = 8, z = 0
     for (let row = 0; row <= 16; row++) {
       const d = row / 16
-      const angle = d * (0.17 + (0.17 + lift * 0.22) * Math.sin(4.5 * t - d * 5))
+      const angle = d * (0.17 + (0.22 + lift * 0.30) * Math.sin(4.7 * t - d * 5.4))
       const cs = Math.cos(angle), sn = Math.sin(angle)
       if (row > 0) { y -= cs; z += sn }
       for (const point of rows[row]!) {
-        const ripple = d * d * 0.56 * Math.sin(point.x * 0.64 + 3.7 * t - d * 4)
+        const ripple = d * d * (0.56 + Math.min(lift, 1) * 0.24) * Math.sin(point.x * 0.64 + 3.7 * t - d * 4)
         position.setXYZ(point.k, point.x, y + point.z * sn, z + point.z * cs + ripple)
       }
     }

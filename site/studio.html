@@ -1,5 +1,5 @@
 <div class="bar"><div><h1><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 14 10-11a2.2 2.2 0 0 1 3 3L10 16M3 21c2-2 0-6 4-7 5-1 6 7-4 7Z"/></svg>Cape Studio</h1><p class="sub">Draw a cape or import a picture. Your design stays on this device.</p></div>
-<button id="export" class="primary"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Download pack (.zip)</button></div>
+<button id="export" class="primary"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Download cloak (.morncloak)</button></div>
 <div class="quick"><button data-jump="tools">Tools</button><button data-jump="canvas">Canvas</button><button data-jump="preview">Preview</button><button data-jump="install">Install</button></div>
 <div class="grid">
 <section id="tools" class="box"><div class="cap"><h2>Design tools</h2></div>
@@ -16,7 +16,7 @@
 </div>
 <div class="seg">
 <label for="effect">Animation</label><select id="effect"><option value="none">Still</option><option value="stars">Twinkling stars</option><option value="snow">Snowfall</option><option value="shine">Light sweep</option></select>
-<label for="name">Pack name</label><input type="text" id="name" maxlength="42" value="My Morn Cape">
+<label for="name">Cloak name</label><input type="text" id="name" maxlength="42" value="My Morn Cape">
 </div>
 </section>
 <section class="box stack" id="canvas"><div class="cap"><h2>Canvas</h2><div class="tools"><button id="undo" title="Undo (Ctrl+Z)" disabled><svg viewBox="0 0 24 24"><path d="m8 4-5 5 5 5M3 9h12a6 6 0 0 1 0 12h-3"/></svg>Undo</button><button id="redo" title="Redo (Ctrl+Y)" disabled>Redo</button></div></div>
@@ -29,9 +29,9 @@
 <div class="foot"><small>Drag to rotate</small><button id="reset">Back view</button></div></section>
 </div>
 <output id="msg" aria-live="polite"></output>
-<section id="install" class="box"><div class="line"><h2>Wear it in Minecraft</h2><small><a href="download">Get Morn 0.9.12+ →</a></small></div>
-<ol><li>In Morn, open <b>Skins → In game</b> and select your Fabric 26.3 instance. Choose <b>Enable companion</b> if needed, then launch Minecraft.</li>
-<li>Open <b>Options → Resource Packs</b>. Drag in the downloaded ZIP, confirm, move it to <b>Selected</b> and click <b>Done</b>. Keep the ZIP intact.</li>
-<li>Open your inventory. Choose <b>Morn Client → Locker → Cloaks</b> and equip <b>2021 Fireworks cloak</b>. Press <b>F5</b> to see the back of your player.</li></ol>
+<section id="install" class="box"><div class="line"><h2>Wear it in Minecraft</h2><small><a href="download">Get Morn 0.9.31+ →</a></small></div>
+<ol><li>Sign in to your Minecraft account in Morn and open <b>Locker → My cloaks</b>.</li>
+<li>Click <b>Import cloak</b>, select the downloaded <b>.morncloak</b> file and equip it. Your design is added to your own collection.</li>
+<li>Enable Morn Companion in a supported Fabric instance, then launch Minecraft. Press <b>Right Shift → Cloaks</b> to find and switch your designs, and <b>F5</b> to see your cloak.</li></ol>
 </section>
-<p class="mini">This pack replaces the 2021 Fireworks cloak on your device only. The launcher keeps its original thumbnail. Disable the pack to restore Fireworks. Save your design as a PNG before closing this page if you want to edit it later.</p>
+<p class="mini">A custom cloak is stored locally for your account. No resource pack is required and no existing cloak is replaced. Other players cannot see it. Save a PNG for later editing.</p>

@@ -116,7 +116,7 @@ def build(path, game_version="26.3", cp=None, source_files=None, output=None):
     files["assets/morn/emote-shop.json"]=json.loads((HERE/"emote-shop.json").read_bytes())
     files["assets/morn/sounds.json"]={"moon_bounce":{"sounds":[{"name":"morn:moon_bounce","stream":False}]}}
     files["assets/morn/sounds/moon_bounce.ogg"]=(HERE/"audio/moon_bounce.ogg").read_bytes()
-    files["assets/morn/lang/en_us.json"]={"key.morn.locker":"Open Morn Locker","key.morn.settings":"Open Morn Settings","key.morn.emotes":"Open / stop Morn Emotes"}
+    files["assets/morn/lang/en_us.json"]={"key.category.morn.controls":"Morn","key.morn.locker":"Open Morn Locker","key.morn.settings":"Open Morn Settings","key.morn.emotes":"Open / stop Morn Emotes"}
     # Dedicated servers need no client mods or custom animation libraries.
     if "--server" in sys.argv:
         server={"schemaVersion":1,"id":"morn_presence","version":VERSION,

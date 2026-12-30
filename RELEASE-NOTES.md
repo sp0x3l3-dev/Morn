@@ -1,3 +1,12 @@
+## Morn 0.9.31 — Custom account cloaks and flowing cape motion
+
+- Cape Studio exports a .morncloak design (including animation), not a resource pack.
+- Import designs into Locker → My cloaks while signed in. Up to 16 per profile, with equip, unequip, preview and delete controls.
+- Supported Companion instances include the profile's custom cloaks as independent entries in the in-game Cloaks collection. Existing catalogue assets and Fireworks cloak are unchanged.
+- Cloak selection is stored independently for each account across its supported instances on the same device. No external upload or other-player visibility.
+- Walk animation now has greater cloth curvature and travelling lower-hem ripples.
+- Morn has a dedicated Key Binds category for its Locker, Settings and Emotes shortcuts.
+
 ## Morn 0.9.30 — Spotify account connection
 
 - Separate opening Spotify's website from connecting a Spotify account through OAuth PKCE.

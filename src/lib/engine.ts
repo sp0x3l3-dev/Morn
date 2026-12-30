@@ -73,6 +73,8 @@ export type Project = {
     changelog: string | null
   }[]
 }
+export type CustomCloak = { id: string; name: string; image: string }
+export type CloakCollection = { items: CustomCloak[]; equipped: string | null }
 export type Skin = { id: string; name: string; image: string; variant: "slim" | "classic"; tags: string }
 type FileList = { files: { path: string; project: string | null; version: string | null; locked: boolean }[]; warnings: string[] }
 type Worlds = { worlds: string[]; backups: { key: string; world: string; time: number }[] }
@@ -115,12 +117,13 @@ export type Fit = {
 export type CloudState = { available: boolean; enabled: boolean; phase: "unset" | "disabled" | "recovering" | "enabled"; folder?: string; snapshots: { name: string; created: number }[] }
 type Queries = {
   cloudStatus: [Empty, CloudState]
+  customCloaks: [Empty, CloakCollection]
   locker: [Empty, Fit]
   shop: [{account:string}, Shop]
   activity: [Empty, { enabled: boolean; sessions: import("./activity").Session[] }]
   graphics: [Empty, GraphicsPlan]
   dashboard: [Empty, Dashboard]
-  artwork: [{ kind: "sunset" | "grove" | "grass" | "dirt" | `scene-${number}-${"left" | "right"}` }, string]
+  artwork: [{ kind: "sunset" | "grove" | "grass" | "dirt" | `scene-${number}-${"left" | "right"}` | `release-${string}` }, string]
   versions: [Empty, { id: string; type: string }[]]
   loaders: [{ loader: string; version: string }, string[]]
   search: [
@@ -149,6 +152,9 @@ type Queries = {
 }
 type Results = Queries & {
   cloudEnable: [{ enabled: boolean }, null]
+  importCloak: [{ name: string }, CloakCollection]
+  equipCloak: [{ cloak: string | null }, CloakCollection]
+  deleteCloak: [{ cloak: string }, CloakCollection]
   cloudBackup: [Empty, { count: number; created: number }]
   cloudRestore: [{ file: string }, { restored: number; skipped: number }]
   saveLocker: [Fit & {account:string}, Fit]

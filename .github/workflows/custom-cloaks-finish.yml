@@ -1,0 +1,70 @@
+name: Recheck launcher with verified cloak binaries
+on:
+  push:
+    branches: [morn-0931-custom-cloaks]
+    paths: ['.github/workflows/custom-cloaks-finish.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  embed-and-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Confirm unchanged verified mod and website sources
+        run: git diff --quiet bc70e49b2c3fa0dad022965c5db6701ee10ac4b1 HEAD -- companion site scripts/cape-studio-smoke.mjs src/lib/skinMotion.ts src/lib/studioStage.ts
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          run-id: 52648154873
+          github-token: ${{ github.token }}
+          pattern: custom-cloaks-*
+          merge-multiple: true
+          path: verified-mods
+      - name: Embed matching Companion binaries
+        run: |
+          python3 - <<'PY'
+          import base64,pathlib,zipfile,json
+          for version in ('1.21.11','26.1','26.1.1','26.1.2','26.2','26.3'):
+              jar=pathlib.Path(f'verified-mods/morn-companion-{version}.jar')
+              raw=jar.read_bytes()
+              with zipfile.ZipFile(jar) as z:
+                  meta=json.loads(z.read('fabric.mod.json'))
+                  assert meta['id']=='morn_companion' and meta['depends']['minecraft']==version
+                  assert b'customId' in z.read('app/morn/client/Catalog$Item.class')
+                  assert b'morn.customCloakSelection' in z.read('app/morn/client/Catalog.class')
+                  assert json.loads(z.read('assets/morn/lang/en_us.json'))['key.category.morn.controls']=='Morn'
+              encoded=base64.b64encode(raw)
+              split=120*((len(encoded)+479)//480)
+              for i in range(4):
+                  part=encoded[i*split:(i+1)*split]
+                  name=('companion.b64' if i==0 else f'companion-part{i+1}.b64') if version=='26.3' else f'companion-{version}-part{i+1}.b64'
+                  pathlib.Path(f'src-tauri/{name}').write_bytes(b'\n'.join(part[j:j+120] for j in range(0,len(part),120))+b'\n')
+          PY
+      - name: Format and install requirements
+        run: |
+          rustup default stable
+          rustup component add rustfmt clippy
+          cargo fmt --manifest-path src-tauri/Cargo.toml
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libdbus-1-dev libssl-dev
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+      - run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D warnings
+      - name: Save verified binaries and formatted code
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src-tauri/companion*.b64 src-tauri/src
+          git commit -m "Embed verified private-cloak Companion builds"
+          git push origin HEAD:morn-0931-custom-cloaks

@@ -285,44 +285,62 @@ final class Locker {
     }
     private static final CapeMotion capeMotion=new CapeMotion();
     private static void cape(PoseStack s, SubmitNodeCollector c,int light,AvatarRenderState state,float[] a){
-        var mesh=capeMotion.sample(state.id,state.ageInTicks,state.capeLean,state.capeFlap);
-        float[] y=mesh.y(),z=mesh.z();
-        float depth=CapeMotion.DEPTH,half=depth/2;
+        var player=Minecraft.getInstance().player;
+        float stride=0;
+        if(player!=null){
+            double velocity=player.getDeltaMovement().horizontalDistance();
+            stride=(float)Math.min(1,velocity/.15);
+            if(player.isSprinting()&&velocity>.025)stride=Math.max(stride,.85f);
+        }
+        var mesh=capeMotion.sample(state.id,state.ageInTicks,state.capeLean,state.capeFlap,stride);
+        float half=CapeMotion.DEPTH/2;
+        var front=mesh.surface(-half);
+        var back=mesh.surface(half);
         int rgb=(int)a[6],id=(int)a[8],count=id<5?1:16;
         float frame=Math.floorMod((int)(state.ageInTicks*.5f),count)*64f/count;
-        // Adjacent quads share both edges. Draw the lining, hem and edges
-        // together and keep the outer print on a single continuous UV sheet.
+        // Offset along each row's normal: the thickness doesn't collapse when running.
         c.submitCustomGeometry(s,RenderTypes.entityCutout(Attachments.WHITE),(pose,v)->{
             Blocks b=new Blocks(pose,v,light);
-            int end=CapeMotion.N,side=Attachments.shade(rgb,.09f);
-            b.face(-5,0,z[0]-half,10,0,0,0,0,depth,0,1,0,side,0,0,1,1);
-            b.face(-5,y[end],z[end]+half,10,0,0,0,0,-depth,0,-1,0,rgb,0,0,1,1);
+            int end=CapeMotion.N,side=Attachments.shade(rgb,-.16f);
+            float[] fy=front.y(),fz=front.z(),by=back.y(),bz=back.z();
+            b.face(-5,fy[0],fz[0],10,0,0,0,by[0]-fy[0],bz[0]-fz[0],0,mesh.normalZ()[0],-mesh.normalY()[0],side,0,0,1,1);
+            b.face(-5,by[end],bz[end],10,0,0,0,fy[end]-by[end],fz[end]-bz[end],0,-mesh.normalZ()[end],mesh.normalY()[end],side,0,0,1,1);
             for(int j=1;j<=end;j++){
-                float dy=y[j-1]-y[j],dz=z[j-1]-z[j];
-                b.face(-5,y[j],z[j]-half,10,0,0,0,dy,dz,0,dz/CapeMotion.LENGTH,-dy/CapeMotion.LENGTH,rgb,0,0,1,1);
-                b.face(-5,y[j],z[j]+half,0,0,-depth,0,dy,dz,-1,0,0,side,0,0,1,1);
-                b.face(5,y[j],z[j]-half,0,0,depth,0,dy,dz,1,0,0,side,0,0,1,1);
+                float ny=(mesh.y()[j-1]-mesh.y()[j])/CapeMotion.LENGTH;
+                float nz=(mesh.z()[j]-mesh.z()[j-1])/CapeMotion.LENGTH;
+                b.face(-5,fy[j],fz[j],10,0,0,0,fy[j-1]-fy[j],fz[j-1]-fz[j],0,-nz,-ny,rgb,0,0,1,1);
+                b.vertex(-5,by[j],bz[j],-1,0,0,side,0,1);
+                b.vertex(-5,fy[j],fz[j],-1,0,0,side,1,1);
+                b.vertex(-5,fy[j-1],fz[j-1],-1,0,0,side,1,0);
+                b.vertex(-5,by[j-1],bz[j-1],-1,0,0,side,0,0);
+                b.vertex(5,fy[j],fz[j],1,0,0,side,0,1);
+                b.vertex(5,by[j],bz[j],1,0,0,side,1,1);
+                b.vertex(5,by[j-1],bz[j-1],1,0,0,side,1,0);
+                b.vertex(5,fy[j-1],fz[j-1],1,0,0,side,0,0);
             }
         });
-        if(id>=0)printCape(s,c,light,id,half,y,z,frame,count);
+        if(id>=0)printCape(s,c,light,id,mesh,half+.006f,frame,count);
         else c.submitCustomGeometry(s,RenderTypes.entityCutout(Attachments.WHITE),(pose,v)->{
             Blocks b=new Blocks(pose,v,light);
             for(int j=1;j<=CapeMotion.N;j++){
-                float dy=y[j-1]-y[j],dz=z[j-1]-z[j];
-                b.face(5,y[j],z[j]+half,-10,0,0,0,dy,dz,0,-dz/CapeMotion.LENGTH,dy/CapeMotion.LENGTH,rgb,0,0,1,1);
+                float ny=(mesh.y()[j-1]-mesh.y()[j])/CapeMotion.LENGTH;
+                float nz=(mesh.z()[j]-mesh.z()[j-1])/CapeMotion.LENGTH;
+                b.face(5,back.y()[j],back.z()[j],-10,0,0,0,back.y()[j-1]-back.y()[j],back.z()[j-1]-back.z()[j],0,nz,ny,rgb,0,0,1,1);
             }
         });
-        if(id==16)printCape(s,c,0xf000f0,17,half+.012f,y,z,frame,count);
+        if(id==16)printCape(s,c,0xf000f0,17,mesh,half+.018f,frame,count);
     }
-    private static void printCape(PoseStack s,SubmitNodeCollector c,int light,int id,float half,
-                                  float[] y,float[] z,float frame,int count){
+    private static void printCape(PoseStack s,SubmitNodeCollector c,int light,int id,CapeMotion.Mesh mesh,float offset,
+                                  float frame,int count){
         var layer=id==17?RenderTypes.entityTranslucentEmissive(Catalog.PRINTS[id]):RenderTypes.entityCutout(Catalog.PRINTS[id]);
+        var back=mesh.surface(offset);
         c.submitCustomGeometry(s,layer,(pose,v)->{
             Blocks b=new Blocks(pose,v,light);
             float strip=64f/(count*CapeMotion.N);
             for(int j=1;j<=CapeMotion.N;j++){
-                float dy=y[j-1]-y[j],dz=z[j-1]-z[j];
-                b.face(5,y[j],z[j]+half,-10,0,0,0,dy,dz,0,-dz/CapeMotion.LENGTH,dy/CapeMotion.LENGTH,-1,0,frame+(j-1)*strip,64,strip);
+                float ny=(mesh.y()[j-1]-mesh.y()[j])/CapeMotion.LENGTH;
+                float nz=(mesh.z()[j]-mesh.z()[j-1])/CapeMotion.LENGTH;
+                b.face(5,back.y()[j],back.z()[j],-10,0,0,0,back.y()[j-1]-back.y()[j],back.z()[j-1]-back.z()[j],0,nz,ny,-1,0,frame+(j-1)*strip,64,strip);
             }
         });
     }
