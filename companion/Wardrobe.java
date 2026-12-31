@@ -182,7 +182,7 @@ public final class Wardrobe extends Screen {
         @Override protected void init(){
             var w=Morn.wallet;
             button("Appearance",-128,-79,125,()->{profile=false;rebuildWidgets();});
-            button("HUD & profile",3,-79,125,()->{profile=true;rebuildWidgets();});
+            button("Profile",3,-79,125,()->{profile=true;rebuildWidgets();});
             if(profile){
                 option("Inventory button: "+(w.hideInventory?"Off":"On"),-51,()->w.hideInventory=!w.hideInventory);
                 option("Share Morn badges: "+(w.hideBadge?"Off":"On"),-28,()->w.hideBadge=!w.hideBadge);
@@ -190,10 +190,9 @@ public final class Wardrobe extends Screen {
                 button("Open locker",-128,18,256,()->minecraft.gui.setScreen(owner==null?new Wardrobe(this):owner));
             }else{
                 option("World colours: "+new String[]{"Vanilla","Fresh","Vivid"}[w.colours],-51,()->w.colours=(w.colours+1)%3);
-                option("Menus and hotbar: "+(w.classicMenus?"Vanilla":"Morn"),-28,()->w.classicMenus=!w.classicMenus);
-                option("Accent: "+new String[]{"Rose","Honey","Mint","Iris"}[w.accent],-5,()->w.accent=(w.accent+1)%Style.ACCENTS.length);
-                option("Motion: "+(w.instantMotion?"Instant":"Smooth"),18,()->w.instantMotion=!w.instantMotion);
-                option("Reset appearance",41,()->{w.colours=1;w.accent=0;w.classicMenus=w.instantMotion=false;});
+                option("Locker accent: "+new String[]{"Rose","Honey","Mint","Iris"}[w.accent],-28,()->w.accent=(w.accent+1)%Style.ACCENTS.length);
+                option("Locker motion: "+(w.instantMotion?"Instant":"Smooth"),-5,()->w.instantMotion=!w.instantMotion);
+                option("Reset appearance",18,()->{w.colours=1;w.accent=0;w.instantMotion=false;});
             }
             button("Done",-128,77,256,this::onClose);
         }

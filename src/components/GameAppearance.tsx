@@ -1,4 +1,4 @@
-import { Keyboard, Palette, PanelBottom, SlidersHorizontal } from "lucide-react"
+import { Keyboard, Palette, SlidersHorizontal } from "lucide-react"
 import { useState } from "react"
 import { run, useDashboard } from "../lib/engine"
 import { useUi } from "../lib/store"
@@ -25,13 +25,8 @@ export function GameAppearance({instance,name,enabled,eligible}:GameProps) {
   }
   return <section className="box stack game-appearance">
     <div className="section-line"><h3>Morn Companion</h3><small>{enabled?eligible?"Enabled":"Inactive":"Optional"}</small></div>
-    <div className="game-sample" aria-hidden="true">
-      <div className="game-bar">{Array.from({length:9},(_,i)=><span key={i}/>)}</div>
-    </div>
     <div className="row"><Palette size={18}/><div><b>World colours</b>
       <small>Choose Vanilla, Fresh or Vivid for grass, leaves, water and daylight skies.</small></div></div>
-    <div className="row"><PanelBottom size={18}/><div><b>Menus and hotbar</b>
-      <small>Soft corners, four accent colours and a sliding slot marker. Switch to instant motion at any time.</small></div></div>
     <div className="row"><Keyboard size={18}/><div><b>Right Ctrl → Morn Settings</b>
       <small>Press Right Shift for the locker. Remap either shortcut in Minecraft’s key binds.</small></div></div>
     {!eligible&&<small>Choose Fabric 1.21.11 (Loader 0.18.4+), 26.1–26.1.2 or 26.2 (0.20.1+), or 26.3 (0.19.5+).</small>}

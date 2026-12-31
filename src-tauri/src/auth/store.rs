@@ -7,7 +7,8 @@ use std::{
 };
 use tokio::sync::oneshot;
 
-pub(crate) const OWNER: &str = "ee9f25a8443d46ab893e7906168659fe";
+// Verified Java profile for _sp0x3I_ (capital I). Never grant access by name.
+pub(crate) const OWNER: &str = "3394d324e6404501876865da3bba284e";
 
 fn storage(_: rusqlite::Error) -> Issue {
     Issue::Storage

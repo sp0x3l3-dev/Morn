@@ -6,6 +6,7 @@ import { authCall, describeError, useAccounts, type Player } from "../lib/auth"
 import { useUi } from "../lib/store"
 import { run, useRead, useDashboard, type Fit, type LiveItem, type Skin } from "../lib/engine"
 import type { ModelClothes } from "../lib/skinStage"
+import { localCapes, type CapePreview } from "../lib/capes"
 import { Status, Dialog } from "./Shared"
 import { GameAppearance } from "./GameAppearance"
 import { LiveShelf } from "./LiveShelf"
@@ -78,6 +79,7 @@ function Wardrobe({ player }: { player: Player | undefined }) {
   const studio = panel === "cosmetics"
   function switchPanel(value: typeof panel) {
     if (value === panel) return
+    tryCape(null)
     pickLive("")
     show(value)
     tryItem(-1)
@@ -95,11 +97,11 @@ function Wardrobe({ player }: { player: Player | undefined }) {
   const account = profile?.id ?? ""
   const creators = panel === "creators"
   const [liveId, pickLive] = useState("")
-  const catalog = useRead("liveCosmetics", "", {}, studio || creators)
+  const custom = useRead("customCloaks", account, {}, !!player && panel !== "game")
+  const catalog = useRead("liveCosmetics", "", {}, studio || creators || !!custom.data?.liveCape)
   const liveItems = studio || creators ? catalog.data?.items.filter(i => i.creator === creators) ?? [] : []
   const live = liveItems.find(i => i.id === liveId)
-  const rewards = useRead("dailyPoints", account, {}, !!player && creators)
-  const custom = useRead("customCloaks", account, {}, !!player && (panel === "cloaks" || creators || studio))
+  const rewards = useRead("dailyPoints", account, {}, !!player && (creators || panel === "skins"))
   const isEquipped = (entry:LiveItem) => (entry.model ? custom.data?.livePet : custom.data?.liveCape) === entry.id
   const liveEquipped = !!live && isEquipped(live)
   async function toggleLive() {
@@ -148,14 +150,16 @@ function Wardrobe({ player }: { player: Player | undefined }) {
     } finally { wait(false) }
   }
   async function toggleCloak(id: string) {
-    if (busy || !custom.data) return
+    if (busy || dashboard?.job || !custom.data || custom.error) return
     const creator = id === rewards.data?.id
-    const wearing = creator ? custom.data.creatorEquipped : custom.data.equipped === id
+    if (creator && (!rewards.data?.owned || rewards.error)) return
+    const wearing = creator ? custom.data.creatorEquipped : (custom.data.equipped ?? custom.data.liveCape) === id
     const cloak = wearing ? null : id
     wait(true)
     try {
       if (await run("equipCloak", account, { cloak })) {
         await custom.refetch()
+        tryCape(null)
         pickCustom(creator ? null : cloak ?? "")
         notify(cloak ? "Cloak equipped." : "Cloak removed.")
       }
@@ -185,13 +189,14 @@ function Wardrobe({ player }: { player: Player | undefined }) {
   const [adding, add] = useState(false)
   const [filter, search] = useState("")
   const [id, select] = useState("")
-  const [previewCape, tryCape] = useState<string | null>(null)
+  const [previewCape, tryCape] = useState<CapePreview | null>(null)
   const [turn, face] = useState({ back: false })
   const rewardProfile = useUi(s => s.rewardProfile)
   useEffect(() => {
     if (!rewardProfile) return
     useUi.setState({ rewardProfile: null })
     if (rewardProfile === account) {
+      tryCape(null)
       show("creators")
       tryItem(-1)
       pickLive("")
@@ -212,8 +217,15 @@ function Wardrobe({ player }: { player: Player | undefined }) {
   const worn = profile?.skins.find(s => s.active)
   const capes = profile?.capes ?? []
   const equipped = capes.find(c => c.active)?.id ?? ""
-  const capeId = previewCape === "" || capes.some(c => c.id === previewCape) ? previewCape : equipped
-  const cape = capes.find(c => c.id === capeId)
+  const local = localCapes(custom.data, rewards.data, creatorCape, catalog.data?.items)
+  const officialPick = previewCape?.source === "minecraft" ? previewCape.id : undefined
+  const previewOfficial = officialPick === "" || capes.some(c => c.id === officialPick)
+  const capeId = previewOfficial ? officialPick : equipped
+  const localCape = panel === "skins" && !previewOfficial
+    ? local.items.find(c => c.id === previewCape?.id) ?? local.worn : undefined
+  const cape = localCape ? undefined : capes.find(c => c.id === capeId)
+  const previewCreator = !!localCape && localCape.id === rewards.data?.id
+  const wearingName = local.worn?.name ?? (capes.find(c => c.active)?.alias || (equipped ? "Cape" : "No cape"))
   const selected = saved.data?.find(s => s.id === id) ?? (!profile ? saved.data?.[0] : undefined)
   const current = useRead("skinTexture", account,
     { kind: "skin", texture: worn?.id ?? "", revision: worn?.url ?? "" }, !!profile && !selected)
@@ -224,19 +236,22 @@ function Wardrobe({ player }: { player: Player | undefined }) {
   const wornGear=useMemo(()=>displayedGear(fit,owner),[fit,owner])
   const gear=useMemo(()=>panel==="skins"||panel==="cloaks"||panel==="creators"?[]:chosen<0||wornGear.includes(chosen)?wornGear:chooseItem(wornGear,chosen),[panel,wornGear,chosen])
   const variant = skin?.variant ?? "classic"
-  const capeImage = creators ? null : panel==="cloaks" ? customCape?.image??null : cape ? cloth.data?.image ?? null : null
+  const capeImage = creators || previewCreator ? null : panel==="cloaks" ? customCape?.image??null
+    : localCape?.image ?? (cape ? cloth.data?.image ?? null : null)
   const clothes = useMemo<ModelClothes | null>(() => image ? {
     image, variant, gear: live && !live.model ? gear.filter(i=>closet[i]?.slot!=="back") : gear,
     cat: live ? !!live.model : creators && !turn.back, petModel: live?.model ?? null,
     cape: live ? live.model ? null : live.image : capeImage,
-    creatorPrint: creators && !live ? creatorPrint : undefined,
-  } : null, [image, variant, gear, capeImage, creators, live, turn.back])
-  const preview = !!live || chosen>=0 || !!selected || capeId !== equipped || panel==="cloaks" || creators
+    creatorPrint: (creators && !live) || previewCreator ? creatorPrint : undefined,
+  } : null, [image, variant, gear, capeImage, creators, previewCreator, live, turn.back])
+  const preview = !!live || chosen>=0 || !!selected || capeId !== equipped ||
+    (panel === "skins" && localCape?.id !== local.worn?.id) || panel==="cloaks" || creators
   const matches = saved.data?.filter(s => (s.name + " " + s.tags).toLowerCase().includes(filter.trim().toLowerCase()))
   function choose(next: string) { pickLive(""); show("skins"); tryItem(-1); select(next); face({ back: false }) }
   function reset() { choose(""); tryCape(null) }
   async function equip(kind: "skin" | "cape") {
     if (!profile) return open("account")
+    if (kind === "cape" && (!previewOfficial || localCape)) return
     const action = kind === "skin" ? "Equip " + selected?.name : cape ? "Equip " + (cape.alias || "cape") : "Remove cape"
     if (!await confirm(action + " on " + profile.name + "?")) return
     wait(true)
@@ -336,24 +351,46 @@ function Wardrobe({ player }: { player: Player | undefined }) {
           </div>
           <button className="skin-row" aria-pressed={!preview} onClick={reset}>
             <SkinFace image={current.data?.image}/><span><b className="player-badge">{profile.name}</b>
-              <small>{(worn?.variant ?? current.data?.variant ?? "classic").toLowerCase() === "slim" ? "Slim" : "Classic"} · {capes.find(c => c.active)?.alias || (equipped ? "Cape" : "No cape")}</small>
+              <small>{(worn?.variant ?? current.data?.variant ?? "classic").toLowerCase() === "slim" ? "Slim" : "Classic"} · {wearingName}{owner && " · Owner"}</small>
             </span>{!preview && <Check size={16}/>}
           </button>
           {!selected && <Status query={current}/>}
         </section>}
         {profile && <section className="box stack">
-          <div className="row"><h3 className="grow">Capes</h3><small>{capes.length} owned</small></div>
-          {capes.length ? <div className="row wrap">
+          <div className="row"><h3 className="grow">Capes</h3><small>{capes.length + local.items.length} owned</small></div>
+          {local.items.length > 0 && <small>Minecraft</small>}
+          {capes.length || local.items.length ? <div className="row wrap" role="group" aria-label="Minecraft capes">
             {[{id:"",alias:"No cape"}, ...capes].map((item, index) =>
-              <button key={item.id} className="soft cape-option" aria-pressed={item.id === capeId}
-                onClick={() => { tryCape(item.id); face({ back: true }) }}>
+              <button key={item.id} className="soft cape-option" aria-pressed={!localCape && item.id === capeId}
+                onClick={() => { tryCape({ source: "minecraft", id: item.id }); face({ back: true }) }}>
                 {item.id === equipped ? <Check aria-label="Equipped"/> : !item.id && <X/>}
                 {item.alias || "Cape " + index}
               </button>)}
-          </div> : <p>This profile has no capes.</p>}
+          </div> : !custom.isLoading && !rewards.isLoading && !custom.error && !rewards.error && <p>This profile has no capes.</p>}
           {cape && <Status query={cloth}/>}
-          {capeId !== equipped && <button disabled={busy || !!cape && !capeImage} className="primary"
+          {previewOfficial && capeId !== equipped && <button disabled={busy || !!cape && !capeImage} className="primary"
             onClick={() => void equip("cape")}>{cape ? "Equip cape" : "Remove cape"}</button>}
+          {local.items.length > 0 && <>
+            <small>Morn Companion</small>
+            <div className="row wrap morn-capes" role="group" aria-label="Morn capes">
+              {local.items.map(c => <button key={c.id} className="soft cape-option"
+                aria-pressed={localCape?.id === c.id}
+                onClick={() => { tryCape({ source: "morn", id: c.id }); face({ back: true }) }}>
+                <img src={c.image} alt="" width="15" height="24"/>
+                <span>{c.name}</span>
+                {local.worn?.id === c.id && <Check aria-label="Equipped"/>}
+              </button>)}
+            </div>
+            {localCape && <button className={localCape.id === local.worn?.id ? "soft" : "primary"}
+              disabled={busy || !!dashboard?.job || !custom.data || !!custom.error || (previewCreator && !!rewards.error)}
+              onClick={() => void toggleCloak(localCape.id)}>
+              {localCape.id === local.worn?.id ? "Remove Morn cape" : "Equip Morn cape"}
+            </button>}
+            <small>Only you see Morn capes. With Companion enabled, they cover your Minecraft cape without changing it.</small>
+            {dashboard?.job && <small>Finish the current job or close Minecraft to change your Morn cape.</small>}
+          </>}
+          <Status query={custom}/>
+          <Status query={rewards}/>
         </section>}
         <section className="box stack">
           <div className="row"><h3 className="grow">Saved skins</h3><small>{saved.data?.length ?? 0} saved</small></div>

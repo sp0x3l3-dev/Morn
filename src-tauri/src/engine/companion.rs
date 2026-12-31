@@ -299,6 +299,32 @@ mod tests {
     }
 
     #[test]
+    fn embedded_companions_leave_minecraft_hud_and_buttons_alone() -> Result<()> {
+        let db = Connection::open_in_memory()?;
+        db.execute_batch("CREATE TABLE skins(id TEXT PRIMARY KEY,body TEXT);")?;
+        let temp = tempfile::tempdir()?;
+        for version in ["1.21.11", "26.1", "26.1.1", "26.1.2", "26.2", "26.3"] {
+            stage(&db, version, temp.path(), &mut vec![])?;
+            let mut jar =
+                zip::ZipArchive::new(fs::File::open(temp.path().join("morn-companion.jar"))?)?;
+            let config: Value = serde_json::from_reader(jar.by_name("morn.mixins.json")?)?;
+            let hooks = config["client"]
+                .as_array()
+                .context("Missing client hooks")?;
+            for name in ["HudMixin", "ButtonMixin"] {
+                assert!(!hooks.iter().any(|hook| hook == name), "{version} {name}");
+                assert!(jar
+                    .by_name(&format!("app/morn/hooks/{name}.class"))
+                    .is_err());
+            }
+            for name in ["SkinMixin", "WingsMixin", "LandscapeMixin", "SkyMixin"] {
+                assert!(hooks.iter().any(|hook| hook == name), "{version} {name}");
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
     fn exact_26_1_variants_are_selected() -> Result<()> {
         let db = Connection::open_in_memory()?;
         db.execute_batch("CREATE TABLE skins(id TEXT PRIMARY KEY,body TEXT);")?;
@@ -403,8 +429,6 @@ mod tests {
         assert!(jar.by_name("assets/morn/sounds/moon_bounce.ogg").is_err());
         for file in [
             "app/morn/client/Morn.class",
-            "app/morn/hooks/HudMixin.class",
-            "app/morn/hooks/ButtonMixin.class",
             "app/morn/hooks/LandscapeMixin.class",
             "assets/morn/textures/cloth16.png",
             "assets/morn/textures/cloth17.png",

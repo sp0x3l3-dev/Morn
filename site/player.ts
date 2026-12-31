@@ -7,7 +7,7 @@ import { buildLook } from "../src/lib/studioStage"
 import { posePlayer, samplePose } from "../src/lib/skinMotion"
 import { cloth } from "../src/lib/locker"
 
-// Pinned public slim skin of _sp0x3l_ from textures.minecraft.net.
+// Pinned public slim skin of _sp0x3I_ from textures.minecraft.net.
 // PNG SHA-256: 2526fc7355dc3220890bf3acba94e67d5b58d8831c84d5c8aed62ed258b079a9
 const skin = "data:image/png;base64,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"
 
@@ -69,7 +69,7 @@ export async function mount(output: HTMLCanvasElement, frame?: HTMLCanvasElement
     source.src = cloth(index)
     await source.decode()
     if(turn !== ticket) return
-    look.mount([index],"Idle")
+    look.mount([index])
     // The print plane is the only unlit, mapped surface in a Locker cloak.
     player.skin.body.traverse(mesh=>{
       if (mesh instanceof T.Mesh && mesh.material instanceof T.MeshBasicMaterial && mesh.material.map) {

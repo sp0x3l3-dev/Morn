@@ -13,7 +13,7 @@ Existing coin balances remain stored, with no shop or purchases.
 
 The desktop project embeds the same JAR in src-tauri/companion.b64 and src-tauri/companion-part2.b64. With Node 24, Python 3.11+ and JDK 25 installed, run `npm ci`, then `python3 companion/build.py --fetch` to rebuild. Run `npm test` and `npm run build` for the launcher frontend. See the main README for native Tauri requirements.
 
-The Smoke test starts Fabric Knot with the Minecraft client libraries, Fabric Loader and ASM on the classpath. Put the companion and Fabric API in a temporary mods directory. The test simulates early client allocation to exercise class transformation, entry points and registration without opening a window. Controls tests the palette, motion, click targets, badges, older outfit data and cape geometry. Palette renders representative swatches and captures the same hotbar fills used by the mod. The tests do not cover a live graphics device or a specific third-party mod collection.
+The Smoke test starts Fabric Knot with the Minecraft client libraries, Fabric Loader and ASM on the classpath. Put the companion and Fabric API in a temporary mods directory. The test simulates early client allocation to exercise class transformation, entry points and registration without opening a window. Controls tests the palette, motion, click targets, badges, older outfit data and cape geometry. Palette renders world colour swatches. Smoke also checks that Morn leaves the HUD and standard buttons alone. The tests do not cover a live graphics device or a specific third-party mod collection.
 
 
 ## Version ports

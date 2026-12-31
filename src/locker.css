@@ -48,11 +48,6 @@
 .game-appearance .row { align-items:flex-start; gap:12px; padding:4px }
 .game-appearance .row svg { flex-shrink:0; color:var(--active); margin-top:1px }
 .game-appearance .row small { display:block; margin-top:4px; line-height:1.5; color:var(--muted) }
-.game-sample { display:grid; place-items:center; min-height:98px; border-radius:12px; overflow:hidden;
-  background:radial-gradient(ellipse at 18% -30%,#245d66,transparent 70%),radial-gradient(ellipse at 75% 120%,#883056,transparent 70%),#151726 }
-.game-bar { width:83%; max-width:296px; display:flex; gap:3px; padding:4px; border-radius:9px; background:#10131eec; box-shadow:0 6px 16px #0003 }
-.game-bar span { flex:1; aspect-ratio:1; background:#202434; border-radius:5px }
-.game-bar span:nth-child(4) { background:#472439; outline:2px solid #ff699e }
 
 .cosmetic-shop :is(h3,.shop-balance,.shop-shelf span) {
   display:flex; align-items:center; gap:6px; font-variant-numeric:tabular-nums

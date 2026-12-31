@@ -8,6 +8,7 @@ import { fireflyCat } from "./fireflyCat"
 import { paintCapeAtlas } from "./capeAtlas"
 import { capeCurve } from "./studioStage"
 import { Skins } from "../components/Skins"
+import { localCapes } from "./capes"
 import { settingsMatches } from "../components/Tools"
 import { readInvite } from "../components/Friends"
 import { spotifyTrack } from "../components/Music"
@@ -43,6 +44,48 @@ it("loops a resting cat, a leap and a two-paw catch with one winged firefly", ()
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(), isTauri: () => false }))
 
 describe("3D wardrobe", () => {
+  it("shows imports and owned rewards with the active profile's Minecraft capes", () => {
+    const client = new QueryClient()
+    const render = (id: string, official: boolean) => {
+      const capes = official ? [{ id: "pan", alias: "Pan", active: true, url: "pan-url" }] : []
+      client.setQueryData(["accounts"], { accounts: [{ active: true, signedIn: true,
+        profile: { id, name: "Player", skins: [], capes } }] })
+      return renderToStaticMarkup(<QueryClientProvider client={client}><Skins/></QueryClientProvider>)
+    }
+    const collection = { items: [{ id: "i", name: "Northern lights", image: "import-png" }],
+      equipped: "i", creatorEquipped: false, catEquipped: true, liveCape: null, livePet: null }
+    const reward = { owned: true, id: "vidav", points: 0, daily: 10, cost: 300 }
+    client.setQueryData(["morn","customCloaks","a",{}], collection)
+    client.setQueryData(["morn","dailyPoints","a",{}], reward)
+    const html = render("a", true)
+    expect(html).toContain("3 owned")
+    expect(html).toContain("Classic · Northern lights")
+    expect(html).toContain("Pan")
+    expect(html).toContain("VidavAFK × Morn")
+    expect(html).toContain("Remove Morn cape")
+    expect(html).not.toContain("Unlock for")
+    expect(render("b", false)).not.toMatch(/Northern lights|VidavAFK|Pan<\/button>/)
+    client.setQueryData(["morn","dailyPoints","a",{}], { ...reward, owned: false, points: 300 })
+    const locked = render("a", false)
+    expect(locked).toContain("1 owned")
+    expect(locked).toContain("Northern lights")
+    expect(locked).not.toContain("VidavAFK")
+    client.clear()
+  })
+  it("keeps a creator unlock outside all 16 import slots and ignores unrelated live items", () => {
+    const items = Array.from({ length: 16 }, (_, i) => ({ id: String(i), name: "Cape", image: "png" }))
+    const collection = { items, equipped: null, creatorEquipped: true, catEquipped: true,
+      liveCape: null, livePet: null }
+    const reward = { owned: true, id: "vidav", points: 0, daily: 10, cost: 300 }
+    const catalog = [{ id: "live", image: "other", name: "Live", model: null, creator: true }]
+    const options = localCapes(collection, reward, "moon", catalog)
+    expect(options.items).toHaveLength(17)
+    expect(options.worn?.id).toBe("vidav")
+    expect(items).toHaveLength(16)
+    expect(localCapes(collection, { ...reward, owned: false }, "moon").worn).toBeUndefined()
+    expect(localCapes({ ...collection, creatorEquipped: false, liveCape: "live" },
+      reward, "moon", catalog).worn?.name).toBe("Live")
+  })
   it("uses the equipped skin and cape rather than the first saved item", () => {
     const client = new QueryClient()
     const texture = { id: "worn", url: "texture", variant: "SLIM", active: true }

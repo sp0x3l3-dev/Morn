@@ -18,7 +18,7 @@ import zlib
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-VERSION = "0.9.37"
+VERSION = "0.9.38"
 PINNED = {
     "https://maven.fabricmc.net/org/ow2/asm/asm/9.10.1/asm-9.10.1.jar": "ed825d10ab1399c8c0cb669e688cf0c8c82629b4c8399b58352b68e92ca10fcb",
     "https://maven.fabricmc.net/net/fabricmc/sponge-mixin/0.17.5+mixin.0.8.7/sponge-mixin-0.17.5+mixin.0.8.7.jar": "03f0065023bfc3045d71bfb99872451d9ad5a0800a5a0dac34ab8c7d5c134f5d",
@@ -92,7 +92,7 @@ def build(path, game_version="26.3", cp=None, source_files=None, output=None):
         "depends":{"minecraft":game_version,"fabricloader":">=0.20.1" if game_version!="26.3" else ">=0.19.5","fabric-api":"*","java":">=25",
                    "mixinextras":">=0.5.0"}}
     files["morn.mixins.json"]={"required":True,"compatibilityLevel":"JAVA_25","package":"app.morn.hooks",
-        "client":["SkinMixin","WingsMixin","TagMixin","TabMixin","LandscapeMixin","SkyMixin","HudMixin","ButtonMixin"],"injectors":{"defaultRequire":1}}
+        "client":["SkinMixin","WingsMixin","TagMixin","TabMixin","LandscapeMixin","SkyMixin"],"injectors":{"defaultRequire":1}}
     files["assets/morn/textures/white.png"]=white()
     art=HERE/"art"
     if not (art/"cloth17.png").is_file():
