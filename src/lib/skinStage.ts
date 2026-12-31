@@ -1,13 +1,13 @@
 import type { PetModel } from "./engine"
 import { fireflyCat } from "./fireflyCat"
-import { buildLook } from "./studioStage"
-import { closet, retainedItem } from "./locker"
+import { buildLook, type CreatorPrint } from "./studioStage"
+import { closet, goldfishIndex, retainedItem } from "./locker"
 import * as THREE from "three"
 import { createStageLogo } from "./stageLogo"
 import { PlayerObject } from "skinview3d"
 import { loadCapeToCanvas, loadSkinToCanvas } from "skinview-utils"
 import { paintCapeAtlas } from "./capeAtlas"
-import { raisedLayer, moonOpacity, posePlayer, samplePose, tailorCape, type Motion, type Pose } from "./skinMotion"
+import { raisedLayer, posePlayer, samplePose, tailorCape, type Motion, type Pose } from "./skinMotion"
 
 export type ModelClothes = {
   gear?: number[]
@@ -16,7 +16,7 @@ export type ModelClothes = {
   image: string
   variant: "classic" | "slim"
   cape: string | null
-  capeGlow?: string | null
+  creatorPrint?: CreatorPrint | undefined
 }
 export type StageOptions = {
   motion: Motion
@@ -160,23 +160,17 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
   const player = new PlayerObject()
   const look = buildLook(player,request)
   let gear:number[]=[]
+  let creatorPrint: CreatorPrint | undefined
   let pet: ReturnType<typeof fireflyCat> | undefined
   let petModel: PetModel | undefined
   const waveCape = tailorCape(player.cape.cape)
-  // Share the moving vertices and UVs. Only opacity changes per frame.
-  const glow = new THREE.Mesh(player.cape.cape.geometry, new THREE.MeshBasicMaterial({
-    transparent: true, depthWrite: false, toneMapped: false,
-    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
-  }))
-  glow.visible = false
-  player.cape.cape.add(glow)
   player.backEquipment = null
   player.visible = false
   scene.add(logo.mesh, player)
   let options: StageOptions = { motion: "Idle", paused: true, spin: false, reduced: false, layers: true }
   let dead = false, onScreen = true, lost = false
   let frame = 0, previous = 0, clock = 0, yaw = frontAngle, target = yaw
-  let skinKey = "", capeKey = "", glowKey = "", skinVersion = 0, capeVersion = 0
+  let skinKey = "", capeKey = "", skinVersion = 0, capeVersion = 0
   let dragging: { id: number; x: number } | undefined
   const pose = samplePose("Idle", 0)
   const fields = Object.keys(pose) as (keyof Pose)[]
@@ -200,10 +194,9 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
     if (!turning || dragging || options.reduced || options.paused) yaw = target
     else yaw += (target - yaw) * (1 - Math.exp(-delta * 10))
     posePlayer(player, pose, yaw)
-    look.pose(clock,pose)
+    look.pose(clock,pose,options.reduced)
     if (pet?.root.visible) pet.pose(options.reduced ? 0 : clock)
     if (player.cape.visible) waveCape(clock, pose.cape)
-    if (glow.visible) glow.material.opacity = moonOpacity(clock, options.reduced)
     logo.pose(clock)
     arcs.rotation.y = -clock * 0.32
     dust.rotation.y = clock * 0.036
@@ -220,7 +213,7 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
     const w = canvas.clientWidth, h = canvas.clientHeight
     if (!w || !h) return
     camera.aspect = w / h
-    camera.zoom = Math.min(1, camera.aspect / 0.72)
+    camera.zoom = Math.min(1, camera.aspect / (gear.includes(goldfishIndex) ? 0.82 : 0.72))
     camera.updateProjectionMatrix()
     logo.fit(camera, h)
     renderer.setSize(w, h, false)
@@ -232,7 +225,7 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
     look.reset()
     for (const mesh of raised.splice(0)) { mesh.removeFromParent(); mesh.geometry.dispose() }
     player.skin.setOuterLayerVisible(true)
-    look.mount(gear)
+    look.mount(gear,creatorPrint)
     const texture = player.skin.map?.image
     if (!options.layers || !(texture instanceof HTMLCanvasElement)) return
     const pixels = texture.getContext("2d")?.getImageData(0, 0, 64, 64).data
@@ -252,7 +245,8 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
 
   function mount(clothes: ModelClothes | null) {
     gear=(clothes?.gear??[]).filter(retainedItem)
-    look.mount(gear)
+    creatorPrint=clothes?.creatorPrint
+    look.mount(gear,creatorPrint)
     const model = clothes?.petModel ?? undefined
     if (pet && model !== petModel) {
       pet.root.removeFromParent()
@@ -269,10 +263,10 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
     if (pet) pet.root.visible = !!clothes?.cat
     camera.position.set(0, clothes?.cat ? 13 : 11, clothes?.cat ? 96 : 84)
     camera.lookAt(0, clothes?.cat ? 1.35 : -1.65, 0)
-    logo.mesh.material.color.setHex(gear.length>0?0x492c47:0xbb8da5)
+    logo.mesh.material.color.setHex(creatorPrint||gear.length>0?0x492c47:0xbb8da5)
     resize()
     request()
-    const skin = clothes?.image ?? "", cape = gear.some(i=>closet[i]?.slot==="back") ? "" : clothes?.cape ?? ""
+    const skin = clothes?.image ?? "", cape = creatorPrint || gear.some(i=>closet[i]?.slot==="back") ? "" : clothes?.cape ?? ""
     const key = (clothes?.variant ?? "") + skin
     if (key !== skinKey) {
       skinKey = key
@@ -292,27 +286,13 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
         if (!dead && ticket === skinVersion) problem("The skin could not be displayed. Try refreshing the profile.")
       })
     }
-    const light = cape ? clothes?.capeGlow ?? "" : ""
-    if (cape !== capeKey || light !== glowKey) {
+    if (cape !== capeKey) {
       capeKey = cape
-      glowKey = light
-      glow.visible = false
-      glow.material.map?.dispose()
-      glow.material.map = null
       const ticket = ++capeVersion
       player.backEquipment = null
       player.cape.map?.dispose()
       player.cape.map = null
       request()
-      if (light) void readTexture(light, true).then(texture => {
-        if (dead || ticket !== capeVersion) { texture.dispose(); return }
-        glow.material.map = texture
-        glow.material.needsUpdate = true
-        glow.visible = true
-        request()
-      }).catch(() => {
-        if (!dead && ticket === capeVersion) problem("The cape glow could not be displayed.")
-      })
       if (cape) void readTexture(cape, true).then(texture => {
         if (dead || ticket !== capeVersion) { texture.dispose(); return }
         player.cape.map = texture
@@ -374,7 +354,7 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
       const changed = next.layers !== options.layers
       options = next
       if (changed) updateLayers()
-      else look.mount(gear)
+      else look.mount(gear,creatorPrint)
       request()
     },
     face(back: boolean) {
@@ -391,7 +371,6 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
       visible.disconnect()
       player.skin.map?.dispose()
       player.cape.map?.dispose()
-      glow.material.map?.dispose()
       const materials = new Set<THREE.Material>()
       const geometry = new Set<THREE.BufferGeometry>()
       scene.traverse(obj => {

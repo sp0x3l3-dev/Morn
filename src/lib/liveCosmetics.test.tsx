@@ -1,5 +1,7 @@
 import { expect, it } from "vitest"
 import { renderToStaticMarkup } from "react-dom/server"
+import { Cosmetics } from "../components/Cosmetics"
+import { emptyFit } from "./locker"
 import { LiveShelf } from "../components/LiveShelf"
 import { fireflyCat } from "./fireflyCat"
 import { Group } from "three"
@@ -27,4 +29,19 @@ it("loads the supplied pet tracks independently of the built-in pet", () => {
   pet.pose(0.25)
   expect(pet.root.children).toHaveLength(1)
   expect(pet.root.children[0]?.name).toBe("live")
+})
+
+it("lists regular pets with Goldfish and keeps creator items out of the regular grid", () => {
+  const extras = {
+    items:[pet,{...pet,id:"special",creator:true,name:"Exclusive pet"}],
+    selected:pet.id, pick:()=>{}, toggle:()=>{}, equipped:()=>true, signedIn:true, disabled:false,
+  }
+  const html=renderToStaticMarkup(<Cosmetics fit={emptyFit} owner={false} chosen={-1} choose={()=>{}}
+    save={()=>{}} blocked={false} enabled={true} extras={extras}/>)
+  expect(html).toContain("Pets<small>2</small>")
+  expect(html).toContain("Goldfish")
+  expect(html).toContain("Moon")
+  expect(html).toContain("Unequip")
+  expect(html).not.toContain("Exclusive pet")
+  expect(html).not.toContain("Live items")
 })

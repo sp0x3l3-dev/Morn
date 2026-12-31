@@ -49,7 +49,7 @@ export function CreatorCapes({ signedIn, rewards, equipped, catEquipped, toggleC
         <img src={cat} alt="" width="56" height="56"/>Preview cat
       </button>
     </div>
-    <p>One unlock includes the cape and the cat. The black cat sits on your head and bats at fireflies.</p>
+    <p>One unlock includes the cape and the cat. The black cat naps on your head and leaps up to catch a firefly.</p>
     <small>The crescent glows at night in the Overworld. Wear an Elytra to see the design on both wings.</small>
     {!signedIn && <>
       <p>Sign in with your Minecraft profile to earn coins each day you open Morn.</p>

@@ -14,8 +14,8 @@ type Props = {
 export function LiveShelf({items, selected, equipped, signedIn, disabled, pick, toggle}: Props) {
   if (!items.length) return null
   const current = items.find(item => item.id === selected)
-  return <section className="box stack" aria-label="Live items">
-    <div className="row"><h3 className="grow">Live items</h3><small>Free · {items.length}</small></div>
+  return <section className="box stack" aria-label="Creator items">
+    <div className="row"><h3 className="grow">Creator items</h3><small>Free · {items.length}</small></div>
     <div className="locker-tiles">
       {items.map(item => <button key={item.id} aria-pressed={current === item} onClick={() => pick(item)}>
         <img className="locker-thumb" style={{objectFit:"contain"}} src={item.image} alt=""/>

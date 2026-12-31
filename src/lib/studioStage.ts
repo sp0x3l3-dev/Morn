@@ -5,7 +5,10 @@ import { cloth, closet, retainedItem } from "./locker"
 import { sculptGeometry, sculptKind } from "./cosmeticGeometry"
 import { licensedItems, licensedGeometry } from "./licensedModels"
 import type { Pose } from "./skinMotion"
-import { capeDepth } from "./skinMotion"
+import { capeDepth, moonOpacity } from "./skinMotion"
+import { swimmingGoldfish } from "./goldfishMotion"
+
+export type CreatorPrint = { image: string; glow: string }
 
 type Model=typeof closet[number]
 type Box=[number,number,number,number,number,number,number,number,number]
@@ -37,7 +40,7 @@ function bendCloth(geometry:T.BufferGeometry,depth:number){
   }
 }
 export function buildLook(player:PlayerObject, redraw:()=>void) {
-  const roots:T.Group[]=[], sheets:T.Texture[]=[], moves:((t:number,p:Pose)=>void)[]=[]
+  const roots:T.Group[]=[], sheets:T.Texture[]=[], moves:((t:number,p:Pose,reduced:boolean)=>void)[]=[]
   let key=""
   function clear(){
     for(const obj of roots){
@@ -53,7 +56,7 @@ export function buildLook(player:PlayerObject, redraw:()=>void) {
     roots.length=sheets.length=moves.length=0
     key=""
   }
-  function add(model:Model,index:number){
+  function add(model:Model,index:number,creator?:CreatorPrint){
     const root=new T.Group()
     roots.push(root)
     if(model.bone==="head")player.skin.head.add(root)
@@ -71,6 +74,10 @@ export function buildLook(player:PlayerObject, redraw:()=>void) {
         const mesh=new T.Mesh(licensedGeometry(licensed),material())
         mesh.position.set(licensed.center[0]!,licensed.center[1]!,-licensed.center[2]!)
         root.add(mesh)
+        if(licensed.motion==="swim"){
+          const swim=swimmingGoldfish(mesh)
+          moves.push((t,_pose,reduced)=>swim(reduced?0:t))
+        }
         if(licensed.motion==="bob")moves.push(t=>mesh.position.y=licensed.center[1]!+.83*Math.sin(t*1.8))
       }
       if(licensed.motion!=="suit")return
@@ -80,7 +87,7 @@ export function buildLook(player:PlayerObject, redraw:()=>void) {
       if(licensed?.motion==="suit"&&channel===10)continue
       if(model.group==="Cloaks"){
         root.position.z=-3.36
-        const map=pattern>=0?new T.TextureLoader().load(cloth(pattern),redraw):null
+        const map=pattern>=0?new T.TextureLoader().load(creator?.image??cloth(pattern),redraw):null
         if(map){
           map.colorSpace=T.SRGBColorSpace;map.magFilter=T.NearestFilter
           map.minFilter=T.LinearFilter;map.generateMipmaps=false
@@ -92,6 +99,17 @@ export function buildLook(player:PlayerObject, redraw:()=>void) {
         const lining=bendCloth(body,0),outer=bendCloth(print,-capeDepth/2-.006)
         root.add(new T.Mesh(body,new T.MeshStandardMaterial({color:rgb,roughness:.86})))
         root.add(new T.Mesh(print,new T.MeshBasicMaterial({map,color:map?0xffffff:rgb})))
+        if(creator){
+          // Only the artwork differs. Share the outer surface, including its bends.
+          const mask=new T.TextureLoader().load(creator.glow,redraw)
+          mask.colorSpace=T.SRGBColorSpace;mask.magFilter=T.NearestFilter
+          mask.minFilter=T.LinearFilter;mask.generateMipmaps=false
+          sheets.push(mask)
+          const glow=new T.MeshBasicMaterial({map:mask,transparent:true,depthWrite:false,
+            toneMapped:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
+          root.add(new T.Mesh(print,glow))
+          moves.push((t,_pose,reduced)=>{glow.opacity=moonOpacity(t,reduced)})
+        }
         moves.push((t,p)=>{
           if(map&&pattern>=5)map.offset.y=(15-Math.floor(t*10)%16)/16
           const rows=capeCurve(t,Math.max((p.cape-.25)*1.7,Math.abs(p.leftStep-p.rightStep),.6*Math.abs(p.legX)))
@@ -150,13 +168,18 @@ export function buildLook(player:PlayerObject, redraw:()=>void) {
     reset(){
       clear()
     },
-    mount(gear:number[]){
-      const next=JSON.stringify(gear)
+    mount(gear:number[],creator?:CreatorPrint){
+      const next=JSON.stringify([gear,creator])
       if(next===key)return
       clear()
       key=next
-      for(const i of gear)if(retainedItem(i)&&closet[i])add(closet[i]!,i)
+      // Use the standard 10 × 16 cloak as the template. Never stack two back items.
+      if(creator)add(closet[0]!,0,creator)
+      for(const i of gear){
+        const item=closet[i]
+        if(retainedItem(i)&&item&&!(creator&&item.slot==="back"))add(item,i)
+      }
     },
-    pose(t:number,p:Pose){moves.forEach(fn=>fn(t,p))}
+    pose(t:number,p:Pose,reduced=false){moves.forEach(fn=>fn(t,p,reduced))}
   }
 }

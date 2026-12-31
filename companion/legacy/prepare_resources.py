@@ -15,7 +15,7 @@ with zipfile.ZipFile(io.BytesIO(raw)) as src:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(src.read(entry))
     mod = json.loads(src.read("fabric.mod.json"))
-    mod["version"] = "0.9.36-12111"
+    mod["version"] = "0.9.37-12111"
     mod["depends"].update(minecraft="1.21.11", fabricloader=">=0.18.4", java=">=21")
     mixins = json.loads(src.read("morn.mixins.json"))
     mixins["compatibilityLevel"] = "JAVA_21"
@@ -29,7 +29,8 @@ with zipfile.ZipFile(io.BytesIO(raw)) as src:
 catalog = dest / "assets/morn/locker.json"
 catalog.write_bytes((root / "companion/locker.json").read_bytes())
 models = dest / "assets/morn/licensed-items.json"
-model_data = json.loads(models.read_text(encoding="utf-8"))
+model_data = json.loads((root / "companion/licensed-items.json").read_bytes())
+model_data["36"].pop("thumb")
 models.write_text(json.dumps({"36": model_data["36"]}), encoding="utf-8")
 lang = dest / "assets/morn/lang/en_us.json"
 labels = json.loads(lang.read_text(encoding="utf-8"))

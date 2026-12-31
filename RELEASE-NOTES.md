@@ -1,3 +1,12 @@
+## Morn 0.9.37 Preview - December 31, 2026
+
+**Changed**
+- Find all four regular cat coats beside Goldfish under **Cloaks & pets → Pets**. They wake up, leap to catch a winged firefly and curl back down.
+- Your Goldfish now swims through the air beside you, turning and flicking its tail in the Locker and in game.
+
+**Fixed**
+- The Locker now shows the same size and movement when you switch between cloak designs.
+
 ## Morn 0.9.36 Preview - December 31, 2026
 
 **Changed**

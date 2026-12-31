@@ -3,7 +3,7 @@ import { Check, RotateCcw, Search } from "lucide-react"
 import { closet, cloth, bannerIndex, ownsItem } from "../lib/locker"
 import { sculptKind } from "../lib/cosmeticGeometry"
 import { licensedItems } from "../lib/licensedModels"
-import type { Fit } from "../lib/engine"
+import type { Fit, LiveItem } from "../lib/engine"
 
 const groups=["All items","Cloaks","Pets"]
 type Box=[number,number,number,number,number,number,number,number,number]
@@ -45,15 +45,32 @@ export function Thumbnail({index}:{index:number}){
   </svg>
 }
 
-export function Cosmetics({fit,owner,chosen,choose,save,blocked,enabled}:{
+type Extras = {
+  items: LiveItem[]
+  selected: string
+  equipped: (item:LiveItem)=>boolean
+  pick: (item:LiveItem|null)=>void
+  toggle: ()=>void
+  signedIn: boolean
+  disabled: boolean
+}
+
+export function Cosmetics({fit,owner,chosen,choose,save,blocked,enabled,extras}:{
+  extras?: Extras
   fit:Fit;owner:boolean;chosen:number;choose:(n:number)=>void;save:()=>void;blocked:boolean;enabled:boolean
 }){
   const [group,category]=useState(groups[0]!)
   const [term,search]=useState("")
   const [sort,order]=useState(false)
   const current=closet[chosen]
-  const available=closet.map((item,i)=>({...item,i})).filter(m=>ownsItem(m.i,owner))
-  if(owner){const index=available.findIndex(m=>m.i===bannerIndex);if(index>=0)available.unshift(...available.splice(index,1))}
+  const builtIn=closet.map((item,i)=>({...item,i})).filter(m=>ownsItem(m.i,owner))
+  if(owner){const index=builtIn.findIndex(m=>m.i===bannerIndex);if(index>=0)builtIn.unshift(...builtIn.splice(index,1))}
+  // Preserve the two storage formats: instance IDs for built-ins, profile UUIDs for downloaded items.
+  const regular=(extras?.items??[]).filter(item=>!item.creator)
+  const selected=regular.find(item=>item.id===extras?.selected)
+  const available=[...builtIn,...regular.map(item=>({
+    name:item.name,slot:item.model?"pet":"back",group:item.model?"Pets":"Cloaks",item,
+  }))]
   const filtered=available.filter(m=>(group===groups[0]||m.group===group)
     &&(m.name+" "+m.slot).toLowerCase().includes(term.trim().toLowerCase()))
   if(sort)filtered.sort((a,b)=>a.name.localeCompare(b.name))
@@ -68,19 +85,36 @@ export function Cosmetics({fit,owner,chosen,choose,save,blocked,enabled}:{
         <button className="soft" aria-pressed={sort} onClick={()=>order(!sort)}>A–Z</button>
       </div>
       <div className="locker-tiles">
-        {filtered.map(({name,i})=><button key={i} aria-pressed={chosen===i} title={name} onClick={()=>choose(i)}>
-          <Thumbnail index={i}/><span>{name}</span>
-          {fit.gear.includes(i)&&<i aria-label="Equipped"><Check size={12}/></i>}
-        </button>)}
+        {filtered.map(entry=>{
+          if("item" in entry){
+            const {item}=entry
+            return <button key={item.id} aria-pressed={selected===item} title={item.name} onClick={()=>extras?.pick(item)}>
+              <img className="locker-thumb" style={{objectFit:"contain"}} src={item.image} alt=""/>
+              <span>{item.name}</span>
+              {extras?.equipped(item)&&<i aria-label="Equipped"><Check size={12}/></i>}
+            </button>
+          }
+          const {name,i}=entry
+          return <button key={i} aria-pressed={chosen===i} title={name} onClick={()=>choose(i)}>
+            <Thumbnail index={i}/><span>{name}</span>
+            {fit.gear.includes(i)&&<i aria-label="Equipped"><Check size={12}/></i>}
+          </button>
+        })}
         {!filtered.length&&<small>No matching items</small>}
       </div>
-      {current?<div className="stack">
+      {selected&&extras?<div className="stack">
+        <div className="section-line"><b>{selected.name}</b>
+          <button className="back" onClick={()=>extras.pick(null)}><RotateCcw size={14}/> Reset preview</button></div>
+        <button className="primary" disabled={extras.signedIn&&extras.disabled} onClick={extras.toggle}>
+          {!extras.signedIn?"Sign in to equip":extras.equipped(selected)?"Unequip":"Equip"}
+        </button>
+      </div>:current?<div className="stack">
         <div className="section-line"><b>{current.name}</b>
           <button className="back" onClick={()=>choose(-1)}><RotateCcw size={14}/> Reset preview</button></div>
         {chosen===bannerIndex&&<small>Owner banner · Glowing crown on lavender fabric. Unequip to restore your previous back item.</small>}
         <button className="primary" disabled={blocked} onClick={save}>{wearing?"Unequip":"Equip"}</button>
       </div>:<small>Pick an item to try it on. Drag the model to rotate.</small>}
-      <small>{enabled?"Local to this instance. The companion loads changes at launch.":"Enable Morn Companion under In game to wear these items in supported Fabric versions."}</small>
+      <small>{selected?"Saved to this profile. Morn Companion loads it next time you start Minecraft.":enabled?"Local to this instance. The companion loads changes at launch.":"Enable Morn Companion under In game to wear these items in supported Fabric versions."}</small>
     </section>
   </div>
 }

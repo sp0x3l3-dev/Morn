@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest"
-import { Texture, TextureLoader } from "three"
+import { Mesh, Texture, TextureLoader } from "three"
 import { PlayerObject } from "skinview3d/libs/model.js"
 import { displayedGear, equipItem, ownsBanner, ownsItem, bannerIndex, closet, emptyFit, chooseItem, retainedItem } from "./locker"
 import { samplePose } from "./skinMotion"
@@ -45,4 +45,26 @@ describe("Cloaks and goldfish",()=>{
       texture.mockRestore()
     }
   })
+})
+
+it("uses one standard cloak with the same cut, anchor, lining and motion for the moon print",()=>{
+  const texture=vi.spyOn(TextureLoader.prototype,"load").mockImplementation(()=>new Texture())
+  const player=new PlayerObject()
+  const look=buildLook(player,()=>{})
+  const capture=(creator:boolean)=>{
+    look.mount([0],creator?{image:"cape",glow:"moon"}:undefined)
+    const root=player.skin.body.children.at(-1)!
+    const [lining,print,glow]=root.children as Mesh[]
+    expect(root.children).toHaveLength(creator?3:2)
+    if(creator)expect(glow!.geometry).toBe(print!.geometry)
+    return ["Idle","Walk"].flatMap(mode=>[0,.75,2].map(t=>{
+      look.pose(t,samplePose(mode==="Walk"?"Walk":"Idle",t))
+      return [root.position.toArray(), ...[lining!,print!].map(m=>Array.from(m.geometry.getAttribute("position").array))]
+    }))
+  }
+  try {
+    const regular=capture(false)
+    expect(capture(true)).toEqual(regular)
+    expect(capture(false)).toEqual(regular)
+  } finally { look.reset();texture.mockRestore() }
 })

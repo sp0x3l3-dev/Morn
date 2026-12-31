@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { renderToStaticMarkup } from "react-dom/server"
 import { PlayerObject } from "skinview3d/libs/model.js"
-import type { Mesh } from "three"
+import { Vector3, type Mesh } from "three"
 import { capeDepth, motions, posePlayer, raisedLayer, samplePose, tailorCape } from "./skinMotion"
 import { fireflyCat } from "./fireflyCat"
 import { paintCapeAtlas } from "./capeAtlas"
@@ -12,19 +12,32 @@ import { settingsMatches } from "../components/Tools"
 import { readInvite } from "../components/Friends"
 import { spotifyTrack } from "../components/Music"
 
-it("anchors one seated pet and loops the swat and both fireflies", () => {
+it("loops a resting cat, a leap and a two-paw catch with one winged firefly", () => {
   const { head } = new PlayerObject().skin
   const cat = fireflyCat(head)
   expect(cat.root.parent).toBe(head)
-  for (const name of ["paw 1", "head", "firefly 0", "firefly 1"]) {
-    const part = cat.root.getObjectByName(name)!
-    cat.pose(0)
-    const start = part.matrix.clone()
-    cat.pose(2.125)
-    expect(part.matrix.equals(start)).toBe(false)
-    cat.pose(6)
-    expect(part.matrix.equals(start)).toBe(true)
+  const matrix = (name:string) => cat.root.getObjectByName(name)!.matrix
+  const y = (name:string) => new Vector3().setFromMatrixPosition(matrix(name)).y
+  cat.pose(0)
+  const start = cat.root.children.map(part => part.matrix.clone())
+  const rest = y("head")
+  cat.pose(2.125)
+  const standing = y("head")
+  expect(standing-rest).toBeGreaterThan(2)
+  expect(matrix("wing 1").equals(matrix("wing -1"))).toBe(false)
+  expect(matrix("lantern").determinant()).toBeGreaterThan(.1)
+  cat.pose(3.375)
+  expect(y("head")-standing).toBeGreaterThan(1.9)
+  expect(y("hind 1")).toBeGreaterThan(2)
+  const bug = new Vector3().setFromMatrixPosition(matrix("firefly"))
+  for (const name of ["paw 1","paw -1"]) {
+    const paw = new Vector3(0,-1.19,0).applyMatrix4(matrix(name))
+    expect(paw.distanceTo(bug)).toBeLessThan(.65)
   }
+  cat.pose(4.5)
+  expect(matrix("firefly").determinant()).toBe(0)
+  cat.pose(6)
+  cat.root.children.forEach((part,i)=>expect(part.matrix.equals(start[i]!)).toBe(true))
 })
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(), isTauri: () => false }))
