@@ -24,6 +24,7 @@ on:
       - 'src/lib/engine.ts'
       - 'src/lib/store.ts'
       - 'src-tauri/src/engine/creator.rs'
+      - 'src-tauri/src/engine/companion.rs'
       - 'src/lib/fireflyCat.ts'
       - 'scripts/firefly-cat.mjs'
       - 'scripts/cat-coats.mjs'
