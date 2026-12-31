@@ -85,21 +85,26 @@ def sources(version):
         original[path.name] = path
     return sorted(original.values())
 
-def smoke(folder, package, version):
+def smoke(folder, package, version, extra_mods=None):
+    extra_mods = extra_mods or {}
     # Fabric's runtime also needs the ASM modules not used by javac.
     for module in ("asm-tree", "asm-commons", "asm-util", "asm-analysis"):
         name = f"{module}-9.10.1.jar"
         url = f"https://maven.fabricmc.net/org/ow2/asm/{module}/9.10.1/{name}"
+        if (folder / name).is_file():
+            continue
         digest = read(url + ".sha1").decode().strip()
         download(folder, url, digest, name)
     runtime = [*folder.glob("mc-*.jar"), *folder.glob("dep-*.jar"), *folder.glob("asm-*.jar")]
     cp = os.pathsep.join(map(str, runtime))
-    run = folder / "smoke"
+    run = folder / ("smoke" + "".join("-" + key for key in extra_mods))
     run.mkdir()
     mods = run / "mods"
     mods.mkdir()
     shutil.copyfile(package, mods / "morn-companion.jar")
     shutil.copyfile(folder / "fabric-api.jar", mods / "fabric-api.jar")
+    for key, path in extra_mods.items():
+        shutil.copyfile(path, mods / (key + ".jar"))
     tests = run / "tests"
     tests.mkdir()
     subprocess.run(["javac", "--release", "25", "-cp", cp, "-d", str(tests),
@@ -107,7 +112,7 @@ def smoke(folder, package, version):
     client = next(folder.glob("mc-0-*.jar"))
     subprocess.run(["java", "-cp", cp + os.pathsep + str(tests),
                     "-Dfabric.gameJarPath=" + str(client), "-Dfabric.development=false",
-                    "Smoke", "26.1" if version.startswith("26.1") else version], cwd=run, check=True)
+                    "Smoke", "26.1" if version.startswith("26.1") else version, *extra_mods], cwd=run, check=True)
 
 def check(version, package=None):
     with tempfile.TemporaryDirectory(prefix="morn-compat-") as temp:
