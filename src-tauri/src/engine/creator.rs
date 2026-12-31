@@ -85,6 +85,25 @@ mod tests {
     use super::*;
 
     #[test]
+    fn owner_access_follows_the_verified_profile_and_preserves_purchases() -> Result<()> {
+        let db = Connection::open_in_memory()?;
+        db.execute_batch(SCHEMA)?;
+        let current = "3394d324-e640-4501-8768-65da3bba284e";
+        let previous = "ee9f25a8-443d-46ab-893e-7906168659fe";
+        assert_eq!(balance(&db, current)?, (0, true));
+        assert_eq!(unlock(&db, current)?["points"], 0);
+        assert_eq!(balance(&db, previous)?, (0, false));
+        assert!(unlock(&db, previous).is_err());
+        assert!(owns(&db, "_sp0x3I_").is_err());
+        db.execute(
+            "INSERT INTO creator_rewards(profile, last_day, points, vidavafk) VALUES (?1, 7, 20, 1)",
+            [previous],
+        )?;
+        assert_eq!(balance(&db, previous)?, (20, true));
+        Ok(())
+    }
+
+    #[test]
     fn included_accounts_keep_their_coins_and_prior_purchases_still_work() -> Result<()> {
         let db = Connection::open_in_memory()?;
         db.execute_batch(SCHEMA)?;

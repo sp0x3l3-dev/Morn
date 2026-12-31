@@ -1,3 +1,8 @@
+## Morn 0.9.38 Preview - December 31, 2026
+
+**Fixed**
+- The launcher and in-game Locker now recognise the same Minecraft account as Morn’s owner.
+
 ## Morn 0.9.37 Preview - December 31, 2026
 
 **Changed**

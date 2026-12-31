@@ -60,7 +60,7 @@ function locker() {
   function choose(n) {
     current = (n+cloaks.length)%cloaks.length
     flat.src=texture(current)
-    figure.setAttribute("aria-label",cloaks[current]+" on _sp0x3l_. Drag or use the arrow keys to rotate.")
+    figure.setAttribute("aria-label",cloaks[current]+" on _sp0x3I_. Drag or use the arrow keys to rotate.")
     caption.textContent=cloaks[current]
     for (const link of document.querySelectorAll(".hero .secondary,.feature.cape")) {
       link.href=current ? "cape-studio?cloak="+current : "cape-studio"

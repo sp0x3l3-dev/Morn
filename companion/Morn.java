@@ -71,7 +71,7 @@ public final class Morn implements ClientModInitializer {
     }
 
     private static void load(Minecraft mc) {
-        creator = UUID.fromString("ee9f25a8-443d-46ab-893e-7906168659fe").equals(mc.getUser().getProfileId());
+        creator = UUID.fromString("3394d324-e640-4501-8768-65da3bba284e").equals(mc.getUser().getProfileId());
         save = FabricLoader.getInstance().getConfigDir().resolve("morn").resolve(mc.getUser().getProfileId()+".json");
         if (Files.isRegularFile(save)) {
             try { wallet = JSON.fromJson(Files.readString(save), Wallet.class); }
