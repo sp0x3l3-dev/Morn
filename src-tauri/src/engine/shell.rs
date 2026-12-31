@@ -118,6 +118,12 @@ pub fn open_channel() -> Result<(), String> {
 }
 
 #[tauri::command]
+pub fn open_donation() -> Result<(), String> {
+    open::that("https://sp0x3l3-dev.github.io/Morn/donate/")
+        .map_err(|_| "Could not open Morn’s donation page in your browser.".into())
+}
+
+#[tauri::command]
 pub fn open_support() -> Result<(), String> {
     let repo = option_env!("MORN_REPOSITORY")
         .ok_or("This build is not connected to a GitHub repository.")?;

@@ -283,7 +283,7 @@ export function settingsMatches(input: string) {
     Display: "theme dark light brightness night yellow warm eye comfort tint color colour",
     Minecraft: "game defaults ram memory mb java executable temurin extra jvm arguments flags backups world instance",
     Launcher: "archive archived restore instances folder files location directory proxy downloads network language date formatting reduce reduced motion animations desktop notifications system tray closing discord presence cloud backup recovery restore onedrive instance",
-    About: "app version software update updates check download support report bug github official mojang microsoft copyright made by sp0x3l youtube channel sp0x3lmc",
+    About: "app version software update updates check download support donate donation ko-fi report bug github official mojang microsoft copyright made by sp0x3l youtube channel sp0x3lmc",
   }
   return Object.entries(keywords).filter(([key, words]) =>
     input.trim().toLowerCase().split(/\s+/).every(word => (key.toLowerCase() + " " + words).includes(word))
@@ -449,6 +449,9 @@ export function Settings({ data }: { data: Dashboard }) {
                 <Play fill="currentColor"/>YouTube · @sp0x3lMC
               </button>
             </section>
+            <button className="soft" onClick={() => void invoke("open_donation").catch(e => notify(String(e)))}>
+              Support Morn · Optional donation
+            </button>
             {data.support && (
               <button
                 className="soft"
