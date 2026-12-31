@@ -1,3 +1,4 @@
+import type { CreatorBalance } from "./engine"
 import { QueryClient } from "@tanstack/react-query"
 import { renderToStaticMarkup } from "react-dom/server"
 import { expect, it } from "vitest"
@@ -8,14 +9,14 @@ const reward = { id: "bundle", points: 10, daily: 10, cost: 300, credited: true,
 it("shows each credit once and never grants coins from a popup", () => {
   const client = new QueryClient()
   const key = ["morn", "dailyPoints", "A", {}]
-  const data = client.setQueryData(key, reward)
+  const data = client.setQueryData<CreatorBalance>(key, reward)
   expect(consumeCredit(client, "B", data)).toBe(false)
   expect(consumeCredit(client, "", data)).toBe(false)
   expect(consumeCredit(client, "A", data)).toBe(true)
   expect(consumeCredit(client, "A", data)).toBe(false)
-  expect(client.getQueryData(key)).toEqual({ ...reward, credited: false })
-  expect(consumeCredit(client, "A", client.getQueryData(key))).toBe(false)
-  const next = client.setQueryData(key, { ...reward, points: 20 })
+  expect(client.getQueryData<CreatorBalance>(key)).toEqual({ ...reward, credited: false })
+  expect(consumeCredit(client, "A", client.getQueryData<CreatorBalance>(key))).toBe(false)
+  const next = client.setQueryData<CreatorBalance>(key, { ...reward, points: 20 })
   expect(consumeCredit(client, "A", next)).toBe(true)
   client.clear()
 })
