@@ -69,7 +69,7 @@ export async function mount(output: HTMLCanvasElement, frame?: HTMLCanvasElement
     source.src = cloth(index)
     await source.decode()
     if(turn !== ticket) return
-    look.mount([index],"Idle")
+    look.mount([index])
     // The print plane is the only unlit, mapped surface in a Locker cloak.
     player.skin.body.traverse(mesh=>{
       if (mesh instanceof T.Mesh && mesh.material instanceof T.MeshBasicMaterial && mesh.material.map) {

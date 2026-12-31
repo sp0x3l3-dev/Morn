@@ -5,6 +5,7 @@ import { createServer } from "node:http"
 import { join, extname, resolve } from "node:path"
 
 const root=resolve("_site")
+const missing=[]
 const server=createServer(async(req,res)=>{
   try{
     let path=decodeURIComponent(new URL(req.url,"http://localhost").pathname)
@@ -12,9 +13,15 @@ const server=createServer(async(req,res)=>{
     const file=resolve(root,"."+path)
     if(!file.startsWith(root+"/"))throw Error("Invalid path")
     const type={".html":"text/html",".js":"text/javascript",".css":"text/css",".png":"image/png",".woff2":"font/woff2",".svg":"image/svg+xml"}[extname(file)]
+    const content=await readFile(file)
     res.writeHead(200,{"Content-Type":type||"application/octet-stream"})
-    res.end(await readFile(file))
-  }catch{res.writeHead(404);res.end()}
+    res.end(content)
+  }catch{
+    missing.push(req.url)
+    console.error("Missing site asset",req.url)
+    res.writeHead(404)
+    res.end()
+  }
 })
 await new Promise(r=>server.listen(0,"127.0.0.1",r))
 const browser=await chromium.launch({headless:true,args:["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"]})
@@ -121,5 +128,6 @@ try{
  assert.equal(await page.locator("#stage").evaluate(el=>el.scrollWidth>el.clientWidth),true)
  await page.screenshot({path:"cape-smoke/mobile.png",fullPage:true})
  assert.deepEqual(errors,[])
+ assert.deepEqual(missing,[])
  console.log("Cape Studio browser smoke: pixel stamp, lines, Shift snap, undo/redo, grid, zoom, skin lookup, error/reset, PNG and mobile passed.")
 }catch(e){throw e}finally{await browser.close();await new Promise(r=>server.close(r))}
