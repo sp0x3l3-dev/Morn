@@ -262,7 +262,8 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
     if (clothes?.cat && !pet) pet = fireflyCat(player.skin.head, model)
     if (pet) pet.root.visible = !!clothes?.cat
     camera.position.set(0, clothes?.cat ? 13 : 11, clothes?.cat ? 96 : 84)
-    camera.lookAt(0, clothes?.cat ? 1.35 : -1.65, 0)
+    // Leave room above the ears at the peak of the firefly jump.
+    camera.lookAt(0, clothes?.cat ? 3.25 : -1.65, 0)
     logo.mesh.material.color.setHex(creatorPrint||gear.length>0?0x492c47:0xbb8da5)
     resize()
     request()

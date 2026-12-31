@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { renderToStaticMarkup } from "react-dom/server"
 import { PlayerObject } from "skinview3d/libs/model.js"
-import { Vector3, type Mesh } from "three"
+import { Color, Vector3, type Mesh } from "three"
 import { capeDepth, motions, posePlayer, raisedLayer, samplePose, tailorCape } from "./skinMotion"
 import { fireflyCat } from "./fireflyCat"
 import { paintCapeAtlas } from "./capeAtlas"
@@ -39,6 +39,49 @@ it("loops a resting cat, a leap and a two-paw catch with one winged firefly", ()
   expect(matrix("firefly").determinant()).toBe(0)
   cat.pose(6)
   cat.root.children.forEach((part,i)=>expect(part.matrix.equals(start[i]!)).toBe(true))
+})
+
+it("gives Vidav's larger cat two green eyes and a back-paw launch with a front-paw landing", () => {
+  const cat = fireflyCat(new PlayerObject().skin.head)
+  const mesh = (name: string) => cat.root.getObjectByName(name) as Mesh
+  const point = new Vector3()
+  const bottom = (name: string) => {
+    const part = mesh(name)
+    const positions = part.geometry.getAttribute("position")
+    let low = Infinity
+    for (let i = 0; i < positions.count; i++)
+      low = Math.min(low, point.fromBufferAttribute(positions, i).applyMatrix4(part.matrix).y)
+    return low
+  }
+  cat.pose(2)
+  expect(point.setFromMatrixColumn(mesh("head").matrix, 0).length()).toBeCloseTo(1.25, 2)
+  for (const eye of ["left eye", "right eye"]) {
+    const colors = mesh(eye).geometry.getAttribute("color")
+    const rgb = new Color()
+    const palette = new Set<number>()
+    for (let i = 0; i < colors.count; i++)
+      palette.add(rgb.setRGB(colors.getX(i), colors.getY(i), colors.getZ(i)).getHex())
+    expect(palette.has(0x42e389)).toBe(true)
+    expect(palette.has(0xf8bb5e)).toBe(false)
+  }
+  cat.pose(74 / 24)
+  for (const side of [-1, 1]) {
+    expect(bottom("hind " + side)).toBeCloseTo(0, 2)
+    expect(bottom("paw " + side)).toBeGreaterThan(1)
+  }
+  // Gravity changes the torso's velocity by the same amount each frame.
+  const arc = Array.from({ length: 15 }, (_, i) => {
+    cat.pose((74 + i) / 24)
+    return point.setFromMatrixPosition(mesh("body").matrix).y
+  })
+  for (let i = 1; i < arc.length - 1; i++)
+    expect(arc[i+1]! - 2*arc[i]! + arc[i-1]!).toBeCloseTo(-.091, 2)
+  for (const side of [-1, 1]) {
+    expect(bottom("paw " + side)).toBeLessThan(.1)
+    expect(bottom("hind " + side)).toBeGreaterThan(.4)
+  }
+  cat.pose(89 / 24)
+  expect(bottom("hind 1")).toBeCloseTo(0, 2)
 })
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(), isTauri: () => false }))

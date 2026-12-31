@@ -1,3 +1,9 @@
+## Morn 0.9.39 Preview - December 31, 2026
+
+**Changed**
+- All five cats are 25% larger. They crouch, push off with their back paws and land front paws first after catching the firefly.
+- VidavAFK’s black cat now has two green eyes in the Locker and in game.
+
 ## Morn 0.9.38 Preview - December 31, 2026
 
 **Changed**

@@ -12,7 +12,7 @@ const coats={
 function tint(key,part,rgb,x,y,z){
  const [ash,ink,coat,iris]=coats[key], head=part==='head',body=part==='body',tail=part==='tail'
  const paw=part.startsWith("paw"),s=part.endsWith("-1")?-1:1
- if(part.endsWith("eye"))return rgb===0xf8bb5e||rgb===0xc4d87d?iris:rgb
+ if(part.endsWith("eye"))return rgb===0x42e389?iris:rgb
  if(part.startsWith('wing')||part==='firefly'||part==='lantern')return rgb
  const dark=key==='seal'
  if(rgb===0x10111b)return dark?0x332430:0xdb787a
@@ -71,8 +71,6 @@ function paint(key){
      const pos=[0,2,4].map(k=>buf.readInt16LE(i+k)/2048)
      buf.writeUIntBE(tint(key,part.name,buf.readUIntBE(i+9,3),...pos),i+9,3)
    }
-   if(part.name==='amber eye')part.name='left eye'
-   if(part.name==='green eye')part.name='right eye'
    part.data=buf.toString("base64")
  }
  return model
