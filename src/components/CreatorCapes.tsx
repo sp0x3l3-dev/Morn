@@ -25,7 +25,7 @@ export function CreatorCapes({ signedIn, rewards, equipped, catEquipped, toggleC
     <div className="row wrap">
       <h3 className="grow">Creator capes</h3>
       {balance && <strong className="creator-points" aria-live="polite">
-        <Sparkles size={15}/>{balance.points} points
+        <Sparkles size={15}/>{balance.points} coins
       </strong>}
     </div>
     <div className="creator-feature">
@@ -38,7 +38,7 @@ export function CreatorCapes({ signedIn, rewards, equipped, catEquipped, toggleC
       <div>
         <small>Creator collaboration</small>
         <h2>VidavAFK <span>×</span> Morn</h2>
-        {balance && <b>{balance.owned ? "Owned" : balance.cost + " points"}</b>}
+        {balance && <b>{balance.owned ? "Owned" : balance.cost + " coins"}</b>}
       </div>
     </div>
     <div className="creator-pair">
@@ -49,27 +49,27 @@ export function CreatorCapes({ signedIn, rewards, equipped, catEquipped, toggleC
         <img src={cat} alt="" width="56" height="56"/>Preview cat
       </button>
     </div>
-    <p>One unlock includes both items. The black cat sits on your head and bats at fireflies.</p>
+    <p>One unlock includes the cape and the cat. The black cat sits on your head and bats at fireflies.</p>
     <small>The crescent glows at night in the Overworld. Wear an Elytra to see the design on both wings.</small>
     {!signedIn && <>
-      <p>Earn free points each day you open Morn with your Minecraft profile signed in.</p>
-      <button className="primary" onClick={signIn}>Sign in to earn points</button>
+      <p>Sign in with your Minecraft profile to earn coins each day you open Morn.</p>
+      <button className="primary" onClick={signIn}>Sign in to earn coins</button>
     </>}
     {balance && <>
       <div className="creator-daily">
         <CalendarCheck size={19}/>
-        <div><b>Daily login · +{balance.daily} points</b>
+        <div><b>Daily login · +{balance.daily} coins</b>
           <small>Open Morn while signed in. Resets at 00:00 UTC. Missed days don’t reset your progress.</small>
         </div>
       </div>
       {!balance.owned ? <>
         <div className="section-line">
           <b>{visits ? visits + (visits === 1 ? " more day" : " more days") : "Ready to unlock"}</b>
-          <small>{balance.points} / {balance.cost} points</small>
+          <small>{balance.points} / {balance.cost} coins</small>
         </div>
-        <progress aria-label="Cape unlock progress" value={Math.min(balance.cost,balance.points)} max={balance.cost}/>
+        <progress aria-label="Bundle unlock progress" value={Math.min(balance.cost,balance.points)} max={balance.cost}/>
         <button className="primary" disabled={disabled || left > 0} onClick={unlock}>
-          {left > 0 ? <><LockKeyhole size={15}/>{left} more points needed</> : "Unlock for " + balance.cost + " points"}
+          {left > 0 ? <><LockKeyhole size={15}/>{left} more coins needed</> : "Unlock for " + balance.cost + " coins"}
         </button>
       </> : <div className="creator-pair">
         <button className={equipped ? "soft" : "primary"} disabled={disabled} onClick={toggle}>
@@ -79,7 +79,7 @@ export function CreatorCapes({ signedIn, rewards, equipped, catEquipped, toggleC
           {catEquipped ? "Unequip cat" : <><Check size={16}/>Equip cat</>}
         </button>
       </div>}
-      <small>Points and unlocks stay on this device for this profile. Enable Morn Companion under In game to wear either item on your next launch. Only you can see them.</small>
+      <small>Coins and unlocks stay on this device for this profile. Enable Morn Companion under In game to wear either item on your next launch. Only you can see them.</small>
     </>}
   </section>
 }

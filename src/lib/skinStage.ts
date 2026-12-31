@@ -1,3 +1,4 @@
+import type { PetModel } from "./engine"
 import { fireflyCat } from "./fireflyCat"
 import { buildLook } from "./studioStage"
 import { closet, retainedItem } from "./locker"
@@ -11,6 +12,7 @@ import { raisedLayer, moonOpacity, posePlayer, samplePose, tailorCape, type Moti
 export type ModelClothes = {
   gear?: number[]
   cat?: boolean
+  petModel?: PetModel | null
   image: string
   variant: "classic" | "slim"
   cape: string | null
@@ -159,6 +161,7 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
   const look = buildLook(player,request)
   let gear:number[]=[]
   let pet: ReturnType<typeof fireflyCat> | undefined
+  let petModel: PetModel | undefined
   const waveCape = tailorCape(player.cape.cape)
   // Share the moving vertices and UVs. Only opacity changes per frame.
   const glow = new THREE.Mesh(player.cape.cape.geometry, new THREE.MeshBasicMaterial({
@@ -250,7 +253,19 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
   function mount(clothes: ModelClothes | null) {
     gear=(clothes?.gear??[]).filter(retainedItem)
     look.mount(gear)
-    if (clothes?.cat && !pet) pet = fireflyCat(player.skin.head)
+    const model = clothes?.petModel ?? undefined
+    if (pet && model !== petModel) {
+      pet.root.removeFromParent()
+      pet.root.traverse(node => {
+        if (node instanceof THREE.Mesh) {
+          node.geometry.dispose()
+          for (const material of [node.material].flat()) material.dispose()
+        }
+      })
+      pet = undefined
+    }
+    petModel = model
+    if (clothes?.cat && !pet) pet = fireflyCat(player.skin.head, model)
     if (pet) pet.root.visible = !!clothes?.cat
     camera.position.set(0, clothes?.cat ? 13 : 11, clothes?.cat ? 96 : 84)
     camera.lookAt(0, clothes?.cat ? 1.35 : -1.65, 0)

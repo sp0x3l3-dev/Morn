@@ -1,4 +1,5 @@
 import * as T from "three"
+import type { PetModel } from "./engine"
 import cat from "../../companion/firefly-cat.json"
 
 function view(data: string) {
@@ -7,11 +8,11 @@ function view(data: string) {
 
 // Local vertices and a looping bone track are shared with Companion.
 // Positions are relative to the head pivot, not the player's world position.
-export function fireflyCat(head: T.Group) {
+export function fireflyCat(head: T.Group, model: PetModel = cat) {
   const root = new T.Group()
   root.position.y = 8.45
   head.add(root)
-  const tracks = cat.parts.map(part => {
+  const tracks = model.parts.map(part => {
     const v = view(part.data), q = view(part.faces), frames = view(part.track)
     const geometry = new T.BufferGeometry()
     const p: number[] = [], n: number[] = [], c: number[] = [], indices: number[] = []
@@ -42,7 +43,7 @@ export function fireflyCat(head: T.Group) {
     root.add(mesh)
     const count = frames.byteLength / 24
     return (time: number) => {
-      const frame = time * cat.fps, a = Math.floor(frame), t = frame - a
+      const frame = time * model.fps, a = Math.floor(frame), t = frame - a
       const from = a % count * 24, to = (a + 1) % count * 24
       for (let i = 0; i < 12; i++) {
         const x = frames.getInt16(from + 2*i,true), y = frames.getInt16(to + 2*i,true)

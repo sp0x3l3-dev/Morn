@@ -4,7 +4,9 @@ use super::*;
 
 pub(super) const CAPE: &str = "ff13ad04-d275-562d-9831-416b09745f2b";
 const DAILY: i64 = 10;
-const COST: i64 = 50;
+const COST: i64 = 300;
+// Minecraft Java profile IDs, independent of display names and saved skins.
+const VIDAVAFK: &str = "9f1cea93549b4273b43848f3519dc371";
 
 pub(super) const SCHEMA: &str = "CREATE TABLE IF NOT EXISTS creator_rewards(
     profile TEXT PRIMARY KEY,
@@ -14,15 +16,21 @@ pub(super) const SCHEMA: &str = "CREATE TABLE IF NOT EXISTS creator_rewards(
 );";
 
 fn balance(db: &Connection, profile: &str) -> Result<(i64, bool)> {
-    let key = Uuid::parse_str(profile)?.to_string();
-    Ok(db
+    let id = Uuid::parse_str(profile)?;
+    let key = id.to_string();
+    let (points, purchased): (i64, bool) = db
         .query_row(
             "SELECT points, vidavafk FROM creator_rewards WHERE profile = ?1",
             [key],
             |r| Ok((r.get(0)?, r.get(1)?)),
         )
         .optional()?
-        .unwrap_or_default())
+        .unwrap_or_default();
+    let simple = id.simple().to_string();
+    Ok((
+        points,
+        purchased || simple == auth::OWNER || simple == VIDAVAFK,
+    ))
 }
 
 pub(super) fn owns(db: &Connection, profile: &str) -> Result<bool> {
@@ -54,8 +62,12 @@ pub(super) fn visit(db: &Connection, profile: &str, seconds: i64) -> Result<Valu
 
 pub(super) fn unlock(db: &Connection, profile: &str) -> Result<Value> {
     let key = Uuid::parse_str(profile)?.to_string();
-    // The debit and the permanent unlock must succeed together. A retried
-    // request for an already-owned cape returns its current balance.
+    // Never debit included profiles, even if they have saved enough coins.
+    // Keep all permanent unlocks from earlier versions at their original price.
+    if owns(db, profile)? {
+        return status(db, profile);
+    }
+    // A concurrent request must not be able to debit the same unlock twice.
     let changed = db.execute(
         "UPDATE creator_rewards SET points = points - ?2, vidavafk = 1
          WHERE profile = ?1 AND vidavafk = 0 AND points >= ?2",
@@ -63,7 +75,7 @@ pub(super) fn unlock(db: &Connection, profile: &str) -> Result<Value> {
     )?;
     ensure!(
         changed == 1 || owns(db, profile)?,
-        "Earn more points before unlocking this cape."
+        "Earn more coins before unlocking this bundle."
     );
     status(db, profile)
 }
@@ -71,6 +83,31 @@ pub(super) fn unlock(db: &Connection, profile: &str) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn included_accounts_keep_their_coins_and_prior_purchases_still_work() -> Result<()> {
+        let db = Connection::open_in_memory()?;
+        db.execute_batch(SCHEMA)?;
+        for id in [auth::OWNER, VIDAVAFK] {
+            let canonical = Uuid::parse_str(id)?.to_string();
+            assert_eq!(balance(&db, id)?, (0, true));
+            assert_eq!(unlock(&db, &canonical)?["owned"], true);
+            for day in 0..31 {
+                visit(&db, id, day * 86_400)?;
+            }
+            assert_eq!(unlock(&db, &canonical)?["points"], 310);
+            assert_eq!(balance(&db, id)?, (310, true));
+        }
+        let other = Uuid::new_v4().to_string();
+        assert_eq!(balance(&db, &other)?, (0, false));
+        db.execute(
+            "INSERT INTO creator_rewards(profile, last_day, points, vidavafk) VALUES (?1, 7, 20, 1)",
+            [&other],
+        )?;
+        assert_eq!(unlock(&db, &other)?["points"], 20);
+        assert_eq!(balance(&db, &other)?, (20, true));
+        Ok(())
+    }
 
     #[test]
     fn visits_and_unlocks_are_account_scoped_and_idempotent() -> Result<()> {
@@ -82,20 +119,27 @@ mod tests {
         let other = Uuid::new_v4().to_string();
         assert!(visit(&db, "guest", 0).is_err());
         assert!(unlock(&db, &profile).is_err());
-        assert_eq!(visit(&db, &profile, 86_399)?["points"], 10);
-        visit(&db, &a.simple().to_string(), 86_399)?;
+        let first = visit(&db, &profile, 86_399)?;
+        assert_eq!(first["points"], 10);
+        assert_eq!(first["credited"], true);
+        assert_eq!(first["cost"], 300);
+        assert_eq!(
+            visit(&db, &a.simple().to_string(), 86_399)?["credited"],
+            false
+        );
         visit(&db, &profile, 86_400)?;
         visit(&db, &profile, 0)?;
         assert_eq!(balance(&db, &profile)?, (20, false));
-        visit(&db, &profile, 5 * 86_400)?;
-        visit(&db, &profile, 6 * 86_400)?;
+        for day in 5..32 {
+            visit(&db, &profile, day * 86_400)?;
+        }
         assert!(unlock(&db, &profile).is_err());
-        assert_eq!(balance(&db, &profile)?, (40, false));
-        visit(&db, &profile, 7 * 86_400)?;
+        assert_eq!(balance(&db, &profile)?, (290, false));
+        assert_eq!(visit(&db, &profile, 32 * 86_400)?["points"], 300);
         assert_eq!(unlock(&db, &profile)?["points"], 0);
         drop(db);
         let db = Connection::open(file.path())?;
-        for day in 8..14 {
+        for day in 33..39 {
             visit(&db, &profile, day * 86_400)?;
         }
         assert_eq!(unlock(&db, &profile)?["points"], 60);

@@ -117,7 +117,7 @@ public final class Wardrobe extends Screen {
     private void box(int x,int y,int w,int h,int color){g.fill(x-w/2,y-h/2,x-w/2+w,y-h/2+h,color);}
     private void item(int i,int x,int y,int size){
         var it=ITEMS[i];
-        if(isCat(it)){thumb(CAT_THUMB,x-size/2,y-size/2,size,size,128,128,1);return;}
+        if(headPet(it)){thumb(petThumb(it),x-size/2,y-size/2,size,size,128,128,1);return;}
         var imported=LicensedModels.thumb(i);
         if(imported!=null){thumb(imported,x-size/2,y-size/2,size,size,128,128,1);return;}
         float u=size/(it.slot().equals("wings")?36f:it.group().equals("Headwear")?12f:18f);

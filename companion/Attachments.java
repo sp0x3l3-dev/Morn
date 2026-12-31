@@ -191,10 +191,10 @@ final class Locker {
         (item.bone().equals("head")?model.head:model.body).translateAndRotate(s);
         s.scale(.0625f,-.0625f,.0625f);
         float t=state.ageInTicks;
-        if(Catalog.isCat(item)){
+        if(Catalog.headPet(item)){
             float seconds=Morn.wallet!=null && Morn.wallet.instantMotion ? 0 : t/20f;
             c.submitCustomGeometry(s,RenderTypes.entityCutout(Attachments.WHITE),(pose,v)->
-                FireflyCat.draw(new Blocks(pose,v,light),new Blocks(pose,v,0xf000f0),seconds));
+                FireflyCat.draw(item.customId(),new Blocks(pose,v,light),new Blocks(pose,v,0xf000f0),seconds));
             s.popPose();
             return;
         }

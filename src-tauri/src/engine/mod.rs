@@ -525,6 +525,7 @@ pub enum Action {
     Ping,
     Skins,
     SkinTexture,
+    LiveCosmetics,
     DailyPoints,
     UnlockVidavCape,
     CustomCloaks,
@@ -576,6 +577,7 @@ impl Context {
             }
             Skins | SkinTexture | SkinFile | SkinDesign | SkinFind | SkinApply | SkinDelete
             | Cape | SaveSkin => return skins::run(self, r),
+            LiveCosmetics => return cloaks::live::refresh(self),
             DailyPoints | UnlockVidavCape | CustomCloaks | ImportCloak | EquipCloak
             | DeleteCloak => return cloaks::run(self, r),
             InstallPack => return content::install_pack(self, a),
@@ -743,6 +745,7 @@ pub async fn operate(app: AppHandle, request: Request) -> Result<Value, String> 
                 | Locker
                 | Skins
                 | SkinTexture
+                | LiveCosmetics
                 | DailyPoints
                 | CustomCloaks
                 | Folder

@@ -1,3 +1,9 @@
+## Morn 0.9.36 Preview - December 31, 2026
+
+**Changed**
+- Startup updates take priority when multiple dialogs are waiting to open.
+- Switching Minecraft profiles clears pending sign-in notifications from the previous profile.
+
 ## Morn 0.9.35 Preview - December 31, 2026
 
 **Added**
