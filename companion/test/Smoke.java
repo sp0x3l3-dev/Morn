@@ -7,8 +7,10 @@ public class Smoke{
  }
  for(String name:new String[]{hud,"net.minecraft.client.gui.components.AbstractButton"}){
    var type=Class.forName(name,false,cl);
-   if(java.util.Arrays.stream(type.getDeclaredMethods()).anyMatch(m->m.getName().contains("morn$")))
+   if(java.util.Arrays.stream(type.getDeclaredMethods()).anyMatch(m->m.getName().contains("morn$"))
+     || java.util.Arrays.stream(type.getDeclaredFields()).anyMatch(f->f.getName().contains("morn$")))
      throw new AssertionError("Unexpected Morn UI hook on "+name);
+   System.out.println("No Morn hooks or fields on "+name);
  }
  var main=Class.forName("app.morn.client.Presence",true,cl);main.getMethod("onInitialize").invoke(main.getConstructor().newInstance());
  // Fabric calls this after allocating Minecraft but before loading options. No rendering device needed.

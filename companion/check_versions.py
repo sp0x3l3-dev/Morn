@@ -115,8 +115,7 @@ def check(version, package=None):
         cp = classpath(folder, version)
         if package is not None:
             build.build(folder, game_version=version, cp=cp, source_files=sources(version), output=package)
-            if version != "26.3":
-                smoke(folder, package, version)
+            smoke(folder, package, version)
             return
         classes = folder / "classes"
         classes.mkdir()

@@ -36,12 +36,12 @@ def fetch(path):
     sha = "8a56e718e635b6285e362744be29149f3402cc6c"
     meta = json.loads(get(f"https://piston-meta.mojang.com/v1/packages/{sha}/26.3.json",sha))
     libraries = [x["downloads"]["artifact"] for x in meta["libraries"]]
-    for lib in [meta["downloads"]["client"],*libraries]:
+    for pos,lib in enumerate([meta["downloads"]["client"],*libraries]):
         name = lib["url"].split("/")[-1]
         if "natives-" not in name:
-            (path/name).write_bytes(get(lib["url"],lib["sha1"]))
+            (path/f"mc-{pos}-{name}").write_bytes(get(lib["url"],lib["sha1"]))
     for i,(url,digest) in enumerate(PINNED.items()):
-        jar = path/f"dep{i}.jar"
+        jar = path/("fabric-api.jar" if "fabric-api-" in url else f"dep-{i}.jar")
         jar.write_bytes(get(url,digest))
         if "fabric-api-" in url or "fabric-loader" in url:
             with zipfile.ZipFile(jar) as bundle:
