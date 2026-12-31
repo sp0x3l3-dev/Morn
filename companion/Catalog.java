@@ -49,12 +49,18 @@ public final class Catalog {
     }
     static final Item[] ITEMS=read("locker.json",Item[].class);
     static final int BANNER=37;
+    static boolean isCat(Item item){return "vidav-cat".equals(item.customId());}
+    static boolean catVisible(){
+        for(int i:visible().gear())if(isCat(ITEMS[i]))return true;
+        return false;
+    }
     static boolean retained(int n){
-        return n>=0 && n<ITEMS.length && ("Cloaks".equals(ITEMS[n].group()) || n==36);
+        return n>=0 && n<ITEMS.length && ("Cloaks".equals(ITEMS[n].group()) || n==36 || isCat(ITEMS[n]));
     }
     static boolean owned(int n){
         return retained(n) && (n!=BANNER || Morn.creator);
     }
+    static final Identifier CAT_THUMB=Identifier.fromNamespaceAndPath("morn","textures/vidav-cat.png");
     static final Identifier VIDAV_MOON=Identifier.fromNamespaceAndPath("morn","textures/vidavafk-moon.png");
     static int moonAlpha(){
         return CapeMotion.moonAlpha(WorldTime.dayTicks(),System.nanoTime(),Morn.wallet!=null&&Morn.wallet.instantMotion);
@@ -92,10 +98,17 @@ public final class Catalog {
     }
     private static void loadCustom() throws IOException {
         Path path=customFile();
-        if(path==null || !Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS))return;
+        if(path==null)return;
+        if(Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS))loadCape(path);
+        Path pet=path.resolveSibling("cat.txt");
+        if(Files.isRegularFile(pet,LinkOption.NOFOLLOW_LINKS) && Files.size(pet)==1 && Files.readString(pet).equals("1")){
+            for(int i=0;i<ITEMS.length;i++)if(isCat(ITEMS[i])){fit=fit.toggle(i);break;}
+        }
+    }
+    private static void loadCape(Path path) throws IOException {
         if(Files.size(path)>64)throw new IOException();
         String id=Files.readString(path).trim();
-        for(int i=0;i<ITEMS.length;i++)if(id.equals(ITEMS[i].customId())){
+        for(int i=0;i<ITEMS.length;i++)if(!isCat(ITEMS[i]) && id.equals(ITEMS[i].customId())){
             int chosen=i;
             int[] gear=Arrays.stream(fit.gear()).filter(n->!ITEMS[n].slot().equals("back")).toArray();
             gear=Arrays.copyOf(gear,gear.length+1);gear[gear.length-1]=chosen;
@@ -132,13 +145,20 @@ public final class Catalog {
         if(!next.valid())return false;
         try{
             String id="";
-            for(int n:next.gear())if(ITEMS[n].customId()!=null)id=ITEMS[n].customId();
+            boolean cat=false;
+            for(int n:next.gear()){
+                if(isCat(ITEMS[n]))cat=true;
+                else if(ITEMS[n].customId()!=null)id=ITEMS[n].customId();
+            }
             int[] builtIn=Arrays.stream(next.gear()).filter(n->ITEMS[n].customId()==null).toArray();
             Fit stored=new Fit(next.wheel(),builtIn,next.pins(),next.banner());
             Path path=customFile();
-            if(!id.isEmpty()&&path==null)throw new IOException();
+            if((cat||!id.isEmpty())&&path==null)throw new IOException();
             write(file(),Morn.JSON.toJson(stored));
-            if(path!=null)write(path,id);
+            if(path!=null){
+                write(path,id);
+                if(Arrays.stream(ITEMS).anyMatch(Catalog::isCat))write(path.resolveSibling("cat.txt"),cat?"1":"0");
+            }
             fit=next;selection=-1;Morn.notice="";
             return true;
         }catch(IOException|RuntimeException e){Morn.notice="Couldn't save the locker.";return false;}

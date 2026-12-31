@@ -3,11 +3,29 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { renderToStaticMarkup } from "react-dom/server"
 import { PlayerObject } from "skinview3d/libs/model.js"
 import type { Mesh } from "three"
-import { motions, posePlayer, raisedLayer, samplePose, tailorCape } from "./skinMotion"
+import { capeDepth, motions, posePlayer, raisedLayer, samplePose, tailorCape } from "./skinMotion"
+import { fireflyCat } from "./fireflyCat"
+import { paintCapeAtlas } from "./capeAtlas"
+import { capeCurve } from "./studioStage"
 import { Skins } from "../components/Skins"
 import { settingsMatches } from "../components/Tools"
 import { readInvite } from "../components/Friends"
 import { spotifyTrack } from "../components/Music"
+
+it("anchors one seated pet and loops the swat and both fireflies", () => {
+  const { head } = new PlayerObject().skin
+  const cat = fireflyCat(head)
+  expect(cat.root.parent).toBe(head)
+  for (const name of ["paw 1", "head", "firefly 0", "firefly 1"]) {
+    const part = cat.root.getObjectByName(name)!
+    cat.pose(0)
+    const start = part.matrix.clone()
+    cat.pose(2.125)
+    expect(part.matrix.equals(start)).toBe(false)
+    cat.pose(6)
+    expect(part.matrix.equals(start)).toBe(true)
+  }
+})
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(), isTauri: () => false }))
 
@@ -46,6 +64,31 @@ describe("3D wardrobe", () => {
       expect(model.cape.rotation.x).toBeCloseTo(p.cape)
       expect(model.skin.rightArm.matrixWorld.elements.every(Number.isFinite)).toBe(true)
       expect(model.skin.rightLeg.rotation.x).toEqual(-model.skin.leftLeg.rotation.x)
+    }
+  })
+  it("wraps a flat print around both sides, shoulders and hem without gaps", () => {
+    const image = { width: 80, height: 128 } as HTMLImageElement
+    const ctx = { drawImage: vi.fn(), imageSmoothingEnabled: true }
+    const canvas = { getContext: () => ctx } as unknown as HTMLCanvasElement
+    paintCapeAtlas(canvas, image)
+    expect([canvas.width, canvas.height, ctx.imageSmoothingEnabled]).toEqual([512, 256, false])
+    expect(ctx.drawImage.mock.calls).toEqual([
+      [image, 8, 8], [image, 96, 8],
+      [image, 0, 0, 1, 128, 0, 8, 8, 128], [image, 79, 0, 1, 128, 88, 8, 8, 128],
+      [image, 0, 0, 80, 1, 8, 0, 80, 8], [image, 0, 127, 80, 1, 88, 0, 80, 8],
+    ])
+  })
+  it("keeps a thin lining with a small, visible wave during motion", () => {
+    expect(capeDepth).toBeGreaterThan(0)
+    expect(capeDepth).toBeLessThanOrEqual(0.5)
+    const times = Array.from({ length: 240 }, (_, i) => i / 60)
+    const hem = times.map(t => capeCurve(t, 1)[16]!.z)
+    const span = Math.max(...hem) - Math.min(...hem)
+    expect(span).toBeGreaterThan(0.1)
+    expect(span).toBeLessThan(0.8)
+    for (const mode of motions) {
+      const lift = times.map(t => samplePose(mode, t).cape)
+      expect(Math.max(...lift) - Math.min(...lift)).toBeLessThan(0.11)
     }
   })
   it("keeps the cape pinned at its shoulders and bends its hem", () => {

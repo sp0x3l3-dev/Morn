@@ -100,14 +100,26 @@ function Wardrobe({ player }: { player: Player | undefined }) {
   async function unlockCape() {
     const offer = rewards.data
     if (!offer || offer.owned || offer.points < offer.cost || busy) return
-    if (!await confirm("Spend " + offer.cost + " points to unlock the VidavAFK × Morn cape?")) return
+    if (!await confirm("Spend " + offer.cost + " points to unlock the VidavAFK × Morn cape and black cat?")) return
     wait(true)
     try {
       const result = await run("unlockVidavCape", account)
       await Promise.all([rewards.refetch(), custom.refetch()])
       if (result?.owned) {
         pickCustom(null)
-        notify("VidavAFK × Morn unlocked. You can now equip it.")
+        notify("VidavAFK × Morn unlocked. Equip the cape, the cat or both.")
+      }
+    } finally { wait(false) }
+  }
+  async function toggleCat() {
+    if (busy || !custom.data || !rewards.data?.owned) return
+    const cat = !custom.data.catEquipped
+    wait(true)
+    try {
+      if (await run("equipCloak", account, { cat })) {
+        await custom.refetch()
+        face({back:false})
+        notify(cat ? "Black cat equipped." : "Black cat removed.")
       }
     } finally { wait(false) }
   }
@@ -168,7 +180,7 @@ function Wardrobe({ player }: { player: Player | undefined }) {
   const variant = skin?.variant ?? "classic"
   const capeImage = creators ? creatorCape : panel==="cloaks" ? customCape?.image??null : cape ? cloth.data?.image ?? null : null
   const clothes = useMemo<ModelClothes | null>(() => image ? {
-    image, variant, gear, cape: capeImage, capeGlow: creators ? creatorMoon : null,
+    image, variant, gear, cat: creators, cape: capeImage, capeGlow: creators ? creatorMoon : null,
   } : null, [image, variant, gear, capeImage, creators])
   const preview = chosen>=0 || !!selected || capeId !== equipped || panel==="cloaks" || creators
   const matches = saved.data?.filter(s => (s.name + " " + s.tags).toLowerCase().includes(filter.trim().toLowerCase()))
@@ -230,7 +242,8 @@ function Wardrobe({ player }: { player: Player | undefined }) {
         {studio&&eligible&&locker.error&&<Status query={locker}/>}
         {creators ? <>
           <CreatorCapes signedIn={!!player} rewards={rewards.data}
-            equipped={!!custom.data?.creatorEquipped}
+            equipped={!!custom.data?.creatorEquipped} catEquipped={!!custom.data?.catEquipped}
+            toggleCat={() => void toggleCat()} preview={back => face({back})}
             disabled={busy || !!dashboard?.job || !!rewards.error || !!custom.error || !custom.data}
             signIn={() => open("account")} unlock={() => void unlockCape()}
             toggle={() => { if (rewards.data) void toggleCloak(rewards.data.id) }}/>

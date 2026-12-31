@@ -216,12 +216,17 @@ fn append_reward(list: &mut Vec<Cloak>, db: &Connection, profile: &str) -> Resul
     Ok(())
 }
 
+fn cat_equipped(dir: &Path) -> Result<bool> {
+    let path = safe(dir, "cat.txt")?;
+    Ok(path.exists() && net::data(fs::File::open(path)?, 8)?.as_slice() == b"1")
+}
+
 fn response(dir: &Path, list: &[Cloak]) -> Result<Value> {
     let chosen = selected(dir)?;
     let creator_equipped = chosen.as_deref() == Some(creator::CAPE);
     let selection = chosen.filter(|id| list.iter().any(|c| &c.id == id));
     Ok(
-        json!({"items":list.iter().map(|c| json!({"id":c.id,"name":c.name,"image":c.preview})).collect::<Vec<_>>(), "equipped":selection,"creatorEquipped":creator_equipped}),
+        json!({"items":list.iter().map(|c| json!({"id":c.id,"name":c.name,"image":c.preview})).collect::<Vec<_>>(), "equipped":selection,"creatorEquipped":creator_equipped,"catEquipped":cat_equipped(dir)?}),
     )
 }
 
@@ -253,6 +258,11 @@ pub(super) fn run(c: &Context, r: &Request) -> Result<Value> {
             let path = pick(&c.app, &["morncloak", "png"])?;
             verify(c, &r.id)?;
             list = add(&dir, &path, r.args["name"].as_str().unwrap_or(""))?;
+        }
+        Action::EquipCloak if r.args.get("cat").is_some() => {
+            ensure!(creator::owns(&c.db, &r.id)?, "Unlock this pet first.");
+            let enabled = r.args["cat"].as_bool().context("Invalid pet selection")?;
+            atomic(&dir, "cat.txt", if enabled { b"1" } else { b"0" })?;
         }
         Action::EquipCloak => {
             let id = r.args["cloak"].as_str();
@@ -314,6 +324,16 @@ fn patch_jar(path: &Path, list: &[Cloak]) -> Result<()> {
                 "customId": item.id, "creatorCape": vidav, "moonGlow": vidav,
                 "boxes": [[0, -8, 2.71, 10, 16, 0.36, 591629, 1, print]]
             }));
+            if vidav {
+                output.start_file("assets/morn/firefly-cat.json", options)?;
+                output.write_all(include_bytes!("../../../companion/firefly-cat.json"))?;
+                output.start_file("assets/morn/textures/vidav-cat.png", options)?;
+                output.write_all(include_bytes!("../../../src/art/vidav-cat.png"))?;
+                items.push(json!({
+                    "name": "VidavAFK black cat", "group": "Pets", "slot": "headPet", "bone": "head",
+                    "customId": "vidav-cat", "creatorCape": false, "moonGlow": false, "boxes": []
+                }));
+            }
             output.start_file(format!("assets/morn/textures/cloth{print}.png"), options)?;
             output.write_all(&atlas)?;
         }
@@ -373,6 +393,13 @@ mod tests {
         set_selected(&dir, Some(creator::CAPE))?;
         let reply = response(&dir, &list)?;
         assert_eq!(reply["creatorEquipped"], true);
+        assert_eq!(reply["catEquipped"], false);
+        atomic(&dir, "cat.txt", b"1")?;
+        assert_eq!(selected(&dir)?.as_deref(), Some(creator::CAPE));
+        set_selected(&dir, None)?;
+        assert_eq!(response(&dir, &list)?["catEquipped"], true);
+        let other = folder(temp.path(), &Uuid::new_v4().to_string())?;
+        assert!(!cat_equipped(&other)?);
         assert!(reply["equipped"].is_null());
         assert_eq!(reply["items"], json!([]));
 
@@ -400,6 +427,12 @@ mod tests {
             assert_eq!(item["creatorCape"], false);
             assert_eq!(item["moonGlow"], false);
         }
+        assert_eq!(items.len(), LIMIT + 2);
+        assert_eq!(items[LIMIT + 1]["customId"], "vidav-cat");
+        assert_eq!(items[LIMIT + 1]["bone"], "head");
+        assert!(z.by_name("assets/morn/textures/vidav-cat.png")?.size() > 0);
+        let model: Value = serde_json::from_reader(z.by_name("assets/morn/firefly-cat.json")?)?;
+        assert_eq!(model["fps"], 24);
         assert_eq!(items[LIMIT]["moonGlow"], true);
         let mut glow = Vec::new();
         z.by_name("assets/morn/textures/vidavafk-moon.png")?
@@ -452,6 +485,8 @@ mod tests {
         let mut z = ZipArchive::new(fs::File::open(jar)?)?;
         let items: Vec<Value> = serde_json::from_reader(z.by_name("assets/morn/locker.json")?)?;
         assert!(z.by_name("assets/morn/textures/vidavafk-moon.png").is_err());
+        assert!(z.by_name("assets/morn/firefly-cat.json").is_err());
+        assert!(z.by_name("assets/morn/textures/vidav-cat.png").is_err());
         assert_eq!(items[0]["name"], "Fireworks");
         assert_eq!(items[1]["customId"], json!(list[0].id));
         let mut original = vec![];
