@@ -24,7 +24,18 @@ jobs:
       - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
-      - run: python3 companion/build.py --fetch
+      - name: Build Companion and verify Minecraft 26.3 HUD and buttons under Fabric
+        working-directory: companion
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          import build, check_versions
+          with TemporaryDirectory() as temp:
+              folder = Path(temp)
+              build.build(folder, cp=build.fetch(folder))
+              check_versions.smoke(folder, folder / "companion.jar", "26.3")
+          PY
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: rebuilt-morn-companion
