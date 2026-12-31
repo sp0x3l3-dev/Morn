@@ -14,6 +14,7 @@ on:
       - 'src/lib/skinStage.ts'
       - 'src/lib/studioStage.ts'
       - 'src/lib/studio.test.tsx'
+      - 'src/lib/scenery.test.ts'
       - '.github/workflows/creator-cape-verify.yml'
 permissions:
   contents: read

@@ -36,8 +36,8 @@ describe("scenery and cloak motion",()=>{
     expect(officialArtwork("constructor")).toBeUndefined()
     expect(officialArtwork("unknown")).toBeUndefined()
   })
-  it("has a substantial fabric depth and moving hem even at full stride",()=>{
-    expect(capeDepth).toBeGreaterThan(1)
+  it("has a thin lining and moving hem even at full stride",()=>{
+    expect(capeDepth).toBe(0.4)
     const ends=Array.from({length:60},(_,i)=>capeCurve(i*.1,1).at(-1)!.z)
     expect(Math.max(...ends)-Math.min(...ends)).toBeGreaterThan(.4)
   })
