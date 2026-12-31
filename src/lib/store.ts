@@ -9,6 +9,7 @@ export type Category = "mod" | "modpack" | "resourcepack" | "shader" | "datapack
 type Route = { page: Page; detail: string; category: Category; project: ProjectRef | null }
 type Ui = Route & {
   appearance: Appearance
+  rewardProfile: string | null
   selected: Instance
   modal: Modal
   notice: string
@@ -32,7 +33,7 @@ let latest = 0
 let timeout: ReturnType<typeof setTimeout> | undefined
 
 export const useUi = create<Ui>((set, get) => ({
-  appearance: defaultLook, selected: defaults(), page: "Home", detail: "", category: "mod",
+  rewardProfile: null, appearance: defaultLook, selected: defaults(), page: "Home", detail: "", category: "mod",
   project: null, modal: null, notice: "", past: [], future: [],
   go: (page, instance, category = "mod", project) => {
     const current = get()
@@ -41,7 +42,7 @@ export const useUi = create<Ui>((set, get) => ({
     const changed = page !== current.page || detail !== current.detail ||
       project?.project_id !== current.project?.project_id
     set({
-      page, selected, detail, category, project: project ?? null, modal: null, notice: "",
+      page, selected, detail, category, project: project ?? null, modal: null, notice: "", rewardProfile: null,
       ...(changed && { past: [...current.past.slice(-49), snapshot(current)], future: [] }),
     })
   },
@@ -55,7 +56,7 @@ export const useUi = create<Ui>((set, get) => ({
       if (!next) break
       const item = instances.find((i) => i.id === next.detail)
       if (next.page === "Detail" && !item) continue
-      set({ ...next, selected: item ?? state.selected, modal: null, notice: "",
+      set({ ...next, selected: item ?? state.selected, modal: null, notice: "", rewardProfile: null,
         [source]: stack, [destination]: [...state[destination], snapshot(state)] })
       return
     }

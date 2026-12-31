@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, Suspense, lazy, useState } from "react"
 import { AnimatePresence, MotionConfig, motion } from "framer-motion"
 import { InstanceRecovery } from "./components/CloudBackups"
+import { DailyReward } from "./components/DailyReward"
 import { Accounts } from "./components/Accounts"
 import { useAccountEvents } from "./lib/auth"
 import { Activity } from "./components/Activity"
@@ -74,6 +75,7 @@ export default function App() {
         <TitleBar>{data?.updater && <UpdateIndicator />}</TitleBar>
         <Sidebar />
         <CrashAlert />
+        <DailyReward />
         <Suspense fallback={null}>{(visits.Music || page === "Music") && <Music />}</Suspense>
         <Suspense fallback={null}>{(visits.Friends || page === "Friends") && <Friends />}</Suspense>
         <main hidden={page === "Music" || page === "Friends"} key={page + detail} data-page={page}>

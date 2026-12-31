@@ -5,6 +5,8 @@ use base64::{engine::general_purpose::STANDARD, Engine};
 use std::io::Write;
 use zip::{write::SimpleFileOptions, ZipArchive, ZipWriter};
 
+pub(super) mod live;
+
 const LIMIT: usize = 16;
 const WIDTH: u32 = 80;
 const HEIGHT: u32 = 128;
@@ -76,7 +78,11 @@ fn atomic(dir: &Path, name: &str, bytes: &[u8]) -> Result<()> {
 }
 
 fn selected(dir: &Path) -> Result<Option<String>> {
-    let path = safe(dir, "selected.txt")?;
+    read_selection(dir, "selected.txt")
+}
+
+fn read_selection(dir: &Path, filename: &str) -> Result<Option<String>> {
+    let path = safe(dir, filename)?;
     if !path.exists() {
         return Ok(None);
     }
@@ -93,6 +99,10 @@ fn set_selected(dir: &Path, id: Option<&str>) -> Result<()> {
 }
 
 fn png_data(bytes: &[u8]) -> Result<(Vec<u8>, String)> {
+    decode_image(bytes, false)
+}
+
+fn decode_image(bytes: &[u8], icon: bool) -> Result<(Vec<u8>, String)> {
     ensure!(bytes.len() <= MAX_FILE, "Cloak image is too large");
     let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));
     decoder.set_limits(png::Limits { bytes: 4 << 20 });
@@ -100,7 +110,8 @@ fn png_data(bytes: &[u8]) -> Result<(Vec<u8>, String)> {
     let mut reader = decoder.read_info()?;
     let (w, h) = reader.info().size();
     ensure!(
-        w == WIDTH && (h == HEIGHT || h == HEIGHT * FRAMES),
+        reader.info().animation_control.is_none()
+            && if icon { w == 128 && h == 128 } else { w == WIDTH && (h == HEIGHT || h == HEIGHT * FRAMES) },
         "Choose an 80×128 cloak PNG or a Cape Studio .morncloak file"
     );
     let size = reader.output_buffer_size().context("Invalid cloak PNG")?;
@@ -134,13 +145,16 @@ fn png_data(bytes: &[u8]) -> Result<(Vec<u8>, String)> {
     let encode = |pixels: &[u8], height: u32| -> Result<Vec<u8>> {
         let mut out = vec![];
         {
-            let mut encoder = png::Encoder::new(&mut out, WIDTH, height);
+            let mut encoder = png::Encoder::new(&mut out, w, height);
             encoder.set_color(png::ColorType::Rgba);
             encoder.set_depth(png::BitDepth::Eight);
             encoder.write_header()?.write_image_data(pixels)?;
         }
         Ok(out)
     };
+    if icon {
+        return Ok((encode(&rgba, h)?, String::new()));
+    }
     let preview = format!(
         "data:image/png;base64,{}",
         STANDARD.encode(encode(&rgba[..frame_size], HEIGHT)?)
@@ -224,9 +238,12 @@ fn cat_equipped(dir: &Path) -> Result<bool> {
 fn response(dir: &Path, list: &[Cloak]) -> Result<Value> {
     let chosen = selected(dir)?;
     let creator_equipped = chosen.as_deref() == Some(creator::CAPE);
-    let selection = chosen.filter(|id| list.iter().any(|c| &c.id == id));
+    let live_cape = chosen.as_deref().filter(|id| !creator_equipped && !list.iter().any(|c| c.id == *id));
+    let cat = cat_equipped(dir)?;
+    let live_pet = if cat { None } else { read_selection(dir, "live-pet.txt")? };
+    let selection = chosen.as_deref().filter(|id| list.iter().any(|c| c.id == *id));
     Ok(
-        json!({"items":list.iter().map(|c| json!({"id":c.id,"name":c.name,"image":c.preview})).collect::<Vec<_>>(), "equipped":selection,"creatorEquipped":creator_equipped,"catEquipped":cat_equipped(dir)?}),
+        json!({"items":list.iter().map(|c| json!({"id":c.id,"name":c.name,"image":c.preview})).collect::<Vec<_>>(), "equipped":selection,"creatorEquipped":creator_equipped,"catEquipped":cat,"liveCape":live_cape,"livePet":live_pet}),
     )
 }
 
@@ -262,7 +279,18 @@ pub(super) fn run(c: &Context, r: &Request) -> Result<Value> {
         Action::EquipCloak if r.args.get("cat").is_some() => {
             ensure!(creator::owns(&c.db, &r.id)?, "Unlock this pet first.");
             let enabled = r.args["cat"].as_bool().context("Invalid pet selection")?;
+            if enabled {
+                atomic(&dir, "live-pet.txt", b"")?;
+            }
             atomic(&dir, "cat.txt", if enabled { b"1" } else { b"0" })?;
+        }
+        Action::EquipCloak if r.args.get("pet").is_some() => {
+            let id = r.args["pet"].as_str();
+            if let Some(id) = id {
+                ensure!(live::cached(c).pets.iter().any(|pet| pet.id == id), "Pet unavailable");
+                atomic(&dir, "cat.txt", b"0")?;
+            }
+            atomic(&dir, "live-pet.txt", id.unwrap_or_default().as_bytes())?;
         }
         Action::EquipCloak => {
             let id = r.args["cloak"].as_str();
@@ -270,7 +298,8 @@ pub(super) fn run(c: &Context, r: &Request) -> Result<Value> {
                 ensure!(creator::owns(&c.db, &r.id)?, "Unlock this cape first.");
             } else {
                 ensure!(
-                    id.is_none_or(|id| list.iter().any(|c| c.id == id)),
+                    id.is_none_or(|id| list.iter().any(|c| c.id == id)
+                        || live::cached(c).capes.iter().any(|cape| cape.id == id)),
                     "This cloak is not in your collection"
                 );
             }
@@ -296,7 +325,7 @@ pub(super) fn run(c: &Context, r: &Request) -> Result<Value> {
 // Companion reads its normal catalogue and texture namespace from the staged JAR.
 // Only the verified launch account's extra entries are appended. No game assets
 // or original cloak textures are replaced; the changed JAR is temporary.
-fn patch_jar(path: &Path, list: &[Cloak]) -> Result<()> {
+fn patch_jar(path: &Path, list: &[Cloak], catalog: &live::Catalog) -> Result<()> {
     let mut input = ZipArchive::new(fs::File::open(path)?)?;
     let mut items: Vec<Value> = serde_json::from_reader(input.by_name("assets/morn/locker.json")?)?;
     let tmp_dir = path.parent().context("Missing Companion folder")?;
@@ -321,7 +350,7 @@ fn patch_jar(path: &Path, list: &[Cloak]) -> Result<()> {
             }
             items.push(json!({
                 "name": item.name, "group": "Cloaks", "slot": "back", "bone": "body",
-                "customId": item.id, "creatorCape": vidav, "moonGlow": vidav,
+                "customId": item.id, "creatorCape": vidav || catalog.creators.contains(&item.id), "moonGlow": vidav,
                 "boxes": [[0, -8, 2.71, 10, 16, 0.36, 591629, 1, print]]
             }));
             if vidav {
@@ -336,6 +365,18 @@ fn patch_jar(path: &Path, list: &[Cloak]) -> Result<()> {
             }
             output.start_file(format!("assets/morn/textures/cloth{print}.png"), options)?;
             output.write_all(&atlas)?;
+        }
+        for pet in &catalog.pets {
+            let key = format!("pet-{}", pet.id);
+            output.start_file(format!("assets/morn/{key}.json"), options)?;
+            output.write_all(&pet.data()?)?;
+            output.start_file(format!("assets/morn/textures/{key}.png"), options)?;
+            output.write_all(&pet.thumb)?;
+            items.push(json!({
+                "name": pet.name, "group": "Pets", "slot": "headPet", "bone": "head",
+                "customId": key, "creatorCape": catalog.creators.contains(&pet.id),
+                "moonGlow": false, "boxes": []
+            }));
         }
         output.start_file("assets/morn/locker.json", options)?;
         serde_json::to_writer(&mut output, &items)?;
@@ -360,10 +401,12 @@ pub(super) fn stage(c: &Context, account: &str, temp: &Path, vm: &mut Vec<String
     let dir = folder(&c.app.path().app_local_data_dir()?, account)?;
     let mut list = load(&dir)?;
     append_reward(&mut list, &c.db, account)?;
-    if list.is_empty() {
+    let mut catalog = live::cached(c);
+    list.append(&mut catalog.capes);
+    if list.is_empty() && catalog.pets.is_empty() {
         return Ok(());
     }
-    patch_jar(&path, &list)?;
+    patch_jar(&path, &list, &catalog)?;
     vm.push(format!(
         "-Dmorn.customCloakSelection={}",
         safe(&dir, "selected.txt")?.display()
@@ -386,7 +429,7 @@ mod tests {
         let mut list = Vec::new();
         append_reward(&mut list, &db, &account)?;
         assert!(list.is_empty());
-        for day in 0..5 {
+        for day in 0..30 {
             creator::visit(&db, &account, day * 86_400)?;
         }
         creator::unlock(&db, &account)?;
@@ -420,7 +463,7 @@ mod tests {
         writer.start_file("assets/morn/locker.json", SimpleFileOptions::default())?;
         writer.write_all(b"[]")?;
         writer.finish()?;
-        patch_jar(&jar, &list)?;
+        patch_jar(&jar, &list, &live::Catalog::default())?;
         let mut z = ZipArchive::new(fs::File::open(jar)?)?;
         let items: Vec<Value> = serde_json::from_reader(z.by_name("assets/morn/locker.json")?)?;
         for item in &items[..LIMIT] {
@@ -481,7 +524,7 @@ mod tests {
             z.write_all(b"unchanged")?;
             z.finish()?;
         }
-        patch_jar(&jar, &list)?;
+        patch_jar(&jar, &list, &live::Catalog::default())?;
         let mut z = ZipArchive::new(fs::File::open(jar)?)?;
         let items: Vec<Value> = serde_json::from_reader(z.by_name("assets/morn/locker.json")?)?;
         assert!(z.by_name("assets/morn/textures/vidavafk-moon.png").is_err());

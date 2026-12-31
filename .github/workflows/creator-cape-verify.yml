@@ -1,9 +1,25 @@
-name: Morn 0.9.35 checks and Windows preview
+name: Morn 0.9.36 checks and Windows preview
 on:
   push:
-    branches: [morn-0935-locker]
+    branches: [morn-0936-daily]
     paths:
       - 'companion/**'
+      - 'live/catalog.json'
+      - 'scripts/live-cosmetics.py'
+      - 'src/components/LiveShelf.tsx'
+      - 'src/lib/liveCosmetics*'
+      - 'src-tauri/src/engine/mod.rs'
+      - 'src-tauri/src/engine/cloaks/live.rs'
+      - 'src/App.tsx'
+      - 'src/components/DailyReward*.tsx'
+      - 'src/dailyReward.css'
+      - 'src/components/CreatorCapes.tsx'
+      - 'src/components/Skins.tsx'
+      - 'src/lib/dailyReward*'
+      - 'src/lib/creatorCapes.test.tsx'
+      - 'src/lib/engine.ts'
+      - 'src/lib/store.ts'
+      - 'src-tauri/src/engine/creator.rs'
       - 'src/lib/fireflyCat.ts'
       - 'scripts/firefly-cat.mjs'
       - 'src-tauri/src/engine/cloaks.rs'
@@ -48,7 +64,7 @@ jobs:
         if: matrix.minecraft == '1.21.11'
         run: |
           gradle -p companion/legacy --no-daemon build
-          cp companion/legacy/build/libs/Morn-Companion-0.9.35-12111.jar "morn-companion-1.21.11.jar"
+          cp companion/legacy/build/libs/Morn-Companion-0.9.36-12111.jar "morn-companion-1.21.11.jar"
       - name: Build exact modern mod
         if: matrix.minecraft != '1.21.11'
         run: python3 companion/check_versions.py "${{ matrix.minecraft }}" --package "morn-companion-${{ matrix.minecraft }}.jar"
@@ -94,7 +110,7 @@ jobs:
                   assert 'app/morn/client/FireflyCat.class' in z.namelist()
                   assert 'app/morn/client/CapeWings.class' in z.namelist()
                   assert 'app/morn/client/WorldTime.class' in z.namelist()
-                  assert meta['version'].split('-')[0] == '0.9.35'
+                  assert meta['version'].split('-')[0] == '0.9.36'
                   assert meta['id']=='morn_companion' and meta['depends']['minecraft']==version
                   assert not any('Emote' in name or '/emote' in name or '/sounds/' in name for name in z.namelist())
                   catalog=json.loads(z.read('assets/morn/locker.json'))
@@ -121,6 +137,7 @@ jobs:
         run: |
           rustup default stable
           rustup component add rustfmt clippy
+          python3 scripts/live-cosmetics.py check
           node scripts/firefly-cat.mjs
           git diff --exit-code -- companion/firefly-cat.json
           cargo fmt --manifest-path src-tauri/Cargo.toml
@@ -134,11 +151,11 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add src-tauri/companion*.b64 src-tauri/src/engine/cloaks.rs
+          git add src-tauri/companion*.b64 src-tauri/src/engine/cloaks/live.rs src-tauri/src/engine/mod.rs src-tauri/src/engine/cloaks.rs src-tauri/src/engine/creator.rs
           git diff --exit-code -- src-tauri/src
           git diff --cached --quiet && exit 0
-          git commit -m "Embed the six verified Morn Companion 0.9.35 builds"
-          git push origin HEAD:morn-0935-locker
+          git commit -m "Embed the six verified Morn Companion 0.9.36 builds"
+          git push origin HEAD:morn-0936-daily
       - id: embedded
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
     outputs:
@@ -165,6 +182,6 @@ jobs:
         run: node scripts/bundle.mjs windows
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: Morn-0.9.35-Windows-test
+          name: Morn-0.9.36-Windows-test
           path: release-assets/
           if-no-files-found: error

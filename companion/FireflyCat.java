@@ -14,13 +14,13 @@ final class FireflyCat {
     private record Encoded(boolean light, String data, String faces, String track) {}
     private record Vertex(float x,float y,float z,float nx,float ny,float nz,int rgb) {}
     private record Part(boolean light,Vertex[] vertices,int[] indices,short[] track) {}
-    private static final int FPS;
-    private static final Part[] PARTS;
-    static {
-        try(var r=Morn.resource("firefly-cat.json")){
+    private record Animation(int fps,Part[] parts) {}
+    private static final java.util.Map<String,Animation> animations=new java.util.concurrent.ConcurrentHashMap<>();
+    private static Animation load(String id){
+        String file="vidav-cat".equals(id)?"firefly-cat.json":id+".json";
+        try(var r=Morn.resource(file)){
             Asset asset=Morn.JSON.fromJson(r,Asset.class);
-            FPS=asset.fps();
-            PARTS=Arrays.stream(asset.parts()).map(FireflyCat::decode).toArray(Part[]::new);
+            return new Animation(asset.fps(),Arrays.stream(asset.parts()).map(FireflyCat::decode).toArray(Part[]::new));
         } catch(IOException e){throw new UncheckedIOException(e);}
     }
     private static ByteBuffer buffer(String data){
@@ -42,12 +42,13 @@ final class FireflyCat {
         motion.get(track);
         return new Part(source.light(),vertices,indices,track);
     }
-    static void draw(WingMesh.Sink fur,WingMesh.Sink glow,float seconds){
-        float frame=Math.max(0,seconds)*FPS;
+    static void draw(String id,WingMesh.Sink fur,WingMesh.Sink glow,float seconds){
+        Animation animation=animations.computeIfAbsent(id,FireflyCat::load);
+        float frame=Math.max(0,seconds)*animation.fps();
         int tick=(int)frame;
         float t=frame-tick;
         float[] m=new float[12];
-        for(Part part:PARTS){
+        for(Part part:animation.parts()){
             short[] track=part.track();
             int a=(tick%(track.length/12))*12,b=(a+12)%track.length;
             for(int i=0;i<12;i++)m[i]=(track[a+i]+(track[b+i]-track[a+i])*t)/1000f;

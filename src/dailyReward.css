@@ -1,0 +1,15 @@
+.surface.popup.daily-reward { width: min(380px, 92vw); text-align: center }
+.daily-reward .inside { position: relative; background: radial-gradient(ellipse at 50% 12%, #ffb3401e, transparent 55%) }
+.daily-reward .daily-hero svg { margin: 0 auto 10px }
+.daily-reward .inside .daily-hero h2 { font-size: 14px; margin: 0 }
+.daily-hero strong { display: block; color: var(--sun); font-size: 34px; letter-spacing: -1.3px; line-height: 1.35 }
+.daily-total { background: var(--field); border: var(--edge); border-radius: 12px; padding: 14px; text-align: left }
+.daily-total small { margin-top: 8px }
+.daily-total b:last-child { color: var(--sun); font-variant-numeric: tabular-nums }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-reduced="true"]) .daily-reward[open] .daily-hero svg { animation: daily-coin-in .36s ease-out }
+}
+@keyframes daily-coin-in {
+  from { opacity: 0; transform: translateY(6px) scale(.8) rotate(-12deg) }
+  70% { transform: translateY(-2px) scale(1.04) rotate(2deg) }
+}

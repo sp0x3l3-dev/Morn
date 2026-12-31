@@ -1,0 +1,17 @@
+name: Validate live Locker data
+on:
+  pull_request:
+    paths:
+      - 'live/catalog.json'
+      - 'scripts/live-cosmetics.py'
+      - '.github/workflows/live-cosmetics.yml'
+permissions:
+  contents: read
+jobs:
+  catalog:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 scripts/live-cosmetics.py check

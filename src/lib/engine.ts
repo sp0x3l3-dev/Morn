@@ -77,7 +77,9 @@ export type CreatorBalance = {
   points: number; daily: number; cost: number; id: string; owned: boolean; credited?: boolean
 }
 export type CustomCloak = { id: string; name: string; image: string }
-export type CloakCollection = { items: CustomCloak[]; equipped: string | null; creatorEquipped: boolean; catEquipped: boolean }
+export type PetModel = { fps: number; parts: { name: string; light: boolean; data: string; faces: string; track: string }[] }
+export type LiveItem = CustomCloak & { creator: boolean; model: PetModel | null }
+export type CloakCollection = { liveCape: string | null; livePet: string | null; items: CustomCloak[]; equipped: string | null; creatorEquipped: boolean; catEquipped: boolean }
 export type Skin = { id: string; name: string; image: string; variant: "slim" | "classic"; tags: string }
 type FileList = { files: { path: string; project: string | null; version: string | null; locked: boolean }[]; warnings: string[] }
 type Worlds = { worlds: string[]; backups: { key: string; world: string; time: number }[] }
@@ -120,6 +122,7 @@ export type CloudState = { available: boolean; enabled: boolean; phase: "unset" 
 type Queries = {
   cloudStatus: [Empty, CloudState]
   dailyPoints: [Empty, CreatorBalance]
+  liveCosmetics: [Empty, { items: LiveItem[]; offline: boolean }]
   customCloaks: [Empty, CloakCollection]
   locker: [Empty, Fit]
   activity: [Empty, { enabled: boolean; sessions: import("./activity").Session[] }]
@@ -158,7 +161,7 @@ type Results = Queries & {
   cloudEnable: [{ enabled: boolean }, null]
   unlockVidavCape: [Empty, CreatorBalance]
   importCloak: [{ name: string }, CloakCollection]
-  equipCloak: [{ cloak: string | null } | { cat: boolean }, CloakCollection]
+  equipCloak: [{ cloak: string | null } | { cat: boolean } | { pet: string | null }, CloakCollection]
   deleteCloak: [{ cloak: string }, CloakCollection]
   cloudBackup: [Empty, { count: number; created: number }]
   cloudRestore: [{ file: string }, { restored: number; skipped: number }]
@@ -247,7 +250,8 @@ export function useRead<K extends keyof Queries>(
     networkMode: "always",
     retry: false,
     staleTime: action === "dashboard" ? 2000 : 15000,
-    refetchInterval: poll && action === "dailyPoints" ? 86_400_000 - (Date.now() % 86_400_000) + 1000
+    refetchInterval: poll && action === "liveCosmetics" ? 300_000
+      : poll && action === "dailyPoints" ? () => 86_400_000 - (Date.now() % 86_400_000) + 1000
       : poll && action === "cloudStatus" ? 30000 : poll && action === "dashboard" ? (q) => {
       const job = (q.state.data as Dashboard | undefined)?.job
       return job && job[1].label !== "Playing" ? 1800 : 30000
@@ -318,17 +322,7 @@ export function usePlay() {
 export function useEvents() {
   const client = useQueryClient()
   const play = usePlay()
-  const accounts = useAccounts()
-  const account = accounts.data?.accounts.find(p => p.active && p.signedIn && !p.removing)?.profile.id ?? ""
-  const reward = useRead("dailyPoints", account, {}, !!account, true)
-  useEffect(() => {
-    if (!account || !reward.data?.credited) return
-    const key = ["morn", "dailyPoints", account, {}]
-    if (client.getQueryData(key) !== reward.data) return
-    // A cached profile or a StrictMode remount must not replay a credit.
-    client.setQueryData(key, { ...reward.data, credited: false })
-    useUi.getState().notify("+" + reward.data.daily + " daily points · Skins → Creator capes")
-  }, [account, client, reward.data])
+  useRead("liveCosmetics", "", {}, true, true)
   // Only this app-wide observer polls. Other screens share the query cache.
   const { data } = useRead("dashboard", "", {}, true, true)
   const selected = useUi((s) => s.selected)

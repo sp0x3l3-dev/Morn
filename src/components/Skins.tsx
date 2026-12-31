@@ -1,5 +1,5 @@
 import { chooseItem, closet, emptyFit, displayedGear, equipItem, ownsBanner, ownsItem } from "../lib/locker"
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { supportsCompanion } from "../lib/home"
 import { Check, Plus, RefreshCw, Search, X } from "lucide-react"
 import { authCall, describeError, useAccounts, type Player } from "../lib/auth"
@@ -8,6 +8,7 @@ import { run, useRead, useDashboard, type Fit, type Skin } from "../lib/engine"
 import type { ModelClothes } from "../lib/skinStage"
 import { Status, Dialog } from "./Shared"
 import { GameAppearance } from "./GameAppearance"
+import { LiveShelf } from "./LiveShelf"
 import { CreatorCapes } from "./CreatorCapes"
 import creatorCape from "../art/vidavafk.png?inline"
 import creatorMoon from "../art/vidavafk-moon.png?inline"
@@ -75,6 +76,7 @@ function Wardrobe({ player }: { player: Player | undefined }) {
   const studio = panel === "cosmetics"
   function switchPanel(value: typeof panel) {
     if (value === panel) return
+    pickLive("")
     show(value)
     tryItem(-1)
     face({back:value==="cloaks"||value==="creators"})
@@ -90,8 +92,27 @@ function Wardrobe({ player }: { player: Player | undefined }) {
   const profile = player?.profile
   const account = profile?.id ?? ""
   const creators = panel === "creators"
+  const [liveId, pickLive] = useState("")
+  const catalog = useRead("liveCosmetics", "", {}, studio || creators)
+  const liveItems = studio || creators ? catalog.data?.items.filter(i => i.creator === creators) ?? [] : []
+  const live = liveItems.find(i => i.id === liveId)
   const rewards = useRead("dailyPoints", account, {}, !!player && creators)
-  const custom = useRead("customCloaks", account, {}, !!player && (panel === "cloaks" || creators))
+  const custom = useRead("customCloaks", account, {}, !!player && (panel === "cloaks" || creators || studio))
+  const liveEquipped = !!live && (live.model ? custom.data?.livePet : custom.data?.liveCape) === live.id
+  async function toggleLive() {
+    if (!player) return open("account")
+    if (!live || busy || dashboard?.job || !custom.data || custom.error) return
+    const id = liveEquipped ? null : live.id
+    wait(true)
+    try {
+      const changed = await run("equipCloak", account, live.model ? { pet: id } : { cloak: id })
+      if (changed) {
+        pickCustom(null)
+        await custom.refetch()
+        notify(live.name + (id ? " equipped." : " removed."))
+      }
+    } finally { wait(false) }
+  }
   const imported = custom.data?.items.length ?? 0
   const [customPick,pickCustom]=useState<string | null>(null)
   const [cloakName,setCloakName]=useState("")
@@ -100,7 +121,7 @@ function Wardrobe({ player }: { player: Player | undefined }) {
   async function unlockCape() {
     const offer = rewards.data
     if (!offer || offer.owned || offer.points < offer.cost || busy) return
-    if (!await confirm("Spend " + offer.cost + " points to unlock the VidavAFK × Morn cape and black cat?")) return
+    if (!await confirm("Spend " + offer.cost + " coins to unlock the VidavAFK × Morn cape and black cat?")) return
     wait(true)
     try {
       const result = await run("unlockVidavCape", account)
@@ -142,6 +163,7 @@ function Wardrobe({ player }: { player: Player | undefined }) {
   const fit=useMemo(()=>({...raw,gear:raw.gear.filter(n=>ownsItem(n,owner))}),[raw,owner])
   const [chosen,tryItem]=useState(-1)
   function inspect(n:number){
+    pickLive("")
     tryItem(n)
     face({back:closet[n]?.slot==="back"})
   }
@@ -162,6 +184,17 @@ function Wardrobe({ player }: { player: Player | undefined }) {
   const [id, select] = useState("")
   const [previewCape, tryCape] = useState<string | null>(null)
   const [turn, face] = useState({ back: false })
+  const rewardProfile = useUi(s => s.rewardProfile)
+  useEffect(() => {
+    if (!rewardProfile) return
+    useUi.setState({ rewardProfile: null })
+    if (rewardProfile === account) {
+      show("creators")
+      tryItem(-1)
+      pickLive("")
+      face({ back: true })
+    }
+  }, [account, rewardProfile])
   const [busy, wait] = useState(false)
   const worn = profile?.skins.find(s => s.active)
   const capes = profile?.capes ?? []
@@ -180,11 +213,14 @@ function Wardrobe({ player }: { player: Player | undefined }) {
   const variant = skin?.variant ?? "classic"
   const capeImage = creators ? creatorCape : panel==="cloaks" ? customCape?.image??null : cape ? cloth.data?.image ?? null : null
   const clothes = useMemo<ModelClothes | null>(() => image ? {
-    image, variant, gear, cat: creators, cape: capeImage, capeGlow: creators ? creatorMoon : null,
-  } : null, [image, variant, gear, capeImage, creators])
-  const preview = chosen>=0 || !!selected || capeId !== equipped || panel==="cloaks" || creators
+    image, variant, gear: live ? [] : gear,
+    cat: live ? !!live.model : creators, petModel: live?.model ?? null,
+    cape: live ? live.model ? null : live.image : capeImage,
+    capeGlow: creators && !live ? creatorMoon : null,
+  } : null, [image, variant, gear, capeImage, creators, live])
+  const preview = !!live || chosen>=0 || !!selected || capeId !== equipped || panel==="cloaks" || creators
   const matches = saved.data?.filter(s => (s.name + " " + s.tags).toLowerCase().includes(filter.trim().toLowerCase()))
-  function choose(next: string) { show("skins"); tryItem(-1); select(next); face({ back: false }) }
+  function choose(next: string) { pickLive(""); show("skins"); tryItem(-1); select(next); face({ back: false }) }
   function reset() { choose(""); tryCape(null) }
   async function equip(kind: "skin" | "cape") {
     if (!profile) return open("account")
@@ -240,13 +276,21 @@ function Wardrobe({ player }: { player: Player | undefined }) {
           {targets.map(i=><option key={i.id} value={i.id}>{i.name} · {i.loader} {i.version}</option>)}
         </select>}
         {studio&&eligible&&locker.error&&<Status query={locker}/>}
+        {(studio || creators) && <>
+          <LiveShelf items={liveItems} selected={liveId} equipped={liveEquipped}
+            signedIn={!!player} disabled={busy || !!dashboard?.job || !!custom.error || !custom.data}
+            pick={entry => { tryItem(-1); pickLive(entry?.id ?? ""); face({back:entry ? !entry.model : creators}) }}
+            toggle={() => void toggleLive()} />
+          {catalog.data?.offline && <small>Live items couldn’t refresh. Any saved items are still available.</small>}
+          {studio && player && liveItems.length > 0 && <Status query={custom}/>}
+        </>}
         {creators ? <>
           <CreatorCapes signedIn={!!player} rewards={rewards.data}
             equipped={!!custom.data?.creatorEquipped} catEquipped={!!custom.data?.catEquipped}
-            toggleCat={() => void toggleCat()} preview={back => face({back})}
+            toggleCat={() => { pickLive(""); void toggleCat() }} preview={back => { pickLive(""); face({back}) }}
             disabled={busy || !!dashboard?.job || !!rewards.error || !!custom.error || !custom.data}
             signIn={() => open("account")} unlock={() => void unlockCape()}
-            toggle={() => { if (rewards.data) void toggleCloak(rewards.data.id) }}/>
+            toggle={() => { pickLive(""); if (rewards.data) void toggleCloak(rewards.data.id) }}/>
           {player && <><Status query={rewards}/><Status query={custom}/></>}
           {dashboard?.job && <small>Finish the current job or close Minecraft before changing your cape.</small>}
         </> : panel==="cloaks"?<section className="box stack">

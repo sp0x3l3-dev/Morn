@@ -50,12 +50,19 @@ public final class Catalog {
     static final Item[] ITEMS=read("locker.json",Item[].class);
     static final int BANNER=37;
     static boolean isCat(Item item){return "vidav-cat".equals(item.customId());}
+    static boolean headPet(Item item){
+        return isCat(item) || ("headPet".equals(item.slot()) && item.customId()!=null
+            && item.customId().startsWith("pet-"));
+    }
+    static Identifier petThumb(Item item){
+        return isCat(item) ? CAT_THUMB : Identifier.fromNamespaceAndPath("morn","textures/"+item.customId()+".png");
+    }
     static boolean catVisible(){
-        for(int i:visible().gear())if(isCat(ITEMS[i]))return true;
+        for(int i:visible().gear())if(headPet(ITEMS[i]))return true;
         return false;
     }
     static boolean retained(int n){
-        return n>=0 && n<ITEMS.length && ("Cloaks".equals(ITEMS[n].group()) || n==36 || isCat(ITEMS[n]));
+        return n>=0 && n<ITEMS.length && ("Cloaks".equals(ITEMS[n].group()) || n==36 || headPet(ITEMS[n]));
     }
     static boolean owned(int n){
         return retained(n) && (n!=BANNER || Morn.creator);
@@ -67,8 +74,8 @@ public final class Catalog {
     }
     static final Identifier BADGE=Identifier.fromNamespaceAndPath("morn","textures/badge.png");
     static final Identifier FONT=Identifier.fromNamespaceAndPath("morn","badge");
-    // 18 built-in prints, 16 imported cloaks and one creator reward.
-    static final Identifier[] PRINTS=new Identifier[35];
+    // Each staged item can add at most one print after the 18 base textures.
+    static final Identifier[] PRINTS=new Identifier[18+ITEMS.length];
     static Fit fit=Fit.initial();
     static int selection=-1;
     static {
@@ -102,13 +109,20 @@ public final class Catalog {
         if(Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS))loadCape(path);
         Path pet=path.resolveSibling("cat.txt");
         if(Files.isRegularFile(pet,LinkOption.NOFOLLOW_LINKS) && Files.size(pet)==1 && Files.readString(pet).equals("1")){
-            for(int i=0;i<ITEMS.length;i++)if(isCat(ITEMS[i])){fit=fit.toggle(i);break;}
+            for(int i=0;i<ITEMS.length;i++)if(isCat(ITEMS[i])){fit=fit.toggle(i);return;}
+        }
+        Path extra=path.resolveSibling("live-pet.txt");
+        if(Files.isRegularFile(extra,LinkOption.NOFOLLOW_LINKS) && Files.size(extra)<=64){
+            String key="pet-"+Files.readString(extra).trim();
+            for(int i=0;i<ITEMS.length;i++)if(headPet(ITEMS[i]) && key.equals(ITEMS[i].customId())){
+                fit=fit.toggle(i);break;
+            }
         }
     }
     private static void loadCape(Path path) throws IOException {
         if(Files.size(path)>64)throw new IOException();
         String id=Files.readString(path).trim();
-        for(int i=0;i<ITEMS.length;i++)if(!isCat(ITEMS[i]) && id.equals(ITEMS[i].customId())){
+        for(int i=0;i<ITEMS.length;i++)if(!headPet(ITEMS[i]) && id.equals(ITEMS[i].customId())){
             int chosen=i;
             int[] gear=Arrays.stream(fit.gear()).filter(n->!ITEMS[n].slot().equals("back")).toArray();
             gear=Arrays.copyOf(gear,gear.length+1);gear[gear.length-1]=chosen;
@@ -146,18 +160,23 @@ public final class Catalog {
         try{
             String id="";
             boolean cat=false;
+            String livePet="";
             for(int n:next.gear()){
                 if(isCat(ITEMS[n]))cat=true;
+                else if(headPet(ITEMS[n]))livePet=ITEMS[n].customId().substring(4);
                 else if(ITEMS[n].customId()!=null)id=ITEMS[n].customId();
             }
             int[] builtIn=Arrays.stream(next.gear()).filter(n->ITEMS[n].customId()==null).toArray();
             Fit stored=new Fit(next.wheel(),builtIn,next.pins(),next.banner());
             Path path=customFile();
-            if((cat||!id.isEmpty())&&path==null)throw new IOException();
+            if((cat||!livePet.isEmpty()||!id.isEmpty())&&path==null)throw new IOException();
             write(file(),Morn.JSON.toJson(stored));
             if(path!=null){
                 write(path,id);
-                if(Arrays.stream(ITEMS).anyMatch(Catalog::isCat))write(path.resolveSibling("cat.txt"),cat?"1":"0");
+                if(Arrays.stream(ITEMS).anyMatch(Catalog::headPet)){
+                    write(path.resolveSibling("live-pet.txt"),livePet);
+                    write(path.resolveSibling("cat.txt"),cat?"1":"0");
+                }
             }
             fit=next;selection=-1;Morn.notice="";
             return true;
