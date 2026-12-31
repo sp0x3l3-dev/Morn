@@ -8,7 +8,7 @@ import net.minecraft.network.chat.*;
 import net.minecraft.resources.Identifier;
 
 public final class Catalog {
-    record Item(String name,String group,String slot,String bone,float[][] boxes,String customId) {}
+    record Item(String name,String group,String slot,String bone,float[][] boxes,String customId,boolean creatorCape,boolean moonGlow) {}
     // Preserve legacy slots for users who switch back to 0.9.14. No actions read these slots.
     record Fit(int[] wheel,int[] gear,UUID[] pins,boolean banner) {
         Fit(int[] wheel,int[] gear){this(wheel,gear,null,false);}
@@ -55,9 +55,14 @@ public final class Catalog {
     static boolean owned(int n){
         return retained(n) && (n!=BANNER || Morn.creator);
     }
+    static final Identifier VIDAV_MOON=Identifier.fromNamespaceAndPath("morn","textures/vidavafk-moon.png");
+    static int moonAlpha(){
+        return CapeMotion.moonAlpha(WorldTime.dayTicks(),System.nanoTime(),Morn.wallet!=null&&Morn.wallet.instantMotion);
+    }
     static final Identifier BADGE=Identifier.fromNamespaceAndPath("morn","textures/badge.png");
     static final Identifier FONT=Identifier.fromNamespaceAndPath("morn","badge");
-    static final Identifier[] PRINTS=new Identifier[34];
+    // 18 built-in prints, 16 imported cloaks and one creator reward.
+    static final Identifier[] PRINTS=new Identifier[35];
     static Fit fit=Fit.initial();
     static int selection=-1;
     static {
@@ -145,8 +150,9 @@ public final class Catalog {
         if(selection<0||worn.has(selection))return worn;
         return fit.toggle(selection).dressed();
     }
-    static boolean cloak(){
-        for(int i:visible().gear)if(ITEMS[i].group.equals("Cloaks"))return true;
-        return false;
+    static Item visibleCloak(){
+        for(int i:visible().gear)if(ITEMS[i].group.equals("Cloaks"))return ITEMS[i];
+        return null;
     }
+    static boolean cloak(){return visibleCloak()!=null;}
 }

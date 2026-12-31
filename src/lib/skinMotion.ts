@@ -1,6 +1,11 @@
 import type { PlayerObject } from "skinview3d"
 import { BufferGeometry, Vector3, Float32BufferAttribute, BoxGeometry, type Mesh } from "three"
 
+// Same envelope as CapeMotion.moonAlpha in Companion.
+export function moonOpacity(seconds: number, reduced: boolean) {
+  return reduced ? 0.6 : 0.6 - 0.4 * Math.cos(2 * Math.PI * seconds / 3.2)
+}
+
 export const capeDepth = 1.4
 export const motions = ["Idle", "Walk"] as const
 export type Motion = typeof motions[number]

@@ -29,7 +29,7 @@ tasks.withType(JavaCompile).configureEach {
     options.compilerArgs += ['-Xmaxerrs', '200', '-proc:none']
 }
 
-version = '0.9.33-12111'
+version = '0.9.34-12111'
 base.archivesName = 'Morn-Companion'
 tasks.register('prepareResources', Exec) {
     commandLine 'python3', file('prepare_resources.py'), layout.buildDirectory.dir('port-resources').get().asFile

@@ -59,6 +59,18 @@ Morn refreshes the selected account using the system credential store. It can re
 
 ## Activity and player customisation
 
+### Creator capes
+
+Open **Skins → Creator capes** to preview the VidavAFK × Morn cape. Morn gives your signed-in Minecraft profile 10 free points on each day you use the launcher (00:00 UTC reset). After five days, choose **Unlock for 50 points** and confirm, then choose **Equip cape**. Missed days keep your balance intact. Points and ownership are local to this device and profile.
+
+Enable **In game → Morn Companion** on a supported Fabric instance and launch through Morn. Open **Right Shift → Creators** to manage the unlocked cape in game. It uses the back slot and is visible locally. It stays separate from **Cloaks & fish** and the 16 imports in **My cloaks**.
+
+The launcher always previews the crescent. In the Overworld, its glow fades in at dusk and fades out by morning. Equipping an Elytra puts your current Morn design on both wings while standing or gliding. Unequip the Elytra to restore the cloak. This works with built-in, imported and creator cloaks. The effect is local and cosmetic.
+
+### Adding mods
+
+Open **Content → Add content** or select your target instance in **Discover → Mods**. Choose **Add** and confirm the trusted mod and its dependencies. **Already downloaded** means that the selected instance already has the Modrinth project, even if disabled. Enable it from **Content** or open the project to choose a different version. Local files without a Modrinth project ID use a fallback icon.
+
 Open **Activity** for a seven-day or thirty-day chart, instance rankings and local history. Select **Playtime settings** to pause or clear recording. Timing starts when Java launches and includes the menu. All accounts on this computer share the same local history.
 
 Choose **Skins → In game**, select a Fabric 26.2 or 26.3 instance and enable **Morn Companion**. Both use Java 25. For 26.2 use Fabric Loader 0.20.1+ and Fabric API 0.161.2+26.2. For 26.3 use Loader 0.19.5+ and Fabric API 0.170.x. An integrated launch shares up to 64 saved skins with the instance. Turning off the companion takes effect on your next launch.

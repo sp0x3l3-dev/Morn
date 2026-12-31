@@ -1,0 +1,157 @@
+name: Morn 0.9.34 checks and Windows preview
+on:
+  push:
+    branches: [morn-0934-vidavafk]
+    paths:
+      - 'companion/**'
+      - 'src/components/Discover.tsx'
+      - 'src/lib/discover.test.tsx'
+      - '.github/workflows/creator-cape-verify.yml'
+permissions:
+  contents: read
+concurrency:
+  group: creator-cape-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  companion:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        minecraft: ['1.21.11','26.1','26.1.1','26.1.2','26.2','26.3']
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.minecraft == '1.21.11' && '21' || '25' }}
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+      - uses: gradle/actions/setup-gradle@v4
+        if: matrix.minecraft == '1.21.11'
+        with:
+          gradle-version: '9.2.1'
+      - name: Build exact legacy mod
+        if: matrix.minecraft == '1.21.11'
+        run: |
+          gradle -p companion/legacy --no-daemon build
+          cp companion/legacy/build/libs/Morn-Companion-0.9.34-12111.jar "morn-companion-1.21.11.jar"
+      - name: Build exact modern mod
+        if: matrix.minecraft != '1.21.11'
+        run: python3 companion/check_versions.py "${{ matrix.minecraft }}" --package "morn-companion-${{ matrix.minecraft }}.jar"
+      - name: Check cloth motion
+        if: matrix.minecraft == '26.3'
+        run: |
+          mkdir -p "$RUNNER_TEMP/cape-test"
+          javac -d "$RUNNER_TEMP/cape-test" companion/CapeMotion.java companion/WingMesh.java companion/test/CapeMotionTest.java companion/test/WingMeshTest.java
+          java -cp "$RUNNER_TEMP/cape-test" app.morn.client.CapeMotionTest
+          java -cp "$RUNNER_TEMP/cape-test" app.morn.client.WingMeshTest
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: creator-cape-${{ matrix.minecraft }}
+          path: morn-companion-${{ matrix.minecraft }}.jar
+          if-no-files-found: error
+  embed-and-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    needs: [companion]
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: creator-cape-*
+          merge-multiple: true
+          path: verified-mods
+      - name: Embed matching Companion binaries
+        run: |
+          python3 - <<'PY'
+          import base64,pathlib,zipfile,json
+          for version in ('1.21.11','26.1','26.1.1','26.1.2','26.2','26.3'):
+              jar=pathlib.Path(f'verified-mods/morn-companion-{version}.jar')
+              raw=jar.read_bytes()
+              with zipfile.ZipFile(jar) as z:
+                  meta=json.loads(z.read('fabric.mod.json'))
+                  assert 'WingsMixin' in json.loads(z.read('morn.mixins.json'))['client']
+                  assert 'app/morn/client/CapeWings.class' in z.namelist()
+                  assert 'app/morn/client/WorldTime.class' in z.namelist()
+                  assert meta['version'].startswith('0.9.34')
+                  assert meta['id']=='morn_companion' and meta['depends']['minecraft']==version
+                  assert not any('Emote' in name or '/emote' in name or '/sounds/' in name for name in z.namelist())
+                  catalog=json.loads(z.read('assets/morn/locker.json'))
+                  assert len(catalog)==90 and catalog[36]['name']=='Goldfish'
+                  assert all(i==36 or item['group'] in ('Cloaks','Retired') for i,item in enumerate(catalog))
+                  assert all(not item['boxes'] for item in catalog if item['group']=='Retired')
+                  assert set(json.loads(z.read('assets/morn/licensed-items.json')))=={'36'}
+                  assert 'key.morn.emotes' not in json.loads(z.read('assets/morn/lang/en_us.json'))
+                  assert b'customId' in z.read('app/morn/client/Catalog$Item.class')
+                  assert b'creatorCape' in z.read('app/morn/client/Catalog$Item.class')
+                  assert b'moonGlow' in z.read('app/morn/client/Catalog$Item.class')
+                  assert b'vidavafk-moon.png' in z.read('app/morn/client/Catalog.class')
+                  assert b'Creators' in z.read('app/morn/client/Wardrobe.class')
+                  assert b'morn.customCloakSelection' in z.read('app/morn/client/Catalog.class')
+                  assert json.loads(z.read('assets/morn/lang/en_us.json'))['key.category.morn.controls']=='Morn'
+              encoded=base64.b64encode(raw)
+              split=120*((len(encoded)+479)//480)
+              for i in range(4):
+                  part=encoded[i*split:(i+1)*split]
+                  name=('companion.b64' if i==0 else f'companion-part{i+1}.b64') if version=='26.3' else f'companion-{version}-part{i+1}.b64'
+                  pathlib.Path(f'src-tauri/{name}').write_bytes(b'\n'.join(part[j:j+120] for j in range(0,len(part),120))+b'\n')
+          PY
+      - name: Check the launcher with the newly embedded mods
+        run: |
+          rustup default stable
+          rustup component add rustfmt clippy
+          cargo fmt --manifest-path src-tauri/Cargo.toml
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libdbus-1-dev libssl-dev
+          npm ci
+          npm run check
+          cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D warnings
+      - name: Save rebuilt Companion libraries to the update branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src-tauri/companion*.b64 src-tauri/src/engine/{content,mod,creator,cloaks}.rs
+          git diff --exit-code -- src-tauri/src
+          git diff --cached --quiet && exit 0
+          git commit -m "Embed the six verified Morn Companion 0.9.34 builds"
+          git push origin HEAD:morn-0934-vidavafk
+      - id: embedded
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+    outputs:
+      sha: ${{ steps.embedded.outputs.sha }}
+  windows-preview:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    needs: [embed-and-check]
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ needs.embed-and-check.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: rustup default stable
+      - run: npm ci
+      - run: npm run check
+      - name: Build Windows test installers
+        env:
+          MORN_REPOSITORY: ${{ github.repository }}
+        run: node scripts/bundle.mjs windows
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: Morn-0.9.34-Windows-test
+          path: release-assets/
+          if-no-files-found: error

@@ -25,10 +25,10 @@
 }
 .surface .tabs button[aria-pressed="true"] { animation: tab-enter .27s ease-out; }
 .surface .tabs + * { animation: reveal .26s ease-out; }
-.surface .instance-grid > *, .surface .pack-grid > *, .session-row, .metrics > *, .surface button.project { animation: reveal .34s backwards; }
-:is(.instance-grid, .pack-grid, .metrics) > *:nth-child(2), .session-row:nth-child(3), button.project:nth-child(2) { animation-delay: .045s; }
-:is(.instance-grid, .pack-grid, .metrics) > *:nth-child(3), .session-row:nth-child(4), button.project:nth-child(3) { animation-delay: .09s; }
-:is(.instance-grid, .pack-grid, .metrics) > *:nth-child(4), .session-row:nth-child(5), button.project:nth-child(4) { animation-delay: .135s; }
+.surface .instance-grid > *, .surface .pack-grid > *, .session-row, .metrics > *, .surface .project { animation: reveal .34s backwards; }
+:is(.instance-grid, .pack-grid, .metrics) > *:nth-child(2), .session-row:nth-child(3), .project:nth-child(2) { animation-delay: .045s; }
+:is(.instance-grid, .pack-grid, .metrics) > *:nth-child(3), .session-row:nth-child(4), .project:nth-child(3) { animation-delay: .09s; }
+:is(.instance-grid, .pack-grid, .metrics) > *:nth-child(4), .session-row:nth-child(5), .project:nth-child(4) { animation-delay: .135s; }
 @keyframes rail-enter { from { transform: scaleY(.24); opacity: 0 } }
 @keyframes tab-enter { from { transform: scale(.92) } }
 @keyframes reveal { from { opacity: 0; transform: translateY(8px) } }

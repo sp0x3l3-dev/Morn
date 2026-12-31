@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react"
-import { ArrowLeft, ChevronRight, Download, Search } from "lucide-react"
+import { useQueryClient } from "@tanstack/react-query"
+import { ArrowLeft, Check, ChevronRight, Download, Plus, Search } from "lucide-react"
 import { useUi, type Category } from "../lib/store"
 import { run, useRead, type ProjectRef } from "../lib/engine"
 import { Status, Target, goInstance } from "./Shared"
-import { loaders } from "../lib/home"
+import { loaders, type Instance } from "../lib/home"
 
 const kinds = {
   mod: "Mods",
@@ -31,7 +32,39 @@ export function ProjectIcon({ hit }: { hit: Pick<ProjectRef, "title" | "icon_url
   )
 }
 
-function ProjectPage({ hit, back }: { hit: ProjectRef; back: () => void }) {
+function confirmInstall(title: string, target: string) {
+  return confirm(`Install ${title} and required dependencies${target ? " into " + target : ""}? Only install trusted files. Mods can run code with your permissions.`)
+}
+
+// One instance-scoped read for the whole list, shared with the detail page.
+function useModInstall(i: Instance, enabled: boolean) {
+  const client = useQueryClient()
+  const inventory = useRead("installedMods", i.id, {}, enabled && !!i.id)
+  const [pending, setPending] = useState("")
+  const busy = !!pending || !inventory.data || !!inventory.error
+  async function add(project: string, title: string, version = "") {
+    if (!i.id || busy) return
+    const entry = inventory.data?.[project]
+    if (entry && (!version || entry.version === version || entry.locked)) return
+    setPending(project)
+    try {
+      if (!await confirmInstall(title, i.name)) return
+      const count = await run("install", i.id, { project, version, world: "" })
+      if (count !== undefined) {
+        useUi.getState().notify("Installed " + count + " files into " + i.name + ".")
+      }
+      // Also refresh after a failed attempt in case another install finished first.
+      await client.invalidateQueries({ queryKey: ["morn", "installedMods", i.id] })
+    } finally {
+      setPending("")
+    }
+  }
+  return { inventory, busy, pending, add }
+}
+
+function ProjectPage({ hit, back, mods }: {
+  hit: ProjectRef; back: () => void; mods: ReturnType<typeof useModInstall>
+}) {
   const i = useUi((s) => s.selected)
   const notify = useUi((s) => s.notify)
   const [release, choose] = useState("")
@@ -46,19 +79,17 @@ function ProjectPage({ hit, back }: { hit: ProjectRef; back: () => void }) {
   const chosen = p?.releases.find((v) => v.id === release)
   const v = chosen ?? recommended
   const version = chosen?.id ?? (p?.project_type === "mod" ? "" : v?.id ?? "")
+  const mod = hit.project_type === "mod"
+  const installed = mod ? mods.inventory.data?.[hit.project_id] : undefined
+  const downloaded = !!installed && (!version || version === installed.version)
+  const locked = !!installed?.locked && !downloaded
   const worlds = useRead("worlds", i.id, {}, !!i.id && p?.project_type === "datapack")
   async function install() {
     if (!p || !v) return
+    if (mod) return mods.add(p.id, p.title, version)
     set(true)
     try {
-      if (
-        !(await confirm(
-          "Install " +
-            p.title +
-            " and required dependencies? Only install trusted files. Mods can run code with your permissions.",
-        ))
-      )
-        return
+      if (!await confirmInstall(p.title, pack ? "" : i.name)) return
       const result = pack
         ? await run("installPack", "", { project: p.id, version: v.id })
         : await run("install", target, { project: p.id, version, world })
@@ -120,14 +151,18 @@ function ProjectPage({ hit, back }: { hit: ProjectRef; back: () => void }) {
                 </select>
               </label>
             )}
+            {mod && mods.inventory.error && <Status query={mods.inventory}/>}
+            {installed?.disabled && <small>This mod is disabled. Enable it in the instance’s Content tab.</small>}
             <button
-              className="primary"
-              disabled={busy || !v || (!pack && !i.id) || (p.project_type === "datapack" && !world)}
+              className={downloaded || locked ? "soft downloaded" : "primary"}
+              disabled={busy || downloaded || locked || (mod && mods.busy) || !v || (!pack && !i.id) || (p.project_type === "datapack" && !world)}
               onClick={install}
             >
-              <Download />
-              {busy
-                ? "Installing"
+              {downloaded ? <Check /> : <Download />}
+              {downloaded ? "Already downloaded"
+                : locked ? "Unlock in Content to change versions"
+                : busy || (mod && mods.pending === hit.project_id) ? "Installing"
+                : installed ? "Switch version in " + i.name
                 : p.project_type === "modpack"
                   ? "Install as a new instance"
                   : i.id ? "Install into " + i.name : "Select an instance"}
@@ -165,6 +200,7 @@ function ProjectPage({ hit, back }: { hit: ProjectRef; back: () => void }) {
 export function Discover() {
   const i = useUi((s) => s.selected)
   const { project: hit, category: kind, go } = useUi()
+  const mods = useModInstall(i, (hit?.project_type ?? kind) === "mod")
   const [text, type] = useState("")
   const [query, debounce] = useState("")
   const [sort, sortBy] = useState("relevance")
@@ -179,6 +215,12 @@ export function Discover() {
     }, 340)
     return () => clearTimeout(timer)
   }, [text])
+  useEffect(() => {
+    if (kind !== "mod") return
+    target(i.id ? i.version : "")
+    select(i.id && i.loader !== "Vanilla" ? i.loader.toLowerCase() : "")
+    skip(0)
+  }, [kind, i.id, i.version, i.loader])
   const versions = useRead("versions", "", {})
   const results = useRead(
     "search",
@@ -197,11 +239,14 @@ export function Discover() {
   useEffect(() => {
     document.querySelector("main:not([hidden])")?.scrollTo(0, 0)
   }, [hit, offset])
-  if (hit) return <ProjectPage key={hit.project_id} hit={hit} back={() => go("Discover", undefined, kind)} />
+  if (hit) return <ProjectPage key={hit.project_id + i.id} hit={hit} mods={mods} back={() => go("Discover", undefined, kind)} />
   return (
     <>
       <div className="row">
         <h1 className="grow">Discover</h1>
+        {kind === "mod" && (i.id
+          ? <label className="row"><small>Target instance</small><Target /></label>
+          : <button className="soft" onClick={() => useUi.getState().open("create")}>Create instance</button>)}
         <small>Modrinth</small>
       </div>
       <div className="tabs">
@@ -323,17 +368,33 @@ export function Discover() {
         <section className="stack">
           <Status query={results} />
           {results.data?.hits.length === 0 && <p>No results. Try clearing a filter.</p>}
-          {results.data?.hits.map((row) => (
-            <button className="box row project" key={row.project_id} onClick={() => go("Discover", undefined, kind, row)}>
-              <ProjectIcon hit={row} />
-              <span className="grow min-w-0">
-                <b>{row.title}</b> <small className="inline">by {row.author}</small>
-                <span className="desc">{row.description}</span>
-              </span>
-              <small className="downloads-count"><Download size={14} />{Intl.NumberFormat(undefined, { notation: "compact" }).format(row.downloads)}</small>
-              <ChevronRight size={17} />
-            </button>
-          ))}
+          {kind === "mod" && mods.inventory.error && <Status query={mods.inventory}/>}
+          {results.data?.hits.map(row => {
+            const quick = kind === "mod" && !!i.id && row.project_type === "mod"
+            const entry = quick ? mods.inventory.data?.[row.project_id] : undefined
+            const adding = mods.pending === row.project_id
+            const label = entry ? "Already downloaded" : adding ? "Installing" : "Add"
+            return (
+              <div className="box row project" data-installed={!!entry} key={row.project_id}>
+                <button className="row grow project-open" onClick={() => go("Discover", undefined, kind, row)}>
+                  <ProjectIcon hit={row} />
+                  <span className="grow min-w-0">
+                    <b>{row.title}</b> <small className="inline">by {row.author}</small>
+                    <span className="desc">{row.description}</span>
+                  </span>
+                  <small className="downloads-count"><Download size={14} />{Intl.NumberFormat(undefined, { notation: "compact" }).format(row.downloads)}</small>
+                  <ChevronRight size={17} />
+                </button>
+                {quick && <button className={entry ? "soft quick-add downloaded" : "primary quick-add"}
+                  disabled={!!entry || mods.busy}
+                  aria-label={label + " · " + row.title + " · " + i.name}
+                  title={entry?.disabled ? "Disabled in " + i.name : i.name}
+                  onClick={() => void mods.add(row.project_id, row.title)}>
+                  {entry ? <Check /> : <Plus />}{label}
+                </button>}
+              </div>
+            )
+          })}
           {results.data && (
             <div className="row">
               <button className="soft" disabled={!offset} onClick={() => skip(offset - 18)}>

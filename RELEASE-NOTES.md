@@ -1,3 +1,10 @@
+# 0.9.34 — Quick installs and clearer mod lists
+
+- Select an instance in **Discover** and use **Add** to install a compatible mod directly from the results. Open the mod page to choose a specific release.
+- Mods already in that instance now show **Already downloaded**, even when disabled.
+- Find mods by their Modrinth icons in **Content**. Saved skins and the sidebar now show player faces.
+- Fixed a Morn Companion crash that could happen when the title screen first appeared.
+
 # 0.9.33 — Cloaks & Goldfish
 
 - Removed all Morn emotes, previews, audio, keybind and purchase flow.

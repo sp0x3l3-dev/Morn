@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest"
+import { renderToStaticMarkup } from "react-dom/server"
+import { moonOpacity } from "./skinMotion"
+import { CreatorCapes } from "../components/CreatorCapes"
+
+function card(points: number, owned = false, equipped = false, signedIn = true, disabled = false) {
+  const rewards = { id: "reward", points, owned, cost: 50, daily: 10 }
+  const noop = () => {}
+  return renderToStaticMarkup(<CreatorCapes signedIn={signedIn} rewards={rewards}
+    equipped={equipped} disabled={disabled} signIn={noop} unlock={noop} toggle={noop}/>)
+}
+
+describe("Creator capes", () => {
+  it("loops the moon smoothly and holds steady for reduced motion", () => {
+    expect(moonOpacity(0, false)).toBeCloseTo(0.2)
+    expect(moonOpacity(1.6, false)).toBeCloseTo(1)
+    expect(moonOpacity(3.2, false)).toBeCloseTo(moonOpacity(0, false))
+    for (const t of [0, 0.8, 1.6, 3.2]) expect(moonOpacity(t, true)).toBe(0.6)
+    expect(card(50)).toContain('class="creator-moon"')
+  })
+  it("offers a guest preview without showing cached account data", () => {
+    const html = card(60, true, true, false)
+    expect(html).toContain("VidavAFK")
+    expect(html).toContain("Sign in to earn points")
+    expect(html).not.toMatch(/60 points|Equipped|Unequip|Unlock for/)
+  })
+  it("only enables the unlock when affordable and idle", () => {
+    expect(card(10)).toContain("4 more days")
+    expect(card(40)).toContain("1 more day")
+    expect(card(40)).toContain("disabled")
+    expect(card(50)).toContain("Unlock for 50 points")
+    expect(card(50)).not.toContain("disabled")
+    expect(card(60, false, false, true, true)).toContain("disabled")
+  })
+  it("offers equip and unequip without charging again", () => {
+    expect(card(0, true)).toContain("Equip cape")
+    expect(card(50, true, true)).toContain("Unequip cape")
+    expect(card(50, true, true)).not.toContain("Unlock for")
+  })
+})

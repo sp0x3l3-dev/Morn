@@ -45,9 +45,17 @@ public final class Attachments extends RenderLayer<AvatarRenderState,PlayerModel
 // All dimensions are skin pixels in the parent bone's space. Positive Y is up,
 // positive Z is behind the player. A single submission shares light and material.
 final class Locker {
-    private record Blocks(PoseStack.Pose pose,VertexConsumer vertices,int light) {
-        void vertex(float x,float y,float z,float nx,float ny,float nz,int rgb,float u,float v) {
-            vertices.addVertex(pose,x,y,z).setColor(0xff000000|rgb).setUv(u/64,v/64)
+    static void wingPose(PoseStack s,AvatarRenderState state,int side){
+        s.translate(5f*side/16f,state.isCrouching?3f/16f:0f,.125f);
+        s.rotate(Axis.ZP,side*state.elytraRotZ);
+        s.rotate(Axis.YP,side*state.elytraRotY);
+        s.rotate(Axis.XP,state.elytraRotX);
+        s.scale(.0625f,-.0625f,.0625f);
+    }
+    record Blocks(PoseStack.Pose pose,VertexConsumer vertices,int light,int alpha) implements WingMesh.Sink {
+        Blocks(PoseStack.Pose pose,VertexConsumer vertices,int light){this(pose,vertices,light,255);}
+        public void vertex(float x,float y,float z,float nx,float ny,float nz,int rgb,float u,float v) {
+            vertices.addVertex(pose,x,y,z).setColor((alpha<<24)|(rgb&0xffffff)).setUv(u/64,v/64)
                 .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose,nx,ny,nz);
         }
         void face(float x,float y,float z,float dx,float dy,float dz,float ax,float ay,float az,
@@ -89,7 +97,8 @@ final class Locker {
         for(int i:fit.gear())item(s,c,light,state,model,Catalog.ITEMS[i]);
     }
     private static final CapeMotion capeMotion=new CapeMotion();
-    private static void cape(PoseStack s, SubmitNodeCollector c,int light,AvatarRenderState state,float[] a){
+    private static void cape(PoseStack s, SubmitNodeCollector c,int light,AvatarRenderState state,Catalog.Item item){
+        float[] a=item.boxes()[0];
         var player=Minecraft.getInstance().player;
         float stride=0;
         if(player!=null){
@@ -102,7 +111,7 @@ final class Locker {
         var front=mesh.surface(-half);
         var back=mesh.surface(half);
         int rgb=(int)a[6],id=(int)a[8],count=id<5?1:16;
-        float frame=Math.floorMod((int)(state.ageInTicks*.5f),count)*64f/count;
+        float frame=CapeMotion.frame(state.ageInTicks,count);
         // Offset along each row's normal: the thickness doesn't collapse when running.
         c.submitCustomGeometry(s,RenderTypes.entityCutout(Attachments.WHITE),(pose,v)->{
             Blocks b=new Blocks(pose,v,light);
@@ -124,7 +133,7 @@ final class Locker {
                 b.vertex(5,fy[j-1],fz[j-1],1,0,0,side,0,0);
             }
         });
-        if(id>=0)printCape(s,c,light,id,mesh,half+.006f,frame,count);
+        if(id>=0)printCape(s,c,light,Catalog.PRINTS[id],mesh,half+.006f,frame,count,false,255);
         else c.submitCustomGeometry(s,RenderTypes.entityCutout(Attachments.WHITE),(pose,v)->{
             Blocks b=new Blocks(pose,v,light);
             for(int j=1;j<=CapeMotion.N;j++){
@@ -133,14 +142,18 @@ final class Locker {
                 b.face(5,back.y()[j],back.z()[j],-10,0,0,0,back.y()[j-1]-back.y()[j],back.z()[j-1]-back.z()[j],0,nz,ny,rgb,0,0,1,1);
             }
         });
-        if(id==16)printCape(s,c,0xf000f0,17,mesh,half+.018f,frame,count);
+        if(id==16)printCape(s,c,0xf000f0,Catalog.PRINTS[17],mesh,half+.018f,frame,count,true,255);
+        // The moon follows the same cloth strips. Its single transparent print is
+        // full-bright, while the base fabric keeps the world's normal lighting.
+        int moon=item.moonGlow()?Catalog.moonAlpha():0;
+        if(moon>0)printCape(s,c,0xf000f0,Catalog.VIDAV_MOON,mesh,half+.018f,0,1,true,moon);
     }
-    private static void printCape(PoseStack s,SubmitNodeCollector c,int light,int id,CapeMotion.Mesh mesh,float offset,
-                                  float frame,int count){
-        var layer=id==17?RenderTypes.entityTranslucentEmissive(Catalog.PRINTS[id]):RenderTypes.entityCutout(Catalog.PRINTS[id]);
+    private static void printCape(PoseStack s,SubmitNodeCollector c,int light,Identifier texture,CapeMotion.Mesh mesh,
+                                  float offset,float frame,int count,boolean emissive,int alpha){
+        var layer=emissive?RenderTypes.entityTranslucentEmissive(texture):RenderTypes.entityCutout(texture);
         var back=mesh.surface(offset);
         c.submitCustomGeometry(s,layer,(pose,v)->{
-            Blocks b=new Blocks(pose,v,light);
+            Blocks b=new Blocks(pose,v,light,alpha);
             float strip=64f/(count*CapeMotion.N);
             for(int j=1;j<=CapeMotion.N;j++){
                 float ny=(mesh.y()[j-1]-mesh.y()[j])/CapeMotion.LENGTH;
@@ -151,6 +164,7 @@ final class Locker {
     }
     static void item(PoseStack s,SubmitNodeCollector c,int light,AvatarRenderState state,PlayerModel model,
                      Catalog.Item item){
+        if(item.group().equals("Cloaks") && CapeWings.equipped(state))return;
         if(state.isFallFlying && (item.slot().equals("wings") || item.slot().equals("back")))return;
         var licensed=LicensedModels.item(item);
         if(item.bone().equals("suit")){
@@ -194,7 +208,7 @@ final class Locker {
             s.popPose();return;
         }
         if(item.group().equals("Cloaks")){
-            cape(s,c,light,state,item.boxes()[0]);
+            cape(s,c,light,state,item);
             s.popPose();return;
         }
         c.submitCustomGeometry(s,RenderTypes.entityCutout(Attachments.WHITE),(pose,v)->{

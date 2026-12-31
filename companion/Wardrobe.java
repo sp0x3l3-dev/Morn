@@ -17,7 +17,8 @@ import static java.lang.Math.*;
 import static com.mojang.blaze3d.platform.InputConstants.*;
 
 public final class Wardrobe extends Screen {
-    private static final String[] TABS={"All items","Cloaks","Pets"};
+    private static final String[] TABS={"All items","Cloaks","Pets","Creators"};
+    private static final int CREATORS=3;
     private static final int FG=0xfffafbff,LOW=0xffbac0d1,ACTIVE=0xffff75a7,BG=0xff191b24;
     record Target(int x,int y,int w,int h,Runnable fn){
         boolean inside(double a,double b){return a>=x&&a<x+w&&b>=y&&b<y+h;}
@@ -59,7 +60,12 @@ public final class Wardrobe extends Screen {
     private List<Integer> items(){
         List<Integer> out=new ArrayList<>();
         if(Morn.creator&&(tab==0||tab==1))out.add(BANNER);
-        for(int i=0;i<ITEMS.length;i++)if(i!=BANNER&&owned(i)&&(tab==0||ITEMS[i].group().equals(TABS[tab])))out.add(i);
+        for(int i=0;i<ITEMS.length;i++){
+            if(i==BANNER||!owned(i))continue;
+            if(ITEMS[i].creatorCape()){
+                if(tab==CREATORS)out.add(i);
+            }else if(tab==0||ITEMS[i].group().equals(TABS[tab]))out.add(i);
+        }
         String text=query.toLowerCase(Locale.ROOT);
         if(!text.isEmpty())out.removeIf(i->!label(i).toLowerCase(Locale.ROOT).contains(text));
         if(sort)out.sort(Comparator.comparing(this::label));
@@ -140,6 +146,8 @@ public final class Wardrobe extends Screen {
                 }else g.fill(px-half,py-h/2+row,px+half+1,py-h/2+row+1,tone);
             }
             if(id>=0)thumb(PRINTS[id],px-w/2,py-h/2,w,h,80,128,id<5?1:16);
+            if(it.moonGlow())g.blit(RenderPipelines.GUI_TEXTURED,VIDAV_MOON,px-w/2,py-h/2,
+                0f,0f,w,h,80,128,80,128,(moonAlpha()<<24)|0xffffff);
         }
     }
     private void settings(){
@@ -217,7 +225,7 @@ public final class Wardrobe extends Screen {
         btn(sort?"Reset":"A-Z",end-34,y+4,30,18,sort,()->{sort=!sort;page=0;});
         var list=items();
         int start=25,cw=area/3,ch=(h-start-23)/3;
-        if(list.isEmpty())title("No matches",mid,y+start+18,area,LOW);
+        if(list.isEmpty())title(tab==CREATORS && query.isEmpty() ? "Unlock capes in Morn" : "No matches",mid,y+start+18,area,LOW);
         for(int i=0;i<9&&i+9*page<list.size();i++){
             int n=list.get(i+9*page),px=mid+i%3*cw+2,py=y+start+i/3*ch;
             var hit=new Target(px,py,cw-4,ch-3,()->{

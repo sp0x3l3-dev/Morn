@@ -134,3 +134,25 @@
 }
 .surface .layer-option { padding: 11px 16px; font-size: 12px; border-top: var(--edge); }
 .surface .layer-option .back { align-self: center; color: var(--active); }
+
+.skin-row > .skin-face, .rail .skin-face {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  background: var(--tile);
+}
+.rail .skin-face { width: 24px; height: 24px; border-radius: 5px; }
+.skin-face img {
+  position: absolute;
+  width: 800%;
+  max-width: none;
+  height: auto;
+  top: -100%;
+  left: -100%;
+  image-rendering: pixelated;
+}
+.skin-face img + img { left: -500%; }

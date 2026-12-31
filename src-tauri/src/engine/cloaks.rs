@@ -45,7 +45,9 @@ fn load(dir: &Path) -> Result<Vec<Cloak>> {
     let mut ids = std::collections::HashSet::new();
     for item in &list {
         ensure!(
-            Uuid::parse_str(&item.id)?.to_string() == item.id && ids.insert(&item.id),
+            Uuid::parse_str(&item.id)?.to_string() == item.id
+                && item.id != creator::CAPE
+                && ids.insert(&item.id),
             "Invalid or duplicate custom cloak"
         );
         validate_name(&item.name)?;
@@ -199,10 +201,27 @@ fn add(dir: &Path, path: &Path, name: &str) -> Result<Vec<Cloak>> {
     Ok(list)
 }
 
+// Never persist the reward in collection.json. All 16 user slots remain
+// available, and a locked profile never receives this entry in its staged JAR.
+fn append_reward(list: &mut Vec<Cloak>, db: &Connection, profile: &str) -> Result<()> {
+    if creator::owns(db, profile)? {
+        let (atlas, preview) = png_data(include_bytes!("../../../src/art/vidavafk.png"))?;
+        list.push(Cloak {
+            id: creator::CAPE.to_owned(),
+            name: "VidavAFK × Morn".to_owned(),
+            atlas: STANDARD.encode(atlas),
+            preview,
+        });
+    }
+    Ok(())
+}
+
 fn response(dir: &Path, list: &[Cloak]) -> Result<Value> {
-    let selection = selected(dir)?.filter(|id| list.iter().any(|c| &c.id == id));
+    let chosen = selected(dir)?;
+    let creator_equipped = chosen.as_deref() == Some(creator::CAPE);
+    let selection = chosen.filter(|id| list.iter().any(|c| &c.id == id));
     Ok(
-        json!({"items":list.iter().map(|c| json!({"id":c.id,"name":c.name,"image":c.preview})).collect::<Vec<_>>(), "equipped":selection}),
+        json!({"items":list.iter().map(|c| json!({"id":c.id,"name":c.name,"image":c.preview})).collect::<Vec<_>>(), "equipped":selection,"creatorEquipped":creator_equipped}),
     )
 }
 
@@ -221,6 +240,11 @@ fn verify(c: &Context, account: &str) -> Result<()> {
 
 pub(super) fn run(c: &Context, r: &Request) -> Result<Value> {
     verify(c, &r.id)?;
+    match r.action {
+        Action::DailyPoints => return creator::visit(&c.db, &r.id, now()),
+        Action::UnlockVidavCape => return creator::unlock(&c.db, &r.id),
+        _ => (),
+    }
     let dir = folder(&c.app.path().app_local_data_dir()?, &r.id)?;
     let mut list = load(&dir)?;
     match r.action {
@@ -232,10 +256,14 @@ pub(super) fn run(c: &Context, r: &Request) -> Result<Value> {
         }
         Action::EquipCloak => {
             let id = r.args["cloak"].as_str();
-            ensure!(
-                id.is_none_or(|id| list.iter().any(|c| c.id == id)),
-                "This cloak is not in your collection"
-            );
+            if id == Some(creator::CAPE) {
+                ensure!(creator::owns(&c.db, &r.id)?, "Unlock this cape first.");
+            } else {
+                ensure!(
+                    id.is_none_or(|id| list.iter().any(|c| c.id == id)),
+                    "This cloak is not in your collection"
+                );
+            }
             set_selected(&dir, id)?;
         }
         Action::DeleteCloak => {
@@ -276,7 +304,16 @@ fn patch_jar(path: &Path, list: &[Cloak]) -> Result<()> {
         for (i, item) in list.iter().enumerate() {
             let print = 18 + i;
             let (atlas, _) = png_data(&STANDARD.decode(&item.atlas)?)?;
-            items.push(json!({"name":item.name,"group":"Cloaks","slot":"back","bone":"body","customId":item.id,"boxes":[[0,-8,2.71,10,16,0.36,591629,1,print]]}));
+            let vidav = item.id == creator::CAPE;
+            if vidav {
+                output.start_file("assets/morn/textures/vidavafk-moon.png", options)?;
+                output.write_all(include_bytes!("../../../src/art/vidavafk-moon.png"))?;
+            }
+            items.push(json!({
+                "name": item.name, "group": "Cloaks", "slot": "back", "bone": "body",
+                "customId": item.id, "creatorCape": vidav, "moonGlow": vidav,
+                "boxes": [[0, -8, 2.71, 10, 16, 0.36, 591629, 1, print]]
+            }));
             output.start_file(format!("assets/morn/textures/cloth{print}.png"), options)?;
             output.write_all(&atlas)?;
         }
@@ -301,7 +338,8 @@ pub(super) fn stage(c: &Context, account: &str, temp: &Path, vm: &mut Vec<String
         "Remove the custom cloak JVM override"
     );
     let dir = folder(&c.app.path().app_local_data_dir()?, account)?;
-    let list = load(&dir)?;
+    let mut list = load(&dir)?;
+    append_reward(&mut list, &c.db, account)?;
     if list.is_empty() {
         return Ok(());
     }
@@ -317,6 +355,64 @@ pub(super) fn stage(c: &Context, account: &str, temp: &Path, vm: &mut Vec<String
 mod tests {
     use super::*;
     use std::io::Read;
+
+    #[test]
+    fn creator_cape_is_separate_and_fits_after_sixteen_imports() -> Result<()> {
+        let db = Connection::open_in_memory()?;
+        db.execute_batch(creator::SCHEMA)?;
+        let account = Uuid::new_v4().to_string();
+        let temp = tempfile::tempdir()?;
+        let dir = folder(temp.path(), &account)?;
+        let mut list = Vec::new();
+        append_reward(&mut list, &db, &account)?;
+        assert!(list.is_empty());
+        for day in 0..5 {
+            creator::visit(&db, &account, day * 86_400)?;
+        }
+        creator::unlock(&db, &account)?;
+        set_selected(&dir, Some(creator::CAPE))?;
+        let reply = response(&dir, &list)?;
+        assert_eq!(reply["creatorEquipped"], true);
+        assert!(reply["equipped"].is_null());
+        assert_eq!(reply["items"], json!([]));
+
+        let bytes = include_bytes!("../../../src/art/vidavafk.png");
+        for _ in 0..LIMIT {
+            list.push(Cloak {
+                id: Uuid::new_v4().to_string(),
+                name: "Import".into(),
+                atlas: STANDARD.encode(bytes),
+                preview: String::new(),
+            });
+        }
+        append_reward(&mut list, &db, &account)?;
+        assert_eq!(list.len(), LIMIT + 1);
+        assert!(load(&dir)?.is_empty());
+        let jar = temp.path().join("morn-companion.jar");
+        let mut writer = ZipWriter::new(fs::File::create(&jar)?);
+        writer.start_file("assets/morn/locker.json", SimpleFileOptions::default())?;
+        writer.write_all(b"[]")?;
+        writer.finish()?;
+        patch_jar(&jar, &list)?;
+        let mut z = ZipArchive::new(fs::File::open(jar)?)?;
+        let items: Vec<Value> = serde_json::from_reader(z.by_name("assets/morn/locker.json")?)?;
+        for item in &items[..LIMIT] {
+            assert_eq!(item["creatorCape"], false);
+            assert_eq!(item["moonGlow"], false);
+        }
+        assert_eq!(items[LIMIT]["moonGlow"], true);
+        let mut glow = Vec::new();
+        z.by_name("assets/morn/textures/vidavafk-moon.png")?
+            .read_to_end(&mut glow)?;
+        let expected = include_bytes!("../../../src/art/vidavafk-moon.png");
+        assert_eq!(glow, expected.as_slice());
+        assert_eq!(items[LIMIT]["creatorCape"], true);
+        assert_eq!(items[LIMIT]["customId"], creator::CAPE);
+        assert_eq!(items[LIMIT]["boxes"][0][8], 34);
+        assert!(z.by_name("assets/morn/textures/cloth34.png")?.size() > 0);
+        Ok(())
+    }
+
     #[test]
     fn collection_is_account_bound_and_preserves_original_cloaks() -> Result<()> {
         let temp = tempfile::tempdir()?;
@@ -355,6 +451,7 @@ mod tests {
         patch_jar(&jar, &list)?;
         let mut z = ZipArchive::new(fs::File::open(jar)?)?;
         let items: Vec<Value> = serde_json::from_reader(z.by_name("assets/morn/locker.json")?)?;
+        assert!(z.by_name("assets/morn/textures/vidavafk-moon.png").is_err());
         assert_eq!(items[0]["name"], "Fireworks");
         assert_eq!(items[1]["customId"], json!(list[0].id));
         let mut original = vec![];

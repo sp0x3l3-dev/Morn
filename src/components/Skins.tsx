@@ -1,14 +1,18 @@
 import { chooseItem, closet, emptyFit, displayedGear, equipItem, ownsBanner, ownsItem } from "../lib/locker"
 import { useMemo, useState } from "react"
 import { supportsCompanion } from "../lib/home"
-import { Check, Plus, RefreshCw, Search, Shirt, UserRound, X } from "lucide-react"
+import { Check, Plus, RefreshCw, Search, X } from "lucide-react"
 import { authCall, describeError, useAccounts, type Player } from "../lib/auth"
 import { useUi } from "../lib/store"
 import { run, useRead, useDashboard, type Fit, type Skin } from "../lib/engine"
 import type { ModelClothes } from "../lib/skinStage"
 import { Status, Dialog } from "./Shared"
 import { GameAppearance } from "./GameAppearance"
+import { CreatorCapes } from "./CreatorCapes"
+import creatorCape from "../art/vidavafk.png?inline"
+import creatorMoon from "../art/vidavafk-moon.png?inline"
 import { Cosmetics } from "./Cosmetics"
+import { SkinFace } from "./SkinFace"
 import { SkinStage } from "./SkinStage"
 
 function AddSkin({ close, choose }: { close: () => void; choose: (id: string) => void }) {
@@ -67,13 +71,13 @@ export function Skins() {
 function Wardrobe({ player }: { player: Player | undefined }) {
   const { open, notify } = useUi()
   const saved = useRead("skins", "", {})
-  const [panel, show] = useState<"skins" | "cosmetics" | "cloaks" | "game">("skins")
+  const [panel, show] = useState<"skins" | "cosmetics" | "cloaks" | "creators" | "game">("skins")
   const studio = panel === "cosmetics"
   function switchPanel(value: typeof panel) {
     if (value === panel) return
     show(value)
     tryItem(-1)
-    face({back:value==="cloaks"})
+    face({back:value==="cloaks"||value==="creators"})
   }
   const {data:dashboard}=useDashboard()
   const selectedId=useUi(s=>s.selected.id)
@@ -85,11 +89,42 @@ function Wardrobe({ player }: { player: Player | undefined }) {
   const locker=useRead("locker",item?.id??"",{},eligible&&studio)
   const profile = player?.profile
   const account = profile?.id ?? ""
-  const custom=useRead("customCloaks",account,{},!!player&&panel==="cloaks")
+  const creators = panel === "creators"
+  const rewards = useRead("dailyPoints", account, {}, !!player && creators)
+  const custom = useRead("customCloaks", account, {}, !!player && (panel === "cloaks" || creators))
+  const imported = custom.data?.items.length ?? 0
   const [customPick,pickCustom]=useState<string | null>(null)
   const [cloakName,setCloakName]=useState("")
   const customId=customPick??custom.data?.equipped??""
   const customCape=custom.data?.items.find(c=>c.id===customId)
+  async function unlockCape() {
+    const offer = rewards.data
+    if (!offer || offer.owned || offer.points < offer.cost || busy) return
+    if (!await confirm("Spend " + offer.cost + " points to unlock the VidavAFK × Morn cape?")) return
+    wait(true)
+    try {
+      const result = await run("unlockVidavCape", account)
+      await Promise.all([rewards.refetch(), custom.refetch()])
+      if (result?.owned) {
+        pickCustom(null)
+        notify("VidavAFK × Morn unlocked. You can now equip it.")
+      }
+    } finally { wait(false) }
+  }
+  async function toggleCloak(id: string) {
+    if (busy || !custom.data) return
+    const creator = id === rewards.data?.id
+    const wearing = creator ? custom.data.creatorEquipped : custom.data.equipped === id
+    const cloak = wearing ? null : id
+    wait(true)
+    try {
+      if (await run("equipCloak", account, { cloak })) {
+        await custom.refetch()
+        pickCustom(creator ? null : cloak ?? "")
+        notify(cloak ? "Cloak equipped." : "Cloak removed.")
+      }
+    } finally { wait(false) }
+  }
   const raw=locker.data??emptyFit
   const owner=ownsBanner(account)
   const fit=useMemo(()=>({...raw,gear:raw.gear.filter(n=>ownsItem(n,owner))}),[raw,owner])
@@ -129,12 +164,13 @@ function Wardrobe({ player }: { player: Player | undefined }) {
   const skin = selected ?? (profile ? current.data : undefined)
   const image = skin?.image
   const wornGear=useMemo(()=>displayedGear(fit,owner),[fit,owner])
-  const gear=useMemo(()=>panel==="skins"||panel==="cloaks"?[]:chosen<0||wornGear.includes(chosen)?wornGear:chooseItem(wornGear,chosen),[panel,wornGear,chosen])
+  const gear=useMemo(()=>panel==="skins"||panel==="cloaks"||panel==="creators"?[]:chosen<0||wornGear.includes(chosen)?wornGear:chooseItem(wornGear,chosen),[panel,wornGear,chosen])
   const variant = skin?.variant ?? "classic"
-  const capeImage = panel==="cloaks" ? customCape?.image??null : cape ? cloth.data?.image ?? null : null
-  const clothes = useMemo<ModelClothes | null>(() => image ? { image, variant, gear, cape: capeImage } : null,
-    [image, variant, gear, capeImage])
-  const preview = chosen>=0 || !!selected || capeId !== equipped || panel==="cloaks"
+  const capeImage = creators ? creatorCape : panel==="cloaks" ? customCape?.image??null : cape ? cloth.data?.image ?? null : null
+  const clothes = useMemo<ModelClothes | null>(() => image ? {
+    image, variant, gear, cape: capeImage, capeGlow: creators ? creatorMoon : null,
+  } : null, [image, variant, gear, capeImage, creators])
+  const preview = chosen>=0 || !!selected || capeId !== equipped || panel==="cloaks" || creators
   const matches = saved.data?.filter(s => (s.name + " " + s.tags).toLowerCase().includes(filter.trim().toLowerCase()))
   function choose(next: string) { show("skins"); tryItem(-1); select(next); face({ back: false }) }
   function reset() { choose(""); tryCape(null) }
@@ -184,19 +220,28 @@ function Wardrobe({ player }: { player: Player | undefined }) {
           <button aria-pressed={panel==="skins"} onClick={() => switchPanel("skins")}>Skins</button>
           <button aria-pressed={panel==="cosmetics"} onClick={() => switchPanel("cosmetics")}>Cloaks &amp; fish</button>
           <button aria-pressed={panel==="cloaks"} onClick={() => switchPanel("cloaks")}>My cloaks</button>
+          <button aria-pressed={creators} onClick={() => switchPanel("creators")}>Creator capes</button>
           <button aria-pressed={panel==="game"} onClick={() => switchPanel("game")}>In game</button>
         </div>
-        {panel!=="skins"&&panel!=="cloaks"&&item&&<select aria-label="Locker instance" value={item.id}
+        {(studio||panel==="game")&&item&&<select aria-label="Locker instance" value={item.id}
           onChange={e=>{target(e.target.value);inspect(-1)}} disabled={busy}>
           {targets.map(i=><option key={i.id} value={i.id}>{i.name} · {i.loader} {i.version}</option>)}
         </select>}
         {studio&&eligible&&locker.error&&<Status query={locker}/>}
-        {panel==="cloaks"?<section className="box stack">
-          <div className="row"><h3 className="grow">My custom cloaks</h3><small>{custom.data?.items.length??0} / 16</small></div>
+        {creators ? <>
+          <CreatorCapes signedIn={!!player} rewards={rewards.data}
+            equipped={!!custom.data?.creatorEquipped}
+            disabled={busy || !!dashboard?.job || !!rewards.error || !!custom.error || !custom.data}
+            signIn={() => open("account")} unlock={() => void unlockCape()}
+            toggle={() => { if (rewards.data) void toggleCloak(rewards.data.id) }}/>
+          {player && <><Status query={rewards}/><Status query={custom}/></>}
+          {dashboard?.job && <small>Finish the current job or close Minecraft before changing your cape.</small>}
+        </> : panel==="cloaks"?<section className="box stack">
+          <div className="row"><h3 className="grow">My custom cloaks</h3><small>{imported} / 16 imports</small></div>
           {!player?<button className="primary" onClick={()=>open("account")}>Sign in to import cloaks</button>:<>
             <p>Import a Cape Studio .morncloak file or an 80×128 PNG. Your designs belong to this Minecraft profile.</p>
             <label>Cloak name (optional)<input value={cloakName} maxLength={48} onChange={e=>setCloakName(e.target.value)} placeholder="Use name from file"/></label>
-            <button className="primary" disabled={busy||!!dashboard?.job||(custom.data?.items.length??0)>=16} onClick={async()=>{
+            <button className="primary" disabled={busy||!!dashboard?.job||imported>=16} onClick={async()=>{
               wait(true)
               try { const result=await run("importCloak",account,{name:cloakName}); if(result){await custom.refetch();pickCustom(result.items.at(-1)?.id??"");setCloakName("");face({back:true})} } finally {wait(false)}
             }}><Plus size={16}/>Import cloak</button>
@@ -206,10 +251,8 @@ function Wardrobe({ player }: { player: Player | undefined }) {
               {custom.data?.equipped===c.id&&<i aria-label="Equipped"><Check size={12}/></i>}
             </button>)}</div>
             {customCape&&<div className="row wrap">
-              <button className="primary grow" disabled={busy||!!dashboard?.job} onClick={async()=>{
-                wait(true)
-                try {const next=custom.data?.equipped===customCape.id?null:customCape.id; if(await run("equipCloak",account,{cloak:next})){await custom.refetch();pickCustom(next??"");notify(next?"Custom cloak equipped.":"Custom cloak removed.")}} finally {wait(false)}
-              }}>{custom.data?.equipped===customCape.id?"Unequip":"Equip cloak"}</button>
+              <button className="primary grow" disabled={busy||!!dashboard?.job}
+                onClick={()=>void toggleCloak(customCape.id)}>{custom.data?.equipped===customCape.id?"Unequip":"Equip cloak"}</button>
               <button className="soft danger" disabled={busy||!!dashboard?.job} onClick={async()=>{
                 if(!await confirm("Delete "+customCape.name+" from your cloak collection?"))return
                 wait(true);try{if(await run("deleteCloak",account,{cloak:customCape.id})){await custom.refetch();pickCustom(null)}}finally{wait(false)}
@@ -225,7 +268,7 @@ function Wardrobe({ player }: { player: Player | undefined }) {
             {preview && <button className="back" onClick={reset}>Reset preview</button>}
           </div>
           <button className="skin-row" aria-pressed={!preview} onClick={reset}>
-            <UserRound size={19}/><span><b className="player-badge">{profile.name}</b>
+            <SkinFace image={current.data?.image}/><span><b className="player-badge">{profile.name}</b>
               <small>{(worn?.variant ?? current.data?.variant ?? "classic").toLowerCase() === "slim" ? "Slim" : "Classic"} · {capes.find(c => c.active)?.alias || (equipped ? "Cape" : "No cape")}</small>
             </span>{!preview && <Check size={16}/>}
           </button>
@@ -254,7 +297,7 @@ function Wardrobe({ player }: { player: Player | undefined }) {
           {matches?.length ? <div className="skin-list">
             {matches.map(item => <button key={item.id} className="skin-row"
               aria-pressed={selected?.id === item.id} onClick={() => choose(item.id)}>
-              <Shirt size={18}/><span><b>{item.name}</b>
+              <SkinFace image={item.image}/><span><b>{item.name}</b>
                 <small>{item.variant === "slim" ? "Slim" : "Classic"}{item.tags && " · " + item.tags}</small>
               </span>{selected?.id === item.id && <Check size={16}/>}
             </button>)}

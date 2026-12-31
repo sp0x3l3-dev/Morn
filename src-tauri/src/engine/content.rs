@@ -309,6 +309,66 @@ pub fn scan(dir: &Path) -> Result<Vec<String>> {
     all.sort();
     Ok(all)
 }
+pub(super) fn metadata(c: &Context, dir: &Path, action: Action) -> Result<Value> {
+    let map = index(dir)?;
+    match action {
+        Action::InstalledMods => installed_mods(dir, &map),
+        Action::ProjectIcons => project_icons(c, dir, &map),
+        _ => bail!("Unknown metadata request"),
+    }
+}
+
+// Discover only needs identity and version. Avoid hashing the entire mods folder
+// on each visit and never count stale index entries as downloaded.
+fn installed_mods(dir: &Path, map: &Index) -> Result<Value> {
+    let mut found = BTreeMap::new();
+    for entry in map.values().filter(|entry| entry.kind == "mod") {
+        if safe(dir, &entry.path)?.is_file() {
+            let status = json!({
+                "version": entry.version,
+                "disabled": entry.path.ends_with(".disabled"),
+                "locked": entry.locked,
+            });
+            found.insert(&entry.project, status);
+        }
+    }
+    Ok(json!(found))
+}
+
+// Icons are optional. Keep metadata requests separate from the local inventory,
+// batch by project ID and allow the existing offline cache to serve each batch.
+fn project_icons(c: &Context, dir: &Path, map: &Index) -> Result<Value> {
+    let mut projects = Vec::new();
+    for e in map.values() {
+        if safe(dir, &e.path)?.is_file() {
+            projects.push(e.project.as_str());
+        }
+    }
+    projects.sort_unstable();
+    projects.dedup();
+    let mut icons = BTreeMap::new();
+    for batch in projects.chunks(50) {
+        let url = resolve_url("projects", &[("ids", &serde_json::to_string(batch)?)])?;
+        let Ok(response) = c.json(&url, 86400) else {
+            break;
+        };
+        for project in items(&response) {
+            let Some(id) = project["id"].as_str() else {
+                continue;
+            };
+            let Some(icon) = project["icon_url"].as_str() else {
+                continue;
+            };
+            let trusted = icon.starts_with("https://cdn.modrinth.com/")
+                || icon.starts_with("https://cdn-raw.modrinth.com/");
+            if batch.contains(&id) && trusted {
+                icons.insert(id.to_owned(), icon.to_owned());
+            }
+        }
+    }
+    Ok(json!(icons))
+}
+
 fn inventory(dir: &Path, map: &Index) -> Result<Value> {
     let paths = scan(dir)?;
     let mut list = vec![];
@@ -922,6 +982,15 @@ pub fn run(c: &Context, i: &mut Instance, r: &Request) -> Result<Value> {
                 kind != "modpack",
                 "Install a modpack as a separate instance"
             );
+            // The selected instance may have changed since the last webview read.
+            if matches!(r.action, Action::Install) && kind == "mod" {
+                if let Some(e) = map.get(string(&p, "id")?) {
+                    let same = version.is_empty() || version == e.version;
+                    if same && safe(&dir, &e.path)?.is_file() {
+                        bail!("Already downloaded in {}", i.name)
+                    }
+                }
+            }
             if kind == "datapack" {
                 ensure!(
                     !world.is_empty()
@@ -1020,6 +1089,30 @@ pub fn run(c: &Context, i: &mut Instance, r: &Request) -> Result<Value> {
         return Err(e);
     }
     Ok(json!(count))
+}
+
+#[test]
+fn discover_tracks_existing_mods_even_when_disabled() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let dir = root.path();
+    fs::create_dir(dir.join("mods"))?;
+    fs::write(dir.join("mods/a.jar.disabled"), b"mod")?;
+    let entry = Entry {
+        project: "abc".into(),
+        version: "release".into(),
+        locked: true,
+        path: "mods/a.jar.disabled".into(),
+        kind: "mod".into(),
+        ..Default::default()
+    };
+    let map = Index::from([(entry.project.clone(), entry)]);
+    let expected = json!({"abc":{"version":"release","disabled":true,"locked":true}});
+    assert_eq!(installed_mods(dir, &map)?, expected);
+    let other = tempfile::tempdir()?;
+    assert_eq!(installed_mods(other.path(), &map)?, json!({}));
+    fs::remove_file(dir.join("mods/a.jar.disabled"))?;
+    assert_eq!(installed_mods(dir, &map)?, json!({}));
+    Ok(())
 }
 
 #[cfg(test)]

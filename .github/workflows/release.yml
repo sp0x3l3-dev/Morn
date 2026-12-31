@@ -1,5 +1,22 @@
 name: Build Morn
 on:
+  workflow_call:
+    inputs:
+      publish_preview:
+        type: boolean
+        default: false
+      use_intel_mac:
+        type: boolean
+        default: false
+    secrets:
+      MORN_WINDOWS_PFX_BASE64:
+        required: false
+      MORN_WINDOWS_PFX_PASSWORD:
+        required: false
+      MORN_MICROSOFT_CLIENT_ID:
+        required: false
+      MORN_UPDATE_SIGNING_KEY:
+        required: false
   workflow_dispatch:
     inputs:
       use_intel_mac:
