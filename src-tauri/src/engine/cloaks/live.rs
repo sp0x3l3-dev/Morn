@@ -51,7 +51,7 @@ impl Model {
                 (1..=16384).contains(&count) && vertices.len().is_multiple_of(12)
                     && !faces.is_empty() && faces.len().is_multiple_of(8) && total <= 12000
                     && (24..=24 * 600).contains(&track.len()) && track.len().is_multiple_of(24)
-                    && faces.chunks_exact(2).all(|n| usize::from(u16::from_le_bytes([n[0], n[1]])) < count),
+                    && faces.as_chunks::<2>().0.iter().all(|n| usize::from(u16::from_le_bytes(*n)) < count),
                 "Invalid pet geometry or animation"
             );
         }
