@@ -15,7 +15,7 @@ export function capeCurve(t:number,stride:number){
   for(let i=0;i<16;i++){
     const u=i/15, motion=Math.max(0,Math.min(1,stride))
     const angle=Math.max(.04,Math.min(1.38,.13+.88*motion-(.045+.48*motion)*u+
-      (.018+.32*motion)*u*Math.sin(t*(6.2+3.8*motion)-u*7.6)+.09*motion*u*Math.sin(t*15.2-u*12.4)))
+      (.009+.15*motion)*u*Math.sin(t*(4.8+2.4*motion)-u*7.6)+.03*motion*u*Math.sin(t*12-u*12.4)))
     rows.push({y:rows[i]!.y-Math.cos(angle),z:rows[i]!.z-Math.sin(angle)})
   }
   return rows

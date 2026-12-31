@@ -1,13 +1,16 @@
+import { fireflyCat } from "./fireflyCat"
 import { buildLook } from "./studioStage"
 import { closet, retainedItem } from "./locker"
 import * as THREE from "three"
 import { createStageLogo } from "./stageLogo"
 import { PlayerObject } from "skinview3d"
 import { loadCapeToCanvas, loadSkinToCanvas } from "skinview-utils"
+import { paintCapeAtlas } from "./capeAtlas"
 import { raisedLayer, moonOpacity, posePlayer, samplePose, tailorCape, type Motion, type Pose } from "./skinMotion"
 
 export type ModelClothes = {
   gear?: number[]
+  cat?: boolean
   image: string
   variant: "classic" | "slim"
   cape: string | null
@@ -128,12 +131,7 @@ async function readTexture(url: string, cape: boolean) {
   await image.decode()
   const data = document.createElement("canvas")
   if (cape && image.width === 80 && image.height === 128) {
-    // Cape Studio artwork is a full-size print; map it to both cape faces.
-    data.width = 512; data.height = 256
-    const ctx = data.getContext("2d")!
-    ctx.imageSmoothingEnabled = false
-    ctx.drawImage(image, 8, 8)
-    ctx.drawImage(image, 96, 8)
+    paintCapeAtlas(data, image)
   } else if (cape) loadCapeToCanvas(data, image)
   else loadSkinToCanvas(data, image)
   const texture = new THREE.CanvasTexture(data)
@@ -160,6 +158,7 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
   const player = new PlayerObject()
   const look = buildLook(player,request)
   let gear:number[]=[]
+  let pet: ReturnType<typeof fireflyCat> | undefined
   const waveCape = tailorCape(player.cape.cape)
   // Share the moving vertices and UVs. Only opacity changes per frame.
   const glow = new THREE.Mesh(player.cape.cape.geometry, new THREE.MeshBasicMaterial({
@@ -199,6 +198,7 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
     else yaw += (target - yaw) * (1 - Math.exp(-delta * 10))
     posePlayer(player, pose, yaw)
     look.pose(clock,pose)
+    if (pet?.root.visible) pet.pose(options.reduced ? 0 : clock)
     if (player.cape.visible) waveCape(clock, pose.cape)
     if (glow.visible) glow.material.opacity = moonOpacity(clock, options.reduced)
     logo.pose(clock)
@@ -250,6 +250,10 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
   function mount(clothes: ModelClothes | null) {
     gear=(clothes?.gear??[]).filter(retainedItem)
     look.mount(gear)
+    if (clothes?.cat && !pet) pet = fireflyCat(player.skin.head)
+    if (pet) pet.root.visible = !!clothes?.cat
+    camera.position.set(0, clothes?.cat ? 13 : 11, clothes?.cat ? 96 : 84)
+    camera.lookAt(0, clothes?.cat ? 1.35 : -1.65, 0)
     logo.mesh.material.color.setHex(gear.length>0?0x492c47:0xbb8da5)
     resize()
     request()

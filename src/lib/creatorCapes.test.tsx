@@ -3,11 +3,12 @@ import { renderToStaticMarkup } from "react-dom/server"
 import { moonOpacity } from "./skinMotion"
 import { CreatorCapes } from "../components/CreatorCapes"
 
-function card(points: number, owned = false, equipped = false, signedIn = true, disabled = false) {
+function card(points: number, owned = false, equipped = false, signedIn = true, disabled = false, catEquipped = false) {
   const rewards = { id: "reward", points, owned, cost: 50, daily: 10 }
   const noop = () => {}
   return renderToStaticMarkup(<CreatorCapes signedIn={signedIn} rewards={rewards}
-    equipped={equipped} disabled={disabled} signIn={noop} unlock={noop} toggle={noop}/>)
+    equipped={equipped} disabled={disabled} signIn={noop} unlock={noop} toggle={noop}
+    catEquipped={catEquipped} toggleCat={noop} preview={noop}/>)
 }
 
 describe("Creator capes", () => {
@@ -31,6 +32,15 @@ describe("Creator capes", () => {
     expect(card(50)).toContain("Unlock for 50 points")
     expect(card(50)).not.toContain("disabled")
     expect(card(60, false, false, true, true)).toContain("disabled")
+  })
+  it("shares one unlock but keeps independent selections", () => {
+    expect(card(0)).toContain("Preview cat")
+    expect(card(50)).not.toContain("Equip cat")
+    expect(card(0,true,true)).toContain("Equip cat")
+    const catOnly = card(0,true,false,true,false,true)
+    expect(catOnly).toContain("Unequip cat")
+    expect(catOnly).toContain("Equip cape")
+    expect(catOnly).not.toContain("Unlock for")
   })
   it("offers equip and unequip without charging again", () => {
     expect(card(0, true)).toContain("Equip cape")

@@ -4,7 +4,7 @@ package app.morn.client;
 final class CapeMotion {
     static final int N=16;
     static final float LENGTH=16f/N;
-    static final float DEPTH=1.4f;
+    static final float DEPTH=.4f;
     // Match the launcher's 3.2 s glow. Wall time also works in the paused locker.
     static int moonAlpha(long nanos,boolean reduced){
         if(reduced)return 153;
@@ -44,8 +44,8 @@ final class CapeMotion {
     private static float desired(float target,float motion,float time,int i){
         float u=i/(N-1f);
         float bend=(.045f+.48f*motion)*u;
-        float wave=(.018f+.32f*motion)*u*(float)Math.sin(time*(.31f+.19f*motion)-u*7.6f);
-        float ripple=.09f*motion*u*(float)Math.sin(time*.76f-u*12.4f);
+        float wave=(.009f+.15f*motion)*u*(float)Math.sin(time*(.24f+.12f*motion)-u*7.6f);
+        float ripple=.03f*motion*u*(float)Math.sin(time*.60f-u*12.4f);
         return clamp(target-bend+wave+ripple,.04f,1.38f);
     }
     Mesh sample(int id,float time,float lean,float flap,float stride){

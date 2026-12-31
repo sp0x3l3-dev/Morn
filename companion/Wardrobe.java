@@ -62,7 +62,7 @@ public final class Wardrobe extends Screen {
         if(Morn.creator&&(tab==0||tab==1))out.add(BANNER);
         for(int i=0;i<ITEMS.length;i++){
             if(i==BANNER||!owned(i))continue;
-            if(ITEMS[i].creatorCape()){
+            if(ITEMS[i].creatorCape()||isCat(ITEMS[i])){
                 if(tab==CREATORS)out.add(i);
             }else if(tab==0||ITEMS[i].group().equals(TABS[tab]))out.add(i);
         }
@@ -117,6 +117,7 @@ public final class Wardrobe extends Screen {
     private void box(int x,int y,int w,int h,int color){g.fill(x-w/2,y-h/2,x-w/2+w,y-h/2+h,color);}
     private void item(int i,int x,int y,int size){
         var it=ITEMS[i];
+        if(isCat(it)){thumb(CAT_THUMB,x-size/2,y-size/2,size,size,128,128,1);return;}
         var imported=LicensedModels.thumb(i);
         if(imported!=null){thumb(imported,x-size/2,y-size/2,size,size,128,128,1);return;}
         float u=size/(it.slot().equals("wings")?36f:it.group().equals("Headwear")?12f:18f);
@@ -256,8 +257,9 @@ public final class Wardrobe extends Screen {
                 state.shadowPieces.clear();state.outlineColor=0;state.nameTag=null;
                 state.bodyRot=rotation.follow((reverse?0:180)+Math.clamp((end+r*.5f-mx)*.4f,-36f,36f),90);
                 state.yRot=0;state.xRot=0;state.scale=1;
+                boolean pet=catVisible();
                 var tilt=new Quaternionf().rotateX(.07f);
-                g.entity(state,min((panelEnd-y-28)*.41f,(r-12)*.36f),new Vector3f(0,.94f,0),
+                g.entity(state,min((panelEnd-y-28)*(pet?.35f:.41f),(r-12)*.36f),new Vector3f(0,pet?1.15f:.94f,0),
                     new Quaternionf().rotateZ((float)PI).mul(tilt),tilt,end+5,y+24,x+w-5,panelEnd);
                 hits.add(new Target(end+5,y+24,r-10,panelEnd-y-24,()->reverse=!reverse));
             }

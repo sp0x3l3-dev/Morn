@@ -1,19 +1,23 @@
 import { CalendarCheck, Check, LockKeyhole, Sparkles } from "lucide-react"
 import type { CreatorBalance } from "../lib/engine"
 import cape from "../art/vidavafk.png?inline"
+import cat from "../art/vidav-cat.png?inline"
 import moon from "../art/vidavafk-moon.png?inline"
 
 type Props = {
   signedIn: boolean
   rewards: CreatorBalance | undefined
   equipped: boolean
+  catEquipped: boolean
+  toggleCat: () => void
+  preview: (back: boolean) => void
   disabled: boolean
   signIn: () => void
   unlock: () => void
   toggle: () => void
 }
 
-export function CreatorCapes({ signedIn, rewards, equipped, disabled, signIn, unlock, toggle }: Props) {
+export function CreatorCapes({ signedIn, rewards, equipped, catEquipped, toggleCat, preview, disabled, signIn, unlock, toggle }: Props) {
   const balance = signedIn ? rewards : undefined
   const left = balance ? Math.max(0, balance.cost - balance.points) : 0
   const visits = balance ? Math.ceil(left / balance.daily) : 0
@@ -34,9 +38,18 @@ export function CreatorCapes({ signedIn, rewards, equipped, disabled, signIn, un
       <div>
         <small>Creator collaboration</small>
         <h2>VidavAFK <span>×</span> Morn</h2>
-        {balance && <b>{balance.owned ? (equipped ? "Equipped" : "Owned") : balance.cost + " points"}</b>}
+        {balance && <b>{balance.owned ? "Owned" : balance.cost + " points"}</b>}
       </div>
     </div>
+    <div className="creator-pair">
+      <button className="soft" onClick={() => preview(true)}>
+        <img src={cape} alt="" width="25" height="40"/>Preview cape
+      </button>
+      <button className="soft" onClick={() => preview(false)}>
+        <img src={cat} alt="" width="56" height="56"/>Preview cat
+      </button>
+    </div>
+    <p>One unlock includes both items. The black cat sits on your head and bats at fireflies.</p>
     <small>The crescent glows at night in the Overworld. Wear an Elytra to see the design on both wings.</small>
     {!signedIn && <>
       <p>Earn free points each day you open Morn with your Minecraft profile signed in.</p>
@@ -58,10 +71,15 @@ export function CreatorCapes({ signedIn, rewards, equipped, disabled, signIn, un
         <button className="primary" disabled={disabled || left > 0} onClick={unlock}>
           {left > 0 ? <><LockKeyhole size={15}/>{left} more points needed</> : "Unlock for " + balance.cost + " points"}
         </button>
-      </> : <button className={equipped ? "soft" : "primary"} disabled={disabled} onClick={toggle}>
-        {equipped ? "Unequip cape" : <><Check size={16}/>Equip cape</>}
-      </button>}
-      <small>Points and unlocks stay on this device for this profile. Enable Morn Companion under In game to wear the cape on your next launch. Only you can see it.</small>
+      </> : <div className="creator-pair">
+        <button className={equipped ? "soft" : "primary"} disabled={disabled} onClick={toggle}>
+          {equipped ? "Unequip cape" : <><Check size={16}/>Equip cape</>}
+        </button>
+        <button className={catEquipped ? "soft" : "primary"} disabled={disabled} onClick={toggleCat}>
+          {catEquipped ? "Unequip cat" : <><Check size={16}/>Equip cat</>}
+        </button>
+      </div>}
+      <small>Points and unlocks stay on this device for this profile. Enable Morn Companion under In game to wear either item on your next launch. Only you can see them.</small>
     </>}
   </section>
 }

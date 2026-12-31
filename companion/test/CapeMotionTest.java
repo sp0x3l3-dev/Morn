@@ -2,6 +2,7 @@ package app.morn.client;
 public final class CapeMotionTest {
     static void check(boolean condition,String message){if(!condition)throw new AssertionError(message);}
     public static void main(String[] args) {
+        check(CapeMotion.DEPTH>0 && CapeMotion.DEPTH<=.5f,"Expected a thin, closed lining");
         check(CapeMotion.moonAlpha(0,false)==51,"Dim moon must stay visible");
         check(CapeMotion.moonAlpha(1_600_000_000L,false)==255,"Peak glow");
         int previous=CapeMotion.moonAlpha(0,false);
@@ -57,6 +58,7 @@ public final class CapeMotionTest {
                 }
             }
             check(maxHem-minHem>.4,"Cape hem stopped flowing at steady speed");
+            check(maxHem-minHem<.8,"Excessive swinging at steady speed");
             var still=cape.sample(1,100,0,0,0);
             for(int t=101;t<160;t++)still=cape.sample(1,t,0,0,0);
             check(still.z()[CapeMotion.N]<maxHem-2,"Cape did not settle after stopping");

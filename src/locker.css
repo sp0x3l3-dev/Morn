@@ -98,6 +98,9 @@
   background: var(--tint); color: var(--active); border-radius: 24px;
   padding: 6px 11px; font-variant-numeric: tabular-nums; font-size: 13px
 }
+.creator-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr)); gap: 8px }
+.creator-pair button:has(img) { height: 62px; gap: 10px }
+.creator-pair img { object-fit: contain }
 .creator-feature {
   isolation: isolate; position: relative; display: grid; align-items: center;
   grid-template-columns: 38% 1fr; gap: 4%; overflow: hidden;

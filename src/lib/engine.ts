@@ -77,7 +77,7 @@ export type CreatorBalance = {
   points: number; daily: number; cost: number; id: string; owned: boolean; credited?: boolean
 }
 export type CustomCloak = { id: string; name: string; image: string }
-export type CloakCollection = { items: CustomCloak[]; equipped: string | null; creatorEquipped: boolean }
+export type CloakCollection = { items: CustomCloak[]; equipped: string | null; creatorEquipped: boolean; catEquipped: boolean }
 export type Skin = { id: string; name: string; image: string; variant: "slim" | "classic"; tags: string }
 type FileList = { files: { path: string; project: string | null; version: string | null; locked: boolean }[]; warnings: string[] }
 type Worlds = { worlds: string[]; backups: { key: string; world: string; time: number }[] }
@@ -158,7 +158,7 @@ type Results = Queries & {
   cloudEnable: [{ enabled: boolean }, null]
   unlockVidavCape: [Empty, CreatorBalance]
   importCloak: [{ name: string }, CloakCollection]
-  equipCloak: [{ cloak: string | null }, CloakCollection]
+  equipCloak: [{ cloak: string | null } | { cat: boolean }, CloakCollection]
   deleteCloak: [{ cloak: string }, CloakCollection]
   cloudBackup: [Empty, { count: number; created: number }]
   cloudRestore: [{ file: string }, { restored: number; skipped: number }]

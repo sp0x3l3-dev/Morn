@@ -6,7 +6,8 @@ export function moonOpacity(seconds: number, reduced: boolean) {
   return reduced ? 0.6 : 0.6 - 0.4 * Math.cos(2 * Math.PI * seconds / 3.2)
 }
 
-export const capeDepth = 1.4
+// Model pixels, shared with the locker lining and Companion's CapeMotion.DEPTH.
+export const capeDepth = 0.4
 export const motions = ["Idle", "Walk"] as const
 export type Motion = typeof motions[number]
 export type Pose = ReturnType<typeof samplePose>
@@ -21,7 +22,7 @@ export function samplePose(mode: Motion, t: number) {
     armX: 0.045 * cos(t * 1.6) + 0.66 * stride,
     rightLift: -rest, leftLift: rest, rightReach: 0, leftReach: 0,
     rightStep: 0, leftStep: 0, legX: 0.59 * stride, legZ: 0,
-    cape: 0.2 + 0.052 * sin(t * 2.3) + (mode === "Walk" ? 0.37 : 0) + 0.15 * abs(stride),
+    cape: 0.2 + 0.018 * sin(t * 1.8) + (mode === "Walk" ? 0.34 : 0) + 0.065 * abs(stride),
   }
 }
 
@@ -69,11 +70,11 @@ export function tailorCape(mesh: Mesh) {
     let y = 8, z = 0
     for (let row = 0; row <= 16; row++) {
       const d = row / 16
-      const angle = d * (0.17 + (0.22 + lift * 0.30) * Math.sin(4.7 * t - d * 5.4))
+      const angle = d * (0.08 + (0.075 + lift * 0.115) * Math.sin(3.4 * t - d * 5.4))
       const cs = Math.cos(angle), sn = Math.sin(angle)
       if (row > 0) { y -= cs; z += sn }
       for (const point of rows[row]!) {
-        const ripple = d * d * (0.56 + Math.min(lift, 1) * 0.24) * Math.sin(point.x * 0.64 + 3.7 * t - d * 4)
+        const ripple = d * d * (0.14 + Math.min(lift, 1) * 0.10) * Math.sin(point.x * 0.64 + 2.8 * t - d * 4)
         position.setXYZ(point.k, point.x, y + point.z * sn, z + point.z * cs + ripple)
       }
     }

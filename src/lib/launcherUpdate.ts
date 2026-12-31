@@ -19,3 +19,25 @@ export function useLauncherUpdate(enabled: boolean) {
     networkMode: "always",
   })
 }
+
+export const autoUpdateKey = "morn.autoUpdateOnStartup"
+
+export function autoUpdateEnabled() {
+  try {
+    return localStorage.getItem(autoUpdateKey) !== "off"
+  } catch {
+    return false
+  }
+}
+
+// A periodic check must never initiate a restart mid-session.
+export function startupTarget(version: string | undefined, elapsed: number, enabled: boolean,
+  interrupted: boolean, blocked: boolean) {
+  return enabled && !interrupted && !blocked && elapsed < 30000 && version ? version : null
+}
+
+export function countdownStep(target: string, current: string | undefined, remaining: number,
+  canInstall: boolean) {
+  if (current !== target || !canInstall) return null
+  return Math.max(0, remaining - 1)
+}

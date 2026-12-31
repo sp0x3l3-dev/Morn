@@ -1,3 +1,14 @@
+## Morn 0.9.35 Preview - December 31, 2026
+
+**Added**
+- Starting with this build, Morn can install signed updates automatically at startup. Choose **Later** during the 10-second countdown or turn this off in **Settings → About**.
+
+**Changed**
+- Clothing in the Locker and in game is thinner and sways more gently when you move.
+
+**Fixed**
+- Rotating your character in the Locker no longer makes a single item look like two separate layers.
+
 # 0.9.34 — Quick installs and clearer mod lists
 
 - Select an instance in **Discover** and use **Add** to install a compatible mod directly from the results. Open the mod page to choose a specific release.

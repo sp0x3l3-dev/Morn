@@ -2292,7 +2292,7 @@ dependencies = [
 
 [[package]]
 name = "morn"
-version = "0.9.34"
+version = "0.9.35"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
