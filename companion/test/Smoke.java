@@ -1,4 +1,11 @@
 public class Smoke{
+ private static void requireWrapper(ClassLoader cl, String type, String mod, String hook) throws Exception {
+   var names=java.util.Arrays.stream(Class.forName(type,false,cl).getDeclaredMethods())
+     .map(java.lang.reflect.Method::getName).filter(n->n.contains("$"+mod+"$")).toList();
+   if(names.stream().noneMatch(n->n.endsWith("$"+hook)))
+     throw new AssertionError("Missing "+mod+" "+hook+" on "+type+" among "+names);
+   System.out.println("Verified "+mod+" "+hook+" on "+type);
+ }
  public static void main(String[] args)throws Exception{
  var hud=java.util.Arrays.asList(args).contains("26.1")?"net.minecraft.client.gui.Gui":"net.minecraft.client.gui.Hud";
  var cl=new net.fabricmc.loader.impl.launch.knot.Knot(net.fabricmc.api.EnvType.CLIENT).init(new String[0]);
@@ -12,6 +19,13 @@ public class Smoke{
      throw new AssertionError("Unexpected Morn UI hook on "+name);
    System.out.println("No Morn hooks or fields on "+name);
  }
+ var mods=java.util.Arrays.asList(args);
+ if(mods.contains("zoomify") || mods.contains("dynamic_fps"))
+   requireWrapper(cl,hud,"fabric-rendering-v1","wrapHotbar");
+ if(mods.contains("zoomify"))
+   requireWrapper(cl,hud,"zoomify","preventHudRender");
+ if(mods.contains("dynamic_fps"))
+   requireWrapper(cl,"net.minecraft.client.Minecraft","dynamic_fps_common","renderFrame");
  var main=Class.forName("app.morn.client.Presence",true,cl);main.getMethod("onInitialize").invoke(main.getConstructor().newInstance());
  // Fabric calls this after allocating Minecraft but before loading options. No rendering device needed.
  var mc=Class.forName("net.minecraft.client.Minecraft",true,cl);

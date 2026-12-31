@@ -13,7 +13,9 @@ Existing coin balances remain stored, with no shop or purchases.
 
 The desktop project embeds the same JAR in src-tauri/companion.b64 and src-tauri/companion-part2.b64. With Node 24, Python 3.11+ and JDK 25 installed, run `npm ci`, then `python3 companion/build.py --fetch` to rebuild. Run `npm test` and `npm run build` for the launcher frontend. See the main README for native Tauri requirements.
 
-The Smoke test starts Fabric Knot with the Minecraft client libraries, Fabric Loader and ASM on the classpath. Put the companion and Fabric API in a temporary mods directory. The test simulates early client allocation to exercise class transformation, entry points and registration without opening a window. Controls tests the palette, motion, click targets, badges, older outfit data and cape geometry. Palette renders world colour swatches. Smoke also checks that Morn leaves the HUD and standard buttons alone. The tests do not cover a live graphics device or a specific third-party mod collection.
+The Smoke test starts Fabric Knot with the Minecraft client libraries, Fabric Loader and ASM on the classpath. Put the companion and Fabric API in a temporary mods directory. The test simulates early client allocation to exercise class transformation, entry points and registration without opening a window. Controls tests the palette, motion, click targets, badges, older outfit data and cape geometry. Palette renders world colour swatches. Smoke also checks that Morn leaves the HUD and standard buttons alone. The Build companion workflow runs this check for Minecraft 26.3 with Fabric API alone, with Dynamic FPS, with Zoomify and its dependencies, and with both mods together. It checks that the relevant third-party rendering hooks are present and Morn has added no methods or fields to the HUD or standard buttons. Each run uses a separate game directory.
+
+[check_hud.py](check_hud.py) pins the test downloads and their SHA-512 checksums. These tests do not render a world or exercise a player's complete modpack.
 
 
 ## Version ports
