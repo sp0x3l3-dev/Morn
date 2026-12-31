@@ -1,3 +1,4 @@
+import { profileLabel } from "../lib/profileLabel"
 import { useEffect, useRef, useState } from "react"
 import { useIsFetching, useQueryClient } from "@tanstack/react-query"
 import { X } from "lucide-react"
@@ -12,7 +13,7 @@ export function DailyReward() {
   const player = accounts.data?.accounts.find(p => p.active && p.signedIn && !p.removing)
   if (!player) return null
   // Discard an outstanding receipt as soon as its profile leaves the foreground.
-  return <Receipt key={player.profile.id} account={player.profile.id} name={player.profile.name}
+  return <Receipt key={player.profile.id} account={player.profile.id} name={profileLabel(player.profile)}
     signingIn={!!accounts.data?.progress} />
 }
 

@@ -1,3 +1,8 @@
+## Morn 0.9.38 Preview - December 31, 2026
+
+**Changed**
+- The launcher now displays the owner's profile as **Sp0x3I** on Home, in Accounts and in the Locker. Minecraft still uses the account's registered Java name.
+
 ## Morn 0.9.37 Preview - December 31, 2026
 
 **Changed**

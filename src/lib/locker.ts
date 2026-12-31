@@ -17,7 +17,7 @@ export function chooseItem(gear:number[],n:number) {
   const rest=kept.filter(i=>closet[i]?.slot!==closet[n]?.slot)
   return kept.includes(n)?rest:[...rest,n]
 }
-export const ownsBanner = (id:string) => id.replaceAll("-","").toLowerCase()==="ee9f25a8443d46ab893e7906168659fe"
+export { isMornOwner as ownsBanner } from "./profileLabel"
 export function displayedGear(fit:Fit,owner:boolean) {
   const gear=fit.gear.filter(n=>ownsItem(n,false))
   return owner && fit.banner ? chooseItem(gear,bannerIndex) : gear

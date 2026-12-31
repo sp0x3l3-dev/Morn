@@ -1,7 +1,7 @@
-name: Morn 0.9.37 checks and Windows preview
+name: Morn 0.9.38 checks and Windows preview
 on:
   push:
-    branches: [morn-0937-pets]
+    branches: [morn-0938-profile]
     paths:
       - 'companion/**'
       - 'live/catalog.json'
@@ -11,6 +11,12 @@ on:
       - 'src-tauri/src/engine/mod.rs'
       - 'src-tauri/src/engine/cloaks/live.rs'
       - 'src/App.tsx'
+      - 'src/lib/profileLabel.ts'
+      - 'src/lib/auth.test.ts'
+      - 'src/lib/locker.ts'
+      - 'src/components/Accounts.tsx'
+      - 'src/components/TitleBar.tsx'
+      - 'src/components/Home.tsx'
       - 'src/components/DailyReward*.tsx'
       - 'src/dailyReward.css'
       - 'src/components/CreatorCapes.tsx'
@@ -70,7 +76,7 @@ jobs:
         if: matrix.minecraft == '1.21.11'
         run: |
           gradle -p companion/legacy --no-daemon build
-          cp companion/legacy/build/libs/Morn-Companion-0.9.37-12111.jar "morn-companion-1.21.11.jar"
+          cp companion/legacy/build/libs/Morn-Companion-0.9.38-12111.jar "morn-companion-1.21.11.jar"
       - name: Build exact modern mod
         if: matrix.minecraft != '1.21.11'
         run: python3 companion/check_versions.py "${{ matrix.minecraft }}" --package "morn-companion-${{ matrix.minecraft }}.jar"
@@ -119,7 +125,7 @@ jobs:
                   assert json.loads(z.read('assets/morn/licensed-items.json'))['36']['motion']=='swim'
                   assert 'app/morn/client/CapeWings.class' in z.namelist()
                   assert 'app/morn/client/WorldTime.class' in z.namelist()
-                  assert meta['version'].split('-')[0] == '0.9.37'
+                  assert meta['version'].split('-')[0] == '0.9.38'
                   assert meta['id']=='morn_companion' and meta['depends']['minecraft']==version
                   assert not any('Emote' in name or '/emote' in name or '/sounds/' in name for name in z.namelist())
                   catalog=json.loads(z.read('assets/morn/locker.json'))
@@ -163,8 +169,8 @@ jobs:
           git add src-tauri/companion*.b64 src-tauri/src/engine/cloaks/live.rs src-tauri/src/engine/mod.rs src-tauri/src/engine/cloaks.rs src-tauri/src/engine/creator.rs
           git diff --exit-code -- src-tauri/src
           git diff --cached --quiet && exit 0
-          git commit -m "Embed the six verified Morn Companion 0.9.37 builds"
-          git push origin HEAD:morn-0937-pets
+          git commit -m "Embed the six verified Morn Companion 0.9.38 builds"
+          git push origin HEAD:morn-0938-profile
       - id: embedded
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
     outputs:
@@ -191,6 +197,6 @@ jobs:
         run: node scripts/bundle.mjs windows
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: Morn-0.9.37-Windows-test
+          name: Morn-0.9.38-Windows-test
           path: release-assets/
           if-no-files-found: error

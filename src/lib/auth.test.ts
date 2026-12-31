@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs"
 import { invoke } from "@tauri-apps/api/core"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { authCall, describeError, playerStatus, problems, stages } from "./auth"
+import { isMornOwner, profileLabel } from "./profileLabel"
 import type { AuthState, Player } from "./auth"
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(), isTauri: () => true }))
@@ -90,6 +91,25 @@ describe("Desktop account contract", () => {
     expect(describeError(new Error("internal service message"))).toBe(generic)
     expect(describeError("registration")).toBe(problems.registration)
     expect(describeError("ownership")).not.toBe(problems.registration)
+  })
+})
+
+describe("Morn profile labels", () => {
+  it("uses the same owner UUID as the backend and keeps the Java name intact", () => {
+    const id = "ee9f25a8443d46ab893e7906168659fe"
+    expect(rust("auth/store.rs")).toContain('const OWNER: &str = "' + id + '"')
+    const profile = Object.freeze({ id, name: "_sp0x3l_" })
+    expect(profileLabel(profile)).toBe("Sp0x3I")
+    expect(profile.name).toBe("_sp0x3l_")
+    expect(profileLabel({ id: "EE9F25A8-443D-46AB-893E-7906168659FE", name: "Renamed" })).toBe("Sp0x3I")
+  })
+
+  it("leaves other accounts alone, including names that look like the owner", () => {
+    for (const name of ["_sp0x3l_", "Sp0x3I", "Sp0x3l", "Fixture"]) {
+      expect(profileLabel({ id: accountId, name })).toBe(name)
+      expect(isMornOwner(name)).toBe(false)
+    }
+    expect(isMornOwner("ee9f25a8443d46ab893e7906168659fe-")).toBe(false)
   })
 })
 

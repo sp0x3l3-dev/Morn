@@ -218,7 +218,7 @@ renderer().then(module=>module.mount(model,frame)).then(p=>{
  $('reset').disabled=false
  $('skin-load').disabled=false
  $('skin-default').disabled=false
- model.setAttribute('aria-label','Your cape on _sp0x3l_. Drag or use arrow keys to rotate.')
+ model.setAttribute('aria-label','Your cape on Sp0x3I. Drag or use arrow keys to rotate.')
  draw()
 }).catch(()=>{
  model.setAttribute('aria-label','Flat cape preview')
@@ -282,8 +282,8 @@ $('skin-default').onclick=()=>{
  if(!player)return
  stopLookup();player.resetSkin()
  $('skin-username').value=''
- model.setAttribute('aria-label','Your cape on _sp0x3l_. Drag or use arrow keys to rotate.')
- skinStatus('Default skin · _sp0x3l_')
+ model.setAttribute('aria-label','Your cape on Sp0x3I. Drag or use arrow keys to rotate.')
+ skinStatus('Default skin · Sp0x3I')
 }
 $('reset').onclick=()=>player?.back()
 $('effect').onchange=draw

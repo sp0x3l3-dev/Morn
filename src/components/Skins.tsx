@@ -1,3 +1,4 @@
+import { profileLabel } from "../lib/profileLabel"
 import { chooseItem, closet, emptyFit, displayedGear, equipItem, ownsBanner, ownsItem } from "../lib/locker"
 import { useEffect, useMemo, useState } from "react"
 import { supportsCompanion } from "../lib/home"
@@ -238,7 +239,7 @@ function Wardrobe({ player }: { player: Player | undefined }) {
   async function equip(kind: "skin" | "cape") {
     if (!profile) return open("account")
     const action = kind === "skin" ? "Equip " + selected?.name : cape ? "Equip " + (cape.alias || "cape") : "Remove cape"
-    if (!await confirm(action + " on " + profile.name + "?")) return
+    if (!await confirm(action + " on " + profileLabel(profile) + "?")) return
     wait(true)
     try {
       if (kind === "skin" && selected) {
@@ -266,7 +267,7 @@ function Wardrobe({ player }: { player: Player | undefined }) {
       <button className="primary" onClick={() => add(true)}><Plus/>Add skin</button>
     </div>
     <div className={panel==="skins"?"wardrobe":"wardrobe locker-page"}>
-      <SkinStage clothes={clothes} turn={turn} title={selected?.name ?? profile?.name ?? "Skin"} preview={preview}>
+      <SkinStage clothes={clothes} turn={turn} title={selected?.name ?? (profile ? profileLabel(profile) : "Skin")} preview={preview}>
         {!image && <div className="skin-info" role="status">
           {profile ? current.error ? "Skin unavailable" : "Loading your skin…" :
             saved.isLoading ? "Loading saved skins…" : <>
@@ -335,7 +336,7 @@ function Wardrobe({ player }: { player: Player | undefined }) {
             {preview && <button className="back" onClick={reset}>Reset preview</button>}
           </div>
           <button className="skin-row" aria-pressed={!preview} onClick={reset}>
-            <SkinFace image={current.data?.image}/><span><b className="player-badge">{profile.name}</b>
+            <SkinFace image={current.data?.image}/><span><b className="player-badge">{profileLabel(profile)}</b>
               <small>{(worn?.variant ?? current.data?.variant ?? "classic").toLowerCase() === "slim" ? "Slim" : "Classic"} · {capes.find(c => c.active)?.alias || (equipped ? "Cape" : "No cape")}</small>
             </span>{!preview && <Check size={16}/>}
           </button>

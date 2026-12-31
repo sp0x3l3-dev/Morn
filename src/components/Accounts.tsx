@@ -1,3 +1,4 @@
+import { profileLabel } from "../lib/profileLabel"
 import { useEffect, useRef, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import {
@@ -21,7 +22,7 @@ export function PlayerHead({ profile }: { profile: Profile }) {
     <img className="player-head" src={profile.head} alt="" draggable={false} />
   ) : (
     <span className="head-letter" aria-hidden="true">
-      {profile.name.charAt(0).toUpperCase()}
+      {profileLabel(profile).charAt(0).toUpperCase()}
     </span>
   )
 }
@@ -105,7 +106,7 @@ function AccountRow({
   confirm: (item: Confirmation) => void
 }) {
   const accountId = player.profile.id
-  const name = player.profile.name
+  const name = profileLabel(player.profile)
   const available = !busy && !player.removing && !player.refreshing
   return (
     <li className="player">
@@ -265,7 +266,7 @@ export function Accounts() {
         ) : confirm ? (
           <>
             <p>
-              {confirm.all ? "Remove all saved accounts" : `Remove ${confirm.player.profile.name}`} from
+              {confirm.all ? "Remove all saved accounts" : `Remove ${profileLabel(confirm.player.profile)}`} from
               Morn on this device? This deletes the saved sign-in credentials. Your instances and worlds
               stay here.
             </p>

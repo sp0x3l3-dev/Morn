@@ -1,3 +1,4 @@
+import { profileLabel } from "../lib/profileLabel"
 import { useEffect, useState } from "react"
 import { ChevronLeft, ChevronRight, ArrowRight, Box, Clock3, Compass, FolderOpen, Layers3, Pin, Play, Plus } from "lucide-react"
 import { useDashboard, usePlay, useRead, useOfflinePlay, offlineSupported } from "../lib/engine"
@@ -86,7 +87,7 @@ export function Home() {
   return (
     <>
       <div className="section-line heading">
-        <h1>{title}{profile && <>, <span className="player-badge">{profile.name}</span></>}</h1>
+        <h1>{title}{profile && <>, <span className="player-badge">{profileLabel(profile)}</span></>}</h1>
         <button className="soft" onClick={() => open("create")}><Plus />Create instance</button>
       </div>
       <section className="landscape" aria-labelledby="hero-title">

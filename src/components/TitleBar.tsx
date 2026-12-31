@@ -1,3 +1,4 @@
+import { profileLabel } from "../lib/profileLabel"
 import { useEffect, useState, type ReactNode } from "react"
 import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, Copy, Minus, Search, Square, Sunset, UserRound, X } from "lucide-react"
 import { nativeWindow } from "../lib/desktop"
@@ -55,7 +56,7 @@ export function TitleBar({ children }: { children?: ReactNode }) {
       <button className="account-menu" aria-label="Accounts" title={current ? playerStatus(current) : "Add a Microsoft account"}
         onClick={() => open("account")}>
         <span className="account-avatar">{current ? <PlayerHead profile={current.profile} /> : <UserRound size={16} />}</span>
-        <span className={current?.signedIn?"player-badge truncate":"truncate"}>{current?.profile.name ?? "Sign in"}</span><ChevronDown size={14} />
+        <span className={current?.signedIn?"player-badge truncate":"truncate"}>{current ? profileLabel(current.profile) : "Sign in"}</span><ChevronDown size={14} />
       </button>
       {nativeWindow && (
         <div className="window-actions" role="group" aria-label="Window actions">
