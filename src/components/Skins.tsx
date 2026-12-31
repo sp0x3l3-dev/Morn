@@ -16,6 +16,8 @@ import { Cosmetics } from "./Cosmetics"
 import { SkinFace } from "./SkinFace"
 import { SkinStage } from "./SkinStage"
 
+const creatorPrint = { image: creatorCape, glow: creatorMoon }
+
 function AddSkin({ close, choose }: { close: () => void; choose: (id: string) => void }) {
   const [name, setName] = useState("")
   const [tags, setTags] = useState("")
@@ -211,13 +213,13 @@ function Wardrobe({ player }: { player: Player | undefined }) {
   const wornGear=useMemo(()=>displayedGear(fit,owner),[fit,owner])
   const gear=useMemo(()=>panel==="skins"||panel==="cloaks"||panel==="creators"?[]:chosen<0||wornGear.includes(chosen)?wornGear:chooseItem(wornGear,chosen),[panel,wornGear,chosen])
   const variant = skin?.variant ?? "classic"
-  const capeImage = creators ? creatorCape : panel==="cloaks" ? customCape?.image??null : cape ? cloth.data?.image ?? null : null
+  const capeImage = creators ? null : panel==="cloaks" ? customCape?.image??null : cape ? cloth.data?.image ?? null : null
   const clothes = useMemo<ModelClothes | null>(() => image ? {
     image, variant, gear: live ? [] : gear,
-    cat: live ? !!live.model : creators, petModel: live?.model ?? null,
+    cat: live ? !!live.model : creators && !turn.back, petModel: live?.model ?? null,
     cape: live ? live.model ? null : live.image : capeImage,
-    capeGlow: creators && !live ? creatorMoon : null,
-  } : null, [image, variant, gear, capeImage, creators, live])
+    creatorPrint: creators && !live ? creatorPrint : undefined,
+  } : null, [image, variant, gear, capeImage, creators, live, turn.back])
   const preview = !!live || chosen>=0 || !!selected || capeId !== equipped || panel==="cloaks" || creators
   const matches = saved.data?.filter(s => (s.name + " " + s.tags).toLowerCase().includes(filter.trim().toLowerCase()))
   function choose(next: string) { pickLive(""); show("skins"); tryItem(-1); select(next); face({ back: false }) }

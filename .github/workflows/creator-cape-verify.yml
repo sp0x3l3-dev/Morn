@@ -1,7 +1,7 @@
-name: Morn 0.9.36 checks and Windows preview
+name: Morn 0.9.37 checks and Windows preview
 on:
   push:
-    branches: [morn-0936-daily]
+    branches: [morn-0937-goldfish]
     paths:
       - 'companion/**'
       - 'live/catalog.json'
@@ -29,6 +29,9 @@ on:
       - 'src/lib/skinMotion.ts'
       - 'src/lib/skinStage.ts'
       - 'src/lib/studioStage.ts'
+      - 'src/lib/goldfishMotion.ts'
+      - 'src/lib/licensedModels.test.ts'
+      - 'src/lib/locker.test.ts'
       - 'src/lib/studio.test.tsx'
       - 'src/lib/scenery.test.ts'
       - '.github/workflows/creator-cape-verify.yml'
@@ -64,17 +67,18 @@ jobs:
         if: matrix.minecraft == '1.21.11'
         run: |
           gradle -p companion/legacy --no-daemon build
-          cp companion/legacy/build/libs/Morn-Companion-0.9.36-12111.jar "morn-companion-1.21.11.jar"
+          cp companion/legacy/build/libs/Morn-Companion-0.9.37-12111.jar "morn-companion-1.21.11.jar"
       - name: Build exact modern mod
         if: matrix.minecraft != '1.21.11'
         run: python3 companion/check_versions.py "${{ matrix.minecraft }}" --package "morn-companion-${{ matrix.minecraft }}.jar"
-      - name: Check cloth motion
+      - name: Check cloth and goldfish motion
         if: matrix.minecraft == '26.3'
         run: |
           mkdir -p "$RUNNER_TEMP/cape-test"
-          javac -d "$RUNNER_TEMP/cape-test" companion/CapeMotion.java companion/WingMesh.java companion/test/CapeMotionTest.java companion/test/WingMeshTest.java
+          javac -d "$RUNNER_TEMP/cape-test" companion/CapeMotion.java companion/WingMesh.java companion/test/CapeMotionTest.java companion/test/WingMeshTest.java companion/GoldfishMotion.java companion/test/GoldfishMotionTest.java
           java -cp "$RUNNER_TEMP/cape-test" app.morn.client.CapeMotionTest
           java -cp "$RUNNER_TEMP/cape-test" app.morn.client.WingMeshTest
+          java -cp "$RUNNER_TEMP/cape-test" app.morn.client.GoldfishMotionTest
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: creator-cape-${{ matrix.minecraft }}
@@ -108,9 +112,11 @@ jobs:
                   meta=json.loads(z.read('fabric.mod.json'))
                   assert 'WingsMixin' in json.loads(z.read('morn.mixins.json'))['client']
                   assert 'app/morn/client/FireflyCat.class' in z.namelist()
+                  assert 'app/morn/client/GoldfishMotion.class' in z.namelist()
+                  assert json.loads(z.read('assets/morn/licensed-items.json'))['36']['motion']=='swim'
                   assert 'app/morn/client/CapeWings.class' in z.namelist()
                   assert 'app/morn/client/WorldTime.class' in z.namelist()
-                  assert meta['version'].split('-')[0] == '0.9.36'
+                  assert meta['version'].split('-')[0] == '0.9.37'
                   assert meta['id']=='morn_companion' and meta['depends']['minecraft']==version
                   assert not any('Emote' in name or '/emote' in name or '/sounds/' in name for name in z.namelist())
                   catalog=json.loads(z.read('assets/morn/locker.json'))
@@ -154,8 +160,8 @@ jobs:
           git add src-tauri/companion*.b64 src-tauri/src/engine/cloaks/live.rs src-tauri/src/engine/mod.rs src-tauri/src/engine/cloaks.rs src-tauri/src/engine/creator.rs
           git diff --exit-code -- src-tauri/src
           git diff --cached --quiet && exit 0
-          git commit -m "Embed the six verified Morn Companion 0.9.36 builds"
-          git push origin HEAD:morn-0936-daily
+          git commit -m "Embed the six verified Morn Companion 0.9.37 builds"
+          git push origin HEAD:morn-0937-goldfish
       - id: embedded
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
     outputs:
@@ -182,6 +188,6 @@ jobs:
         run: node scripts/bundle.mjs windows
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: Morn-0.9.36-Windows-test
+          name: Morn-0.9.37-Windows-test
           path: release-assets/
           if-no-files-found: error

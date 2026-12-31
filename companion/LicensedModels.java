@@ -49,28 +49,40 @@ final class LicensedModels {
         return 0xff000000|(rr<<16)|(gg<<8)|bb;
     }
     private static void vertex(ByteBuffer b,int i,Item item,float[] center,float[] scale,int tint,
-                               PoseStack.Pose pose,VertexConsumer v,int light){
+                               PoseStack.Pose pose,VertexConsumer v,int light,GoldfishMotion swim){
         float flip=item.flip()?-1:1;
         float x=b.getShort(i)/32760f*scale[0]*flip+center[0];
         float y=b.getShort(i+2)/32760f*scale[1]+center[1];
         float z=b.getShort(i+4)/32760f*scale[2]*flip+center[2];
         float nx=b.get(i+6)/scale[0]*flip,ny=b.get(i+7)/scale[1],nz=b.get(i+8)/scale[2]*flip;
+        if(swim!=null){
+            float dx=x-center[0], dy=y-center[1], dz=z-center[2];
+            float w=GoldfishMotion.weight(dz);
+            dx+=swim.sway(w);
+            x=center[0]+swim.x()+swim.rotateX(dx,dy,dz);
+            y=center[1]+swim.y()+swim.rotateY(dy,dz);
+            z=center[2]+swim.z()+swim.rotateZ(dx,dy,dz);
+            nz-=swim.slope(w)*nx;
+            float rx=swim.rotateX(nx,ny,nz), ry=swim.rotateY(ny,nz);
+            nz=swim.rotateZ(nx,ny,nz);
+            nx=rx;ny=ry;
+        }
         float length=(float)Math.sqrt(nx*nx+ny*ny+nz*nz);
         if(length<1e-5f){ny=1;length=1;}
         v.addVertex(pose,x,y,z).setColor(colour(b,i+9,item,tint)).setUv(.5f,.5f)
             .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose,nx/length,ny/length,nz/length);
     }
-    static void draw(Item item,PoseStack s,SubmitNodeCollector c,int light,float[] center,float[] scale,int tint){
+    static void draw(Item item,PoseStack s,SubmitNodeCollector c,int light,float[] center,float[] scale,int tint,GoldfishMotion swim){
         byte[] raw=data.get(item.key());
         if(raw==null)return;
         c.submitCustomGeometry(s,RenderTypes.entityCutout(Attachments.WHITE),(pose,v)->{
             ByteBuffer b=ByteBuffer.wrap(raw);
             for(int i=0;i<raw.length;i+=36){
                 // The game submits quads; repeat the last triangle corner.
-                vertex(b,i,item,center,scale,tint,pose,v,light);
-                vertex(b,i+12,item,center,scale,tint,pose,v,light);
-                vertex(b,i+24,item,center,scale,tint,pose,v,light);
-                vertex(b,i+24,item,center,scale,tint,pose,v,light);
+                vertex(b,i,item,center,scale,tint,pose,v,light,swim);
+                vertex(b,i+12,item,center,scale,tint,pose,v,light,swim);
+                vertex(b,i+24,item,center,scale,tint,pose,v,light,swim);
+                vertex(b,i+24,item,center,scale,tint,pose,v,light,swim);
             }
         });
     }
@@ -79,12 +91,14 @@ final class LicensedModels {
             for(float[] a:item.boxes()){
                 float angle=t*.075f,co=(float)Math.cos(angle),si=(float)Math.sin(angle);
                 draw(m,s,c,0xf000f0,new float[]{a[0]*co-a[2]*si,a[1]+.6f*(float)Math.sin(t*.1f),a[0]*si+a[2]*co},
-                     new float[]{a[3],a[4],a[5]},(int)a[6]);
+                     new float[]{a[3],a[4],a[5]},(int)a[6],null);
             }
         }else{
             float[] center=m.center().clone();
             if(m.motion().equals("bob"))center[1]+=.83f*(float)Math.sin(t*.09);
-            draw(m,s,c,light,center,m.scale(),m.tint());
+            boolean still=Morn.wallet!=null && Morn.wallet.instantMotion;
+            GoldfishMotion swim="swim".equals(m.motion())?GoldfishMotion.sample(still?0:t/20f):null;
+            draw(m,s,c,light,center,m.scale(),m.tint(),swim);
         }
     }
 }
