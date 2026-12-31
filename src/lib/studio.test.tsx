@@ -17,7 +17,7 @@ it("loops a resting cat, a leap and a two-paw catch with one winged firefly", ()
   const cat = fireflyCat(head)
   expect(cat.root.parent).toBe(head)
   const matrix = (name:string) => cat.root.getObjectByName(name)!.matrix
-  const y = (name:string) => matrix(name).elements[13]
+  const y = (name:string) => new Vector3().setFromMatrixPosition(matrix(name)).y
   cat.pose(0)
   const start = cat.root.children.map(part => part.matrix.clone())
   const rest = y("head")
