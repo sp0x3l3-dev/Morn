@@ -38,7 +38,10 @@ struct Part {
 }
 impl Model {
     fn validate(&self) -> Result<()> {
-        ensure!((1..=60).contains(&self.fps) && (1..=32).contains(&self.parts.len()), "Invalid pet");
+        ensure!(
+            (1..=60).contains(&self.fps) && (1..=32).contains(&self.parts.len()),
+            "Invalid pet"
+        );
         let mut total = 0;
         for part in &self.parts {
             validate_name(&part.name)?;
@@ -48,10 +51,18 @@ impl Model {
             let count = vertices.len() / 12;
             total += faces.len() / 8;
             ensure!(
-                (1..=16384).contains(&count) && vertices.len().is_multiple_of(12)
-                    && !faces.is_empty() && faces.len().is_multiple_of(8) && total <= 12000
-                    && (24..=24 * 600).contains(&track.len()) && track.len().is_multiple_of(24)
-                    && faces.as_chunks::<2>().0.iter().all(|n| usize::from(u16::from_le_bytes(*n)) < count),
+                (1..=16384).contains(&count)
+                    && vertices.len().is_multiple_of(12)
+                    && !faces.is_empty()
+                    && faces.len().is_multiple_of(8)
+                    && total <= 12000
+                    && (24..=24 * 600).contains(&track.len())
+                    && track.len().is_multiple_of(24)
+                    && faces
+                        .as_chunks::<2>()
+                        .0
+                        .iter()
+                        .all(|n| usize::from(u16::from_le_bytes(*n)) < count),
                 "Invalid pet geometry or animation"
             );
         }
@@ -81,15 +92,23 @@ impl Pet {
 fn parse(bytes: &[u8]) -> Result<Catalog> {
     ensure!(bytes.len() <= MAX_BYTES, "Catalog too large");
     let feed: Feed = serde_json::from_slice(bytes)?;
-    ensure!(feed.schema == 1 && feed.items.len() <= 32, "Unsupported catalog");
+    ensure!(
+        feed.schema == 1 && feed.items.len() <= 32,
+        "Unsupported catalog"
+    );
     let mut ids = std::collections::HashSet::new();
     let mut catalog = Catalog::default();
     for item in feed.items {
         validate_name(&item.name)?;
         let id = Uuid::parse_str(&item.id)?;
         // Live IDs use a different UUID version from local imports (v4).
-        ensure!(id.get_version_num() == 5 && id.to_string() == item.id
-            && item.id != creator::CAPE && ids.insert(id), "Invalid live ID");
+        ensure!(
+            id.get_version_num() == 5
+                && id.to_string() == item.id
+                && item.id != creator::CAPE
+                && ids.insert(id),
+            "Invalid live ID"
+        );
         if item.creator {
             catalog.creators.insert(item.id.clone());
         }
@@ -97,10 +116,20 @@ fn parse(bytes: &[u8]) -> Result<Catalog> {
         if let Some(model) = item.model {
             model.validate()?;
             let (thumb, _) = decode_image(&raw, true)?;
-            catalog.pets.push(Pet { id: item.id, name: item.name, thumb, model });
+            catalog.pets.push(Pet {
+                id: item.id,
+                name: item.name,
+                thumb,
+                model,
+            });
         } else {
             let (atlas, preview) = png_data(&raw)?;
-            catalog.capes.push(Cloak { id: item.id, name: item.name, atlas: STANDARD.encode(atlas), preview });
+            catalog.capes.push(Cloak {
+                id: item.id,
+                name: item.name,
+                atlas: STANDARD.encode(atlas),
+                preview,
+            });
         }
     }
     Ok(catalog)
@@ -115,7 +144,10 @@ fn read_cache(dir: &Path) -> Result<Vec<u8>> {
 }
 
 pub(super) fn cached(c: &Context) -> Catalog {
-    folder_for(c).and_then(|dir| read_cache(&dir)).and_then(|bytes| parse(&bytes)).unwrap_or_default()
+    folder_for(c)
+        .and_then(|dir| read_cache(&dir))
+        .and_then(|bytes| parse(&bytes))
+        .unwrap_or_default()
 }
 
 fn install(dir: &Path, raw: &[u8]) -> Result<Catalog> {
@@ -173,10 +205,19 @@ mod tests {
         ] {
             assert!(install(temp.path(), &serde_json::to_vec(&bad)?).is_err());
         }
-        for (key, val) in [("id",creator::CAPE),("image","AA=="),("script","run"),("name","")] {
+        for (key, val) in [
+            ("id", creator::CAPE),
+            ("image", "AA=="),
+            ("script", "run"),
+            ("name", ""),
+        ] {
             let mut bad = cape.clone();
             bad[key] = json!(val);
-            assert!(install(temp.path(), &serde_json::to_vec(&json!({"schema":1,"items":[bad]}))?).is_err());
+            assert!(install(
+                temp.path(),
+                &serde_json::to_vec(&json!({"schema":1,"items":[bad]}))?
+            )
+            .is_err());
         }
         assert_eq!(read_cache(temp.path())?, raw);
         let empty = install(temp.path(), br#"{"schema":1,"items":[]}"#)?;
@@ -186,7 +227,8 @@ mod tests {
 
     #[test]
     fn valid_mesh_and_cape_stage_as_resources_and_out_of_range_indices_fail() -> Result<()> {
-        let model: Value = serde_json::from_slice(include_bytes!("../../../../companion/firefly-cat.json"))?;
+        let model: Value =
+            serde_json::from_slice(include_bytes!("../../../../companion/firefly-cat.json"))?;
         let mut feed = json!({"schema":1,"items":[
             {"id":"d56b52fc-3b65-52da-9103-70855aef16fc","name":"Example","creator":true,
             "image":STANDARD.encode(include_bytes!("../../../../src/art/vidavafk.png"))},
@@ -204,13 +246,16 @@ mod tests {
         patch_jar(&jar, &capes, &catalog)?;
         let mut zip = ZipArchive::new(fs::File::open(jar)?)?;
         let mut body = String::new();
-        zip.by_name("assets/morn/locker.json")?.read_to_string(&mut body)?;
+        zip.by_name("assets/morn/locker.json")?
+            .read_to_string(&mut body)?;
         let items: Vec<Value> = serde_json::from_str(&body)?;
         assert_eq!(items.len(), 2);
         assert_eq!(items[0]["creatorCape"], true);
         assert_eq!(items[0]["moonGlow"], false);
         assert_eq!(items[1]["slot"], "headPet");
-        assert!(zip.by_name("assets/morn/pet-8e0f94ec-399c-557f-a7c4-394808a0a792.json").is_ok());
+        assert!(zip
+            .by_name("assets/morn/pet-8e0f94ec-399c-557f-a7c4-394808a0a792.json")
+            .is_ok());
         assert!(zip.by_name("assets/morn/firefly-cat.json").is_err());
         feed["items"][1]["model"]["parts"][0]["faces"] = json!(STANDARD.encode([255u8; 8]));
         assert!(parse(&serde_json::to_vec(&feed)?).is_err());

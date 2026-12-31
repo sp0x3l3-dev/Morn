@@ -111,7 +111,11 @@ fn decode_image(bytes: &[u8], icon: bool) -> Result<(Vec<u8>, String)> {
     let (w, h) = reader.info().size();
     ensure!(
         reader.info().animation_control.is_none()
-            && if icon { w == 128 && h == 128 } else { w == WIDTH && (h == HEIGHT || h == HEIGHT * FRAMES) },
+            && if icon {
+                w == 128 && h == 128
+            } else {
+                w == WIDTH && (h == HEIGHT || h == HEIGHT * FRAMES)
+            },
         "Choose an 80×128 cloak PNG or a Cape Studio .morncloak file"
     );
     let size = reader.output_buffer_size().context("Invalid cloak PNG")?;
@@ -238,10 +242,18 @@ fn cat_equipped(dir: &Path) -> Result<bool> {
 fn response(dir: &Path, list: &[Cloak]) -> Result<Value> {
     let chosen = selected(dir)?;
     let creator_equipped = chosen.as_deref() == Some(creator::CAPE);
-    let live_cape = chosen.as_deref().filter(|id| !creator_equipped && !list.iter().any(|c| c.id == *id));
+    let live_cape = chosen
+        .as_deref()
+        .filter(|id| !creator_equipped && !list.iter().any(|c| c.id == *id));
     let cat = cat_equipped(dir)?;
-    let live_pet = if cat { None } else { read_selection(dir, "live-pet.txt")? };
-    let selection = chosen.as_deref().filter(|id| list.iter().any(|c| c.id == *id));
+    let live_pet = if cat {
+        None
+    } else {
+        read_selection(dir, "live-pet.txt")?
+    };
+    let selection = chosen
+        .as_deref()
+        .filter(|id| list.iter().any(|c| c.id == *id));
     Ok(
         json!({"items":list.iter().map(|c| json!({"id":c.id,"name":c.name,"image":c.preview})).collect::<Vec<_>>(), "equipped":selection,"creatorEquipped":creator_equipped,"catEquipped":cat,"liveCape":live_cape,"livePet":live_pet}),
     )
@@ -287,7 +299,10 @@ pub(super) fn run(c: &Context, r: &Request) -> Result<Value> {
         Action::EquipCloak if r.args.get("pet").is_some() => {
             let id = r.args["pet"].as_str();
             if let Some(id) = id {
-                ensure!(live::cached(c).pets.iter().any(|pet| pet.id == id), "Pet unavailable");
+                ensure!(
+                    live::cached(c).pets.iter().any(|pet| pet.id == id),
+                    "Pet unavailable"
+                );
                 atomic(&dir, "cat.txt", b"0")?;
             }
             atomic(&dir, "live-pet.txt", id.unwrap_or_default().as_bytes())?;

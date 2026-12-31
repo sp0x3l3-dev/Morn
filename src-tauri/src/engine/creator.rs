@@ -27,7 +27,10 @@ fn balance(db: &Connection, profile: &str) -> Result<(i64, bool)> {
         .optional()?
         .unwrap_or_default();
     let simple = id.simple().to_string();
-    Ok((points, purchased || simple == auth::OWNER || simple == VIDAVAFK))
+    Ok((
+        points,
+        purchased || simple == auth::OWNER || simple == VIDAVAFK,
+    ))
 }
 
 pub(super) fn owns(db: &Connection, profile: &str) -> Result<bool> {
@@ -120,7 +123,10 @@ mod tests {
         assert_eq!(first["points"], 10);
         assert_eq!(first["credited"], true);
         assert_eq!(first["cost"], 300);
-        assert_eq!(visit(&db, &a.simple().to_string(), 86_399)?["credited"], false);
+        assert_eq!(
+            visit(&db, &a.simple().to_string(), 86_399)?["credited"],
+            false
+        );
         visit(&db, &profile, 86_400)?;
         visit(&db, &profile, 0)?;
         assert_eq!(balance(&db, &profile)?, (20, false));
