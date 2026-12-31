@@ -2,8 +2,13 @@ public class Smoke{
  public static void main(String[] args)throws Exception{
  var hud=java.util.Arrays.asList(args).contains("26.1")?"net.minecraft.client.gui.Gui":"net.minecraft.client.gui.Hud";
  var cl=new net.fabricmc.loader.impl.launch.knot.Knot(net.fabricmc.api.EnvType.CLIENT).init(new String[0]);
- for(String name:new String[]{"net.minecraft.client.renderer.entity.layers.WingsLayer","net.minecraft.client.renderer.SkyRenderer","net.minecraft.world.level.biome.Biome","net.minecraft.client.multiplayer.PlayerInfo",hud,"net.minecraft.client.gui.components.AbstractButton","net.minecraft.client.renderer.entity.EntityRenderer","net.minecraft.client.gui.components.PlayerTabOverlay"}){
+ for(String name:new String[]{"net.minecraft.client.renderer.entity.layers.WingsLayer","net.minecraft.client.renderer.SkyRenderer","net.minecraft.world.level.biome.Biome","net.minecraft.client.multiplayer.PlayerInfo","net.minecraft.client.renderer.entity.EntityRenderer","net.minecraft.client.gui.components.PlayerTabOverlay"}){
  var clazz=Class.forName(name,false,cl);var methods=java.util.Arrays.stream(clazz.getDeclaredMethods()).map(m->m.getName()).filter(n->n.contains("morn$")).toList();System.out.println(name+" "+methods); if(methods.isEmpty())throw new AssertionError(name);
+ }
+ for(String name:new String[]{hud,"net.minecraft.client.gui.components.AbstractButton"}){
+   var type=Class.forName(name,false,cl);
+   if(java.util.Arrays.stream(type.getDeclaredMethods()).anyMatch(m->m.getName().contains("morn$")))
+     throw new AssertionError("Unexpected Morn UI hook on "+name);
  }
  var main=Class.forName("app.morn.client.Presence",true,cl);main.getMethod("onInitialize").invoke(main.getConstructor().newInstance());
  // Fabric calls this after allocating Minecraft but before loading options. No rendering device needed.

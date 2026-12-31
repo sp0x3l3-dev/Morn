@@ -1,7 +1,6 @@
 package app.morn.client;
 
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.AbstractButton;
 
 /** Purely visual settings. Chunk meshing reads the preset on worker threads. */
 public final class Style {
@@ -9,11 +8,10 @@ public final class Style {
     private static volatile int preset=1;
     static final int[] ACCENTS={0xffff699e,0xffffc553,0xff55e2bf,0xffb8a1ff};
     static int accent=ACCENTS[0];
-    public static boolean classic, instant;
+    static boolean instant;
     static void configure(Morn.Wallet wallet){
         preset=wallet.colours;
         accent=ACCENTS[wallet.accent];
-        classic=wallet.classicMenus;
         instant=wallet.instantMotion;
     }
     private static int bound(int c){ return Math.max(0,Math.min(c,255)); }
@@ -65,9 +63,6 @@ public final class Style {
         return 0xff000000|((((a&0xff00ff)*m+(b&0xff00ff)*n)>>>8)&0xff00ff)|
               ((((a&0xff00)*m+(b&0xff00)*n)>>>8)&0xff00);
     }
-    private static int fade(int colour,float alpha){
-        return (Math.round((colour>>>24)*alpha)<<24)|(colour&0xffffff);
-    }
     /** Rasterise only corners and one centre strip. Coordinates use GUI scale. */
     public static void round(GuiGraphics g,int x,int y,int w,int h,int r,int argb){
         if(w<1||h<1||(argb>>>24)==0)return;
@@ -79,30 +74,5 @@ public final class Style {
             g.fill(x+pad,y+h-i-1,x+w-pad,y+h-i,argb);
         }
         if(h>2*r)g.fill(x,y+r,x+w,y+h-r,argb);
-    }
-    public static boolean button(AbstractButton button,GuiGraphics g,Ease ease){
-        int w=button.getWidth(),h=button.getHeight();
-        if(classic || w<40 || h<14 || h>32)return false;
-        String type=button.getClass().getName();
-        if(!type.startsWith("net.minecraft.client.gui.components.") && !type.startsWith("app.morn.client."))return false;
-        int x=button.getX(),y=button.getY();
-        float alpha=button.getAlpha();
-        float q=ease.hover(button.active&&button.isHoveredOrFocused());
-        int edge=button.isFocused()?mix(accent,0xffffffff,.4f):mix(0xff414456,accent,q);
-        int fill=button.active?mix(0xff191c28,accent,.22f*q):0xff161822;
-        round(g,x,y,w,h,4,fade(edge,alpha*(button.active?.93f:.55f)));
-        round(g,x+1,y+1,w-2,h-2,3,fade(fill,alpha*.99f));
-        if(q>.01f)round(g,x+3,y+4,2,h-8,1,fade(accent,alpha*q));
-        return true;
-    }
-    public static void bar(GuiGraphics g,int x,int y){
-        round(g,x,y,182,22,5,0xdd10131e);
-        for(int i=0;i<9;i++)
-            round(g,x+2+20*i,y+2,18,18,3,0x283b4560);
-    }
-    public static void selection(GuiGraphics g,int x,int y){
-        round(g,x+1,y+1,22,22,4,accent);
-        round(g,x+2,y+2,20,20,3,mix(0xff141622,accent,.21f));
-        g.fill(x+8,y+21,x+16,y+22,mix(accent,0xffffffff,.7f));
     }
 }

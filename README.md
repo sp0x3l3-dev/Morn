@@ -61,9 +61,9 @@ Morn refreshes the selected account using the system credential store. It can re
 
 ### Creator capes
 
-Open **Skins → Creator capes** to preview the VidavAFK × Morn cape. Morn gives your signed-in Minecraft profile 10 free points on each day you use the launcher (00:00 UTC reset). After five days, choose **Unlock for 50 points** and confirm, then choose **Equip cape**. Missed days keep your balance intact. Points and ownership are local to this device and profile.
+Open **Skins → Creator capes** to preview the VidavAFK × Morn cape and black cat. Your signed-in Minecraft profile earns 10 coins each day you open Morn (00:00 UTC reset). Unlock both items for 300 coins. The Morn owner and VidavAFK receive this bundle automatically, without spending coins. Previous purchases stay unlocked. Coins and unlocks are saved on this device for the signed-in profile.
 
-Enable **In game → Morn Companion** on a supported Fabric instance and launch through Morn. Open **Right Shift → Creators** to manage the unlocked cape in game. It uses the back slot and is visible locally. It stays separate from **Cloaks & fish** and the 16 imports in **My cloaks**.
+Open **Skins → Capes** to preview Minecraft capes, your imports from **My cloaks**, and unlocked creator capes. Choose a Morn design and select **Equip Morn cape**. Creator rewards leave all 16 import slots available. Enable **In game → Morn Companion** on a supported Fabric instance and launch through Morn. Only you see the local cape. Choose **Remove Morn cape** to reveal your Minecraft cape again. You can also manage the bundle in game under **Right Shift → Creators**.
 
 The launcher always previews the crescent. In the Overworld, its glow fades in at dusk and fades out by morning. Equipping an Elytra puts your current Morn design on both wings while standing or gliding. Unequip the Elytra to restore the cloak. This works with built-in, imported and creator cloaks. The effect is local and cosmetic.
 
@@ -75,9 +75,9 @@ Open **Activity** for a seven-day or thirty-day chart, instance rankings and loc
 
 Choose **Skins → In game**, select a Fabric 26.2 or 26.3 instance and enable **Morn Companion**. Both use Java 25. For 26.2 use Fabric Loader 0.20.1+ and Fabric API 0.161.2+26.2. For 26.3 use Loader 0.19.5+ and Fabric API 0.170.x. An integrated launch shares up to 64 saved skins with the instance. Turning off the companion takes effect on your next launch.
 
-Press **Right Shift** in a world or click **Morn Client** in your inventory. Remap **Open Morn Locker** in Minecraft’s key binds if needed. The new companion leaves separately installed mods, files and key bindings alone.
+Press **Right Shift** in a world to open the Locker. You can enable a standard inventory shortcut under **Right Ctrl → Profile**. Remap **Open Morn Locker** in Minecraft’s key binds if needed. The new companion leaves separately installed mods, files and key bindings alone.
 
-Press **Right Ctrl** or open **Settings** in the locker to choose Vanilla, Fresh or Vivid colours. The menu and hotbar theme is separate from the motion setting. Select Vanilla for the theme and Instant for motion to restore the original buttons and slot marker. Choose a Rose, Honey, Mint or Iris accent. You can hide your cosmetics and the inventory button, or disable Morn badge sharing.
+Press **Right Ctrl** or open **Settings** in the locker to choose Vanilla, Fresh or Vivid colours. Minecraft draws the hotbar and menu buttons. The Locker keeps its own accent and motion options. You can hide your cosmetics and the inventory button, or disable Morn badge sharing.
 
 
 Choose **Skins → Cloaks & fish** in Morn or select a category in the game locker. Preview an item, rotate the model and choose **Equip**. A new item replaces only the one in its slot. Outfits are local in `config/morn/studio.json`. Morn retains previous slot assignments in the file for compatibility with 0.9.14.

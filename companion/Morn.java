@@ -32,10 +32,10 @@ public final class Morn implements ClientModInitializer {
     private static Path save;
     static final class Wallet {
         int coins = 50, purchases, active;
-        boolean horns, wings, mute, hideInventory, hideBadge;
+        boolean horns, wings, mute, hideInventory = true, hideBadge;
         int colours=1, accent;
         boolean hideCosmetics;
-        boolean classicMenus, instantMotion;
+        boolean instantMotion;
         int head, specs, back, pet, banner, dye;
         String pixels = "";
         void normalize() {
@@ -93,23 +93,8 @@ public final class Morn implements ClientModInitializer {
         ScreenEvents.AFTER_INIT.register((client,screen,w,h) -> {
             if (!(screen instanceof InventoryScreen || screen instanceof CreativeModeInventoryScreen)) return;
             if (wallet==null || wallet.hideInventory) return;
-            int size=w<430 || h<280?73:114;
-            int height=size==73?14:21;
-            Screens.getWidgets(screen).add(new Button(w-size-7,h-height-5,size,height,
-                Component.literal("Open Morn Client"), b->client.gui.setScreen(new Wardrobe(screen)),supplier->supplier.get()) {
-                @Override protected void extractContents(GuiGraphicsExtractor g,int mx,int my,float dt) {
-                    int colour=isHoveredOrFocused()?0xffff77ad:0xffffffff;
-                    var font=client.font;
-                    var brand=Component.literal("MORN").withStyle(net.minecraft.ChatFormatting.BOLD);
-                    float scale=(getWidth()-2f)/(font.width(brand)+font.width("CLIENT")+24);
-                    g.pose().pushMatrix();
-                    g.pose().translate(getX()+1,getY()+getHeight()*.5f).scale(scale,scale);
-                    logo(g,-1,-9);
-                    g.text(font,brand,19,-4,colour,true);
-                    g.text(font,"CLIENT",24+font.width(brand),-4,colour,true);
-                    g.pose().popMatrix();
-                }
-            });
+            Screens.getWidgets(screen).add(Button.builder(Component.literal("Morn Locker"),
+                b->client.gui.setScreen(new Wardrobe(screen))).bounds(w-93,h-25,86,20).build());
         });
         LivingEntityRenderLayerRegistrationCallback.EVENT.register((type,renderer,helper,ctx) -> {
             if (renderer instanceof AvatarRenderer<?> avatar) helper.register(new Attachments(avatar));

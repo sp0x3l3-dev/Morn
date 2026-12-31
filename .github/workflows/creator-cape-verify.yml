@@ -1,7 +1,7 @@
 name: Morn 0.9.38 checks and Windows preview
 on:
   push:
-    branches: [morn-0938-owner]
+    branches: [morn-0938-owner, morn-0938-capes]
     paths:
       - 'companion/**'
       - 'live/catalog.json'
@@ -17,6 +17,8 @@ on:
       - 'src/dailyReward.css'
       - 'src/components/CreatorCapes.tsx'
       - 'src/components/Skins.tsx'
+      - 'src/components/GameAppearance.tsx'
+      - 'src/lib/capes.ts'
       - 'src/lib/dailyReward*'
       - 'src/lib/creatorCapes.test.tsx'
       - 'src/lib/engine.ts'
@@ -115,7 +117,11 @@ jobs:
               raw=jar.read_bytes()
               with zipfile.ZipFile(jar) as z:
                   meta=json.loads(z.read('fabric.mod.json'))
-                  assert 'WingsMixin' in json.loads(z.read('morn.mixins.json'))['client']
+                  hooks = json.loads(z.read('morn.mixins.json'))['client']
+                  assert 'WingsMixin' in hooks
+                  for hook in ('HudMixin', 'ButtonMixin'):
+                      assert hook not in hooks
+                      assert f'app/morn/hooks/{hook}.class' not in z.namelist()
                   assert 'app/morn/client/FireflyCat.class' in z.namelist()
                   assert 'app/morn/client/GoldfishMotion.class' in z.namelist()
                   assert json.loads(z.read('assets/morn/licensed-items.json'))['36']['motion']=='swim'
@@ -168,7 +174,7 @@ jobs:
           git diff --exit-code -- src-tauri/src
           git diff --cached --quiet && exit 0
           git commit -m "Embed the six verified Morn Companion 0.9.38 builds"
-          git push origin HEAD:morn-0938-owner
+          git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"
       - id: embedded
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
     outputs:

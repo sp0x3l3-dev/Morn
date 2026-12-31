@@ -107,6 +107,10 @@ mod tests {
     fn included_accounts_keep_their_coins_and_prior_purchases_still_work() -> Result<()> {
         let db = Connection::open_in_memory()?;
         db.execute_batch(SCHEMA)?;
+        // A collaboration grants this bundle only. Never give its creator the owner role.
+        assert_ne!(VIDAVAFK, auth::OWNER);
+        assert_eq!(VIDAVAFK, "9f1cea93549b4273b43848f3519dc371");
+        assert!(owns(&db, "VidavAFK").is_err());
         for id in [auth::OWNER, VIDAVAFK] {
             let canonical = Uuid::parse_str(id)?.to_string();
             assert_eq!(balance(&db, id)?, (0, true));

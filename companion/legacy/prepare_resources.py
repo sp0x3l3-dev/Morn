@@ -19,7 +19,7 @@ with zipfile.ZipFile(io.BytesIO(raw)) as src:
     mod["depends"].update(minecraft="1.21.11", fabricloader=">=0.18.4", java=">=21")
     mixins = json.loads(src.read("morn.mixins.json"))
     mixins["compatibilityLevel"] = "JAVA_21"
-    mixins["client"] = [name for name in mixins["client"] if name not in ("EmoteModelMixin", "TextureMixin")]
+    mixins["client"] = [name for name in mixins["client"] if name not in ("EmoteModelMixin", "TextureMixin", "HudMixin", "ButtonMixin")]
     if "WingsMixin" not in mixins["client"]:
         mixins["client"].append("WingsMixin")
     dest.mkdir(parents=True, exist_ok=True)

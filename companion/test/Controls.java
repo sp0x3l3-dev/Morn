@@ -38,8 +38,8 @@ public final class Controls {
         Morn.creator=false;
         check(!royal.dressed().has(37)&&royal.dressed().has(0));
         check(Catalog.ITEMS.length==90 && coat.valid());
-        var wallet=Morn.JSON.fromJson("{\"coins\":150}",Morn.Wallet.class);
-        check(wallet.colours==1 && !wallet.classicMenus && !wallet.instantMotion && wallet.coins==150);
+        var wallet=Morn.JSON.fromJson("{\"coins\":150,\"classicMenus\":false}",Morn.Wallet.class);
+        check(wallet.colours==1 && !wallet.instantMotion && wallet.coins==150);
         Morn.wallet=wallet;
         check(!Catalog.owned(38)&&coat.toggle(38)==coat);
         Morn.creator=true;

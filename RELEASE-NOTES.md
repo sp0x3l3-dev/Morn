@@ -1,7 +1,11 @@
 ## Morn 0.9.38 Preview - December 31, 2026
 
+**Changed**
+- Preview, equip and remove imported and unlocked creator capes under **Skins → Capes**. Your Minecraft cape stays on your account underneath the local Morn design.
+
 **Fixed**
 - The launcher and in-game Locker now recognise the same Minecraft account as Morn’s owner.
+- Removed Morn’s hotbar and menu button themes. Minecraft draws both, avoiding the first-frame hotbar crash. The optional inventory shortcut uses a standard button.
 
 ## Morn 0.9.37 Preview - December 31, 2026
 
