@@ -4,7 +4,7 @@ import { supportsCompanion } from "../lib/home"
 import { Check, Plus, RefreshCw, Search, X } from "lucide-react"
 import { authCall, describeError, useAccounts, type Player } from "../lib/auth"
 import { useUi } from "../lib/store"
-import { run, useRead, useDashboard, type Fit, type Skin } from "../lib/engine"
+import { run, useRead, useDashboard, type Fit, type LiveItem, type Skin } from "../lib/engine"
 import type { ModelClothes } from "../lib/skinStage"
 import { Status, Dialog } from "./Shared"
 import { GameAppearance } from "./GameAppearance"
@@ -100,7 +100,8 @@ function Wardrobe({ player }: { player: Player | undefined }) {
   const live = liveItems.find(i => i.id === liveId)
   const rewards = useRead("dailyPoints", account, {}, !!player && creators)
   const custom = useRead("customCloaks", account, {}, !!player && (panel === "cloaks" || creators || studio))
-  const liveEquipped = !!live && (live.model ? custom.data?.livePet : custom.data?.liveCape) === live.id
+  const isEquipped = (entry:LiveItem) => (entry.model ? custom.data?.livePet : custom.data?.liveCape) === entry.id
+  const liveEquipped = !!live && isEquipped(live)
   async function toggleLive() {
     if (!player) return open("account")
     if (!live || busy || dashboard?.job || !custom.data || custom.error) return
@@ -198,6 +199,16 @@ function Wardrobe({ player }: { player: Player | undefined }) {
     }
   }, [account, rewardProfile])
   const [busy, wait] = useState(false)
+  const extras = {
+    items:liveItems, selected:liveId, equipped:isEquipped, signedIn:!!player,
+    disabled:busy || !!dashboard?.job || !!custom.error || !custom.data,
+    pick(entry:LiveItem|null) {
+      tryItem(-1)
+      pickLive(entry?.id ?? "")
+      face({back:entry ? !entry.model : creators})
+    },
+    toggle:()=>void toggleLive(),
+  }
   const worn = profile?.skins.find(s => s.active)
   const capes = profile?.capes ?? []
   const equipped = capes.find(c => c.active)?.id ?? ""
@@ -215,7 +226,7 @@ function Wardrobe({ player }: { player: Player | undefined }) {
   const variant = skin?.variant ?? "classic"
   const capeImage = creators ? null : panel==="cloaks" ? customCape?.image??null : cape ? cloth.data?.image ?? null : null
   const clothes = useMemo<ModelClothes | null>(() => image ? {
-    image, variant, gear: live ? [] : gear,
+    image, variant, gear: live && !live.model ? gear.filter(i=>closet[i]?.slot!=="back") : gear,
     cat: live ? !!live.model : creators && !turn.back, petModel: live?.model ?? null,
     cape: live ? live.model ? null : live.image : capeImage,
     creatorPrint: creators && !live ? creatorPrint : undefined,
@@ -268,7 +279,7 @@ function Wardrobe({ player }: { player: Player | undefined }) {
       <aside className="stack skin-options">
         <div className="period wardrobe-mode">
           <button aria-pressed={panel==="skins"} onClick={() => switchPanel("skins")}>Skins</button>
-          <button aria-pressed={panel==="cosmetics"} onClick={() => switchPanel("cosmetics")}>Cloaks &amp; fish</button>
+          <button aria-pressed={panel==="cosmetics"} onClick={() => switchPanel("cosmetics")}>Cloaks &amp; pets</button>
           <button aria-pressed={panel==="cloaks"} onClick={() => switchPanel("cloaks")}>My cloaks</button>
           <button aria-pressed={creators} onClick={() => switchPanel("creators")}>Creator capes</button>
           <button aria-pressed={panel==="game"} onClick={() => switchPanel("game")}>In game</button>
@@ -279,11 +290,8 @@ function Wardrobe({ player }: { player: Player | undefined }) {
         </select>}
         {studio&&eligible&&locker.error&&<Status query={locker}/>}
         {(studio || creators) && <>
-          <LiveShelf items={liveItems} selected={liveId} equipped={liveEquipped}
-            signedIn={!!player} disabled={busy || !!dashboard?.job || !!custom.error || !custom.data}
-            pick={entry => { tryItem(-1); pickLive(entry?.id ?? ""); face({back:entry ? !entry.model : creators}) }}
-            toggle={() => void toggleLive()} />
-          {catalog.data?.offline && <small>Live items couldn’t refresh. Any saved items are still available.</small>}
+          {creators && <LiveShelf {...extras} equipped={liveEquipped}/>}
+          {catalog.data?.offline && <small>The Locker couldn’t refresh. Any saved items are still available.</small>}
           {studio && player && liveItems.length > 0 && <Status query={custom}/>}
         </>}
         {creators ? <>
@@ -320,7 +328,7 @@ function Wardrobe({ player }: { player: Player | undefined }) {
             <small>Works in supported Fabric versions with Morn Companion. Your imported cloaks also appear in Minecraft’s Morn Locker → Cloaks. Stored privately on this device; other players do not see them.</small>
           </>}
         </section>:panel==="game"?<GameAppearance key={item?.id} instance={item?.id} name={item?.name} enabled={enabled} eligible={eligible}/> : studio ?
-          <Cosmetics key={item?.id} owner={owner} fit={{...fit,gear:wornGear}} chosen={chosen} choose={inspect}
+          <Cosmetics key={item?.id} extras={extras} owner={owner} fit={{...fit,gear:wornGear}} chosen={chosen} choose={inspect}
            save={()=>void save(equipItem(fit,chosen,owner))} blocked={busy||blocked} enabled={enabled&&eligible}/> : <>
         {profile && <section className="box stack">
           <div className="row"><h3 className="grow">Now wearing</h3>

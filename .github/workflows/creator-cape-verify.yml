@@ -1,7 +1,7 @@
 name: Morn 0.9.37 checks and Windows preview
 on:
   push:
-    branches: [morn-0937-goldfish]
+    branches: [morn-0937-pets]
     paths:
       - 'companion/**'
       - 'live/catalog.json'
@@ -22,6 +22,9 @@ on:
       - 'src-tauri/src/engine/creator.rs'
       - 'src/lib/fireflyCat.ts'
       - 'scripts/firefly-cat.mjs'
+      - 'scripts/cat-coats.mjs'
+      - 'src/art/vidav-cat.png'
+      - 'src/components/Cosmetics.tsx'
       - 'src-tauri/src/engine/cloaks.rs'
       - 'src/lib/launcherUpdate*.ts'
       - 'src/components/LauncherUpdate.tsx'
@@ -161,7 +164,7 @@ jobs:
           git diff --exit-code -- src-tauri/src
           git diff --cached --quiet && exit 0
           git commit -m "Embed the six verified Morn Companion 0.9.37 builds"
-          git push origin HEAD:morn-0937-goldfish
+          git push origin HEAD:morn-0937-pets
       - id: embedded
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
     outputs:
