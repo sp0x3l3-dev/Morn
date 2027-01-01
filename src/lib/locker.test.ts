@@ -7,17 +7,18 @@ import { buildLook } from "./studioStage"
 
 describe("Cloaks and goldfish",()=>{
   it("keeps stable IDs and rejects every retired item, even for the owner",()=>{
-    expect(closet).toHaveLength(90)
-    expect(closet.flatMap((_,i)=>retainedItem(i)?[i]:[])).toEqual([0,1,2,3,4,5,6,7,8,9,10,11,12,13,36,37,42,50,58,66,74,82])
+    expect(closet).toHaveLength(102)
+    expect(closet.flatMap((_,i)=>retainedItem(i)?[i]:[])).toEqual([0,1,2,3,4,5,6,7,8,9,10,11,12,13,36,37,42,50,58,66,74,82,...Array.from({length:12},(_,i)=>90+i)])
     expect(closet[36]?.name).toBe("Goldfish")
     expect(ownsItem(37,false)).toBe(false)
     expect(ownsItem(37,true)).toBe(true)
-    for(const id of [14,30,32,38,40,86,90,1008])expect(ownsItem(id,true)).toBe(false)
+    for(const id of [14,30,32,38,40,86,102,1008])expect(ownsItem(id,true)).toBe(false)
   })
   it("filters old outfits, keeps fish and replaces cloaks independently",()=>{
     const fit={...emptyFit,gear:[1,14,32,36]}
     expect(displayedGear(fit,false)).toEqual([1,36])
     expect(chooseItem(fit.gear,42)).toEqual([36,42])
+    expect(chooseItem([1,36,90],94)).toEqual([1,36,94])
     expect(equipItem(fit,32,true)).toBe(fit)
     expect(ownsBanner("3394d324-e640-4501-8768-65da3bba284e")).toBe(true)
     expect(ownsBanner("3394D324E6404501876865DA3BBA284E")).toBe(true)

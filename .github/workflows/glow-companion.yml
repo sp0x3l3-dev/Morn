@@ -1,0 +1,126 @@
+name: Verify and embed glow companions
+on:
+  push:
+    branches: [morn-glow-modes]
+    paths:
+      - 'companion/**'
+      - 'scripts/embed_glow_companions.py'
+      - '.github/workflows/glow-companion.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        minecraft: ['26.1', '26.1.1', '26.1.2', '26.2', '26.3']
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+      - name: Test glow timing and packet bounds
+        run: |
+          mkdir -p "$RUNNER_TEMP/glow-test"
+          javac -d "$RUNNER_TEMP/glow-test" companion/CapeMotion.java companion/GlowMode.java companion/test/GlowModeTest.java
+          java -cp "$RUNNER_TEMP/glow-test" app.morn.client.GlowModeTest
+      - name: Compile client and dedicated relay, then run Fabric smoke test
+        working-directory: companion
+        env:
+          MC_VERSION: ${{ matrix.minecraft }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          import build, check_versions
+          version = os.environ["MC_VERSION"]
+          out = Path(os.environ["RUNNER_TEMP"])
+          client = out / ("Morn-Companion-" + version + ".jar")
+          server = out / ("Morn-Presence-" + version + ".jar")
+          with TemporaryDirectory() as temp:
+              folder = Path(temp)
+              cp = check_versions.classpath(folder, version)
+              build.build(folder, game_version=version, cp=cp,
+                          source_files=check_versions.sources(version), output=client, server_output=server)
+              check_versions.smoke(folder, client, version)
+          PY
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: glow-${{ matrix.minecraft }}
+          path: |
+            ${{ runner.temp }}/Morn-Companion-${{ matrix.minecraft }}.jar
+            ${{ runner.temp }}/Morn-Presence-${{ matrix.minecraft }}.jar
+          if-no-files-found: error
+  legacy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
+      - name: Compile 1.21.11 against exact mappings
+        run: gradle -p companion/legacy --no-daemon build
+      - name: Package remapped client and server-only relay
+        run: |
+          python3 - <<'PY'
+          import os, json, shutil, zipfile
+          from pathlib import Path
+          out = Path(os.environ["RUNNER_TEMP"])
+          client = out / "Morn-Companion-1.21.11.jar"
+          shutil.copyfile("companion/legacy/build/libs/Morn-Companion-0.9.46-12111.jar", client)
+          with zipfile.ZipFile(client) as src, zipfile.ZipFile(out / "Morn-Presence-1.21.11.jar","w",zipfile.ZIP_DEFLATED) as dst:
+              meta = json.loads(src.read("fabric.mod.json"))
+              meta.update(id="morn_presence", name="Morn Presence", environment="server")
+              meta["entrypoints"].pop("client",None)
+              meta.pop("mixins",None)
+              meta["depends"].pop("mixinextras",None)
+              dst.writestr("fabric.mod.json",json.dumps(meta))
+              for name in src.namelist():
+                  if name.startswith(("app/morn/client/Presence","app/morn/client/GlowMode","app/morn/client/CapeMotion")) and name.endswith(".class"):
+                      dst.writestr(name,src.read(name))
+          PY
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: glow-1.21.11
+          path: |
+            ${{ runner.temp }}/Morn-Companion-1.21.11.jar
+            ${{ runner.temp }}/Morn-Presence-1.21.11.jar
+          if-no-files-found: error
+  embed:
+    if: github.ref == 'refs/heads/morn-glow-modes'
+    needs: [compile, legacy]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: glow-*
+          path: ${{ runner.temp }}/glow-jars
+      - run: python3 scripts/embed_glow_companions.py "$RUNNER_TEMP/glow-jars"
+      - name: Commit only regenerated client embeds on this feature branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src-tauri/companion*.b64
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Embed version-matched glow companions"
+          git push origin HEAD:refs/heads/morn-glow-modes

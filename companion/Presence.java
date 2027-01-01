@@ -29,6 +29,33 @@ public final class Presence implements ModInitializer {
         public Type<Peer> type(){return TYPE;}
     }
 
+    record Look(int packed) implements CustomPacketPayload {
+        static final Type<Look> TYPE=new Type<>(Identifier.fromNamespaceAndPath("morn","cosmetics_v1"));
+        static final StreamCodec<RegistryFriendlyByteBuf,Look> CODEC=
+            StreamCodec.composite(ByteBufCodecs.VAR_INT,Look::packed,Look::new);
+        public Type<Look> type(){return TYPE;}
+    }
+    record CosmeticPeer(UUID profile,int packed) implements CustomPacketPayload {
+        static final Type<CosmeticPeer> TYPE=new Type<>(Identifier.fromNamespaceAndPath("morn","cosmetic_peer_v1"));
+        static final StreamCodec<RegistryFriendlyByteBuf,CosmeticPeer> CODEC=
+            StreamCodec.composite(UUIDUtil.STREAM_CODEC,CosmeticPeer::profile,ByteBufCodecs.VAR_INT,CosmeticPeer::packed,CosmeticPeer::new);
+        public Type<CosmeticPeer> type(){return TYPE;}
+    }
+    private final Map<ServerGamePacketListenerImpl,Integer> looks=new HashMap<>();
+    private final Map<ServerGamePacketListenerImpl,Integer> lookTicks=new HashMap<>();
+    private void look(MinecraftServer server,ServerGamePacketListenerImpl connection,int value){
+        boolean first=!looks.containsKey(connection);
+        Integer old=looks.put(connection,value);
+        if(!first&&Objects.equals(old,value))return;
+        for(var other:PlayerLookup.all(server)){
+            if(other.connection==connection||!ServerPlayNetworking.canSend(other,CosmeticPeer.TYPE))continue;
+            ServerPlayNetworking.send(other,new CosmeticPeer(connection.player.getUUID(),value));
+            if(first){
+                int equipped=looks.getOrDefault(other.connection,0);
+                if(equipped!=0)ServerPlayNetworking.send(connection.player,new CosmeticPeer(other.getUUID(),equipped));
+            }
+        }
+    }
     private final Set<ServerGamePacketListenerImpl> active=new HashSet<>();
     private final Map<ServerGamePacketListenerImpl,Integer> last=new HashMap<>();
     private static boolean accepts(ServerPlayer p){return ServerPlayNetworking.canSend(p,Peer.TYPE);}
@@ -45,6 +72,17 @@ public final class Presence implements ModInitializer {
     @Override public void onInitialize(){
         PayloadTypeRegistry.serverboundPlay().register(Hello.TYPE,Hello.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(Peer.TYPE,Peer.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(Look.TYPE,Look.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(CosmeticPeer.TYPE,CosmeticPeer.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(Look.TYPE,(packet,context)->{
+            var sender=context.player();
+            if(!GlowMode.valid(packet.packed())||!ServerPlayNetworking.canSend(sender,CosmeticPeer.TYPE))return;
+            int now=context.server().getTickCount();
+            Integer lastLook=lookTicks.get(sender.connection);
+            if(packet.packed()!=0 && lastLook!=null && now-lastLook<5)return;
+            lookTicks.put(sender.connection,now);
+            look(context.server(),sender.connection,packet.packed());
+        });
         ServerPlayNetworking.registerGlobalReceiver(Hello.TYPE,(hello,context)->{
             var sender=context.player();
             var server=context.server();
@@ -56,9 +94,12 @@ public final class Presence implements ModInitializer {
             announce(server,sender.connection,hello.visible());
         });
         ServerPlayConnectionEvents.DISCONNECT.register((connection,server)->{
+            lookTicks.remove(connection);
+            if(looks.containsKey(connection))look(server,connection,0);
+            looks.remove(connection);
             last.remove(connection);
             announce(server,connection,false);
         });
-        ServerLifecycleEvents.SERVER_STOPPED.register(server->{active.clear();last.clear();});
+        ServerLifecycleEvents.SERVER_STOPPED.register(server->{active.clear();last.clear();looks.clear();lookTicks.clear();});
     }
 }

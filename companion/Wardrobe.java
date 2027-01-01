@@ -17,8 +17,8 @@ import static java.lang.Math.*;
 import static com.mojang.blaze3d.platform.InputConstants.*;
 
 public final class Wardrobe extends Screen {
-    private static final String[] TABS={"All items","Cloaks","Pets","Creators"};
-    private static final int CREATORS=3;
+    private static final String[] TABS={"All items","Cloaks","Pets","Halos","Creators"};
+    private static final int CREATORS=4;
     private static final int FG=0xfffafbff,LOW=0xffbac0d1,ACTIVE=0xffff75a7,BG=0xff191b24;
     record Target(int x,int y,int w,int h,Runnable fn){
         boolean inside(double a,double b){return a>=x&&a<x+w&&b>=y&&b<y+h;}
@@ -156,7 +156,7 @@ public final class Wardrobe extends Screen {
     }
     static final class Preferences extends Screen {
         private final Screen owner;
-        private boolean profile;
+        private boolean profile,glow;
         Preferences(Screen owner){super(Component.literal("Morn Settings"));this.owner=owner;}
         @Override public boolean isPauseScreen(){return false;}
         @Override public void onClose(){minecraft.gui.setScreen(owner);}
@@ -181,9 +181,15 @@ public final class Wardrobe extends Screen {
         }
         @Override protected void init(){
             var w=Morn.wallet;
-            button("Appearance",-128,-79,125,()->{profile=false;rebuildWidgets();});
-            button("Profile",3,-79,125,()->{profile=true;rebuildWidgets();});
-            if(profile){
+            button("Appearance",-128,-79,82,()->{profile=false;glow=false;rebuildWidgets();});
+            button("Profile",-41,-79,82,()->{profile=true;glow=false;rebuildWidgets();});
+            button("Glow",46,-79,82,()->{profile=false;glow=true;rebuildWidgets();});
+            if(glow){
+                option("Vidav cloak: "+GlowMode.LABELS[w.cloakGlow],-51,()->w.cloakGlow=(w.cloakGlow+1)%4);
+                option("Halo: "+GlowMode.LABELS[w.haloGlow],-28,()->w.haloGlow=(w.haloGlow+1)%4);
+                option("Share cosmetics: "+(w.hideSharedCosmetics?"Off":"On"),-5,()->w.hideSharedCosmetics=!w.hideSharedCosmetics);
+                option("Reset glow",18,()->{w.cloakGlow=GlowMode.NIGHT;w.haloGlow=GlowMode.FULL;});
+            }else if(profile){
                 option("Inventory button: "+(w.hideInventory?"Off":"On"),-51,()->w.hideInventory=!w.hideInventory);
                 option("Share Morn badges: "+(w.hideBadge?"Off":"On"),-28,()->w.hideBadge=!w.hideBadge);
                 option("Show my cosmetics: "+(w.hideCosmetics?"Off":"On"),-5,()->w.hideCosmetics=!w.hideCosmetics);
@@ -201,8 +207,10 @@ public final class Wardrobe extends Screen {
             Style.round(gui,x-140,y-107,280,214,8,0xf811131c);
             Morn.logo(gui,x-128,y-103);
             gui.centeredText(font,"Morn Settings",x,y-97,FG);
-            Style.round(gui,x+(profile?4:-127),y-58,123,2,1,Style.accent);
-            if(profile){
+            Style.round(gui,x+(glow?46:profile?-41:-128),y-58,82,2,1,Style.accent);
+            if(glow){
+                gui.centeredText(font,"Sharing needs a compatible Morn Fabric server.",x,y+45,LOW);
+            }else if(profile){
                 gui.centeredText(font,Badges.launched?"Badges need a compatible server.":"Badges need the integrated companion.",x,y+45,LOW);
             }
             if(!Morn.notice.isEmpty())gui.centeredText(font,Morn.notice,x,y+66,0xffff9988);

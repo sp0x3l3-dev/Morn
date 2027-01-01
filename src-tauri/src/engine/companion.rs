@@ -468,7 +468,7 @@ pub(super) fn locker(game: &Path, save: Option<&Value>) -> Result<Value> {
     let mut occupied = std::collections::HashSet::new();
     for &n in &gear {
         ensure!(
-            n != 37 && (n == 36 || items.get(n).is_some_and(|item| item["group"] == "Cloaks")),
+            n != 37 && (n == 36 || items.get(n).is_some_and(|item| item["group"] == "Cloaks" || item["group"] == "Halos")),
             "Invalid locker item."
         );
         let slot = items
@@ -511,7 +511,8 @@ fn saved_locker_migrates_retired_gear_and_rejects_new_retired_items() -> Result<
         json!([0, 14]),
         json!([0, 42]),
         json!([37]),
-        json!([90]),
+        json!([102]),
+        json!([90, 91]),
         json!([1008]),
     ] {
         invalid["gear"] = gear;

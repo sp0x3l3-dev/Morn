@@ -18,7 +18,7 @@ import zlib
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-VERSION = "0.9.41"
+VERSION = "0.9.46"
 PINNED = {
     "https://maven.fabricmc.net/org/ow2/asm/asm/9.10.1/asm-9.10.1.jar": "ed825d10ab1399c8c0cb669e688cf0c8c82629b4c8399b58352b68e92ca10fcb",
     "https://maven.fabricmc.net/net/fabricmc/sponge-mixin/0.17.5+mixin.0.8.7/sponge-mixin-0.17.5+mixin.0.8.7.jar": "03f0065023bfc3045d71bfb99872451d9ad5a0800a5a0dac34ab8c7d5c134f5d",
@@ -76,7 +76,7 @@ def white():
     return (b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",2,2,8,6,0,0,0))+
             chunk(b"IDAT",zlib.compress((b"\0"+b"\xff"*8)*2))+chunk(b"IEND",b""))
 
-def build(path, game_version="26.3", cp=None, source_files=None, output=None):
+def build(path, game_version="26.3", cp=None, source_files=None, output=None, server_output=None):
     classes=path/"classes"
     classes.mkdir()
     if cp is None:
@@ -94,6 +94,8 @@ def build(path, game_version="26.3", cp=None, source_files=None, output=None):
     files["morn.mixins.json"]={"required":True,"compatibilityLevel":"JAVA_25","package":"app.morn.hooks",
         "client":["SkinMixin","WingsMixin","CapeMixin","TagMixin","TabMixin","LandscapeMixin","SkyMixin"],"injectors":{"defaultRequire":1}}
     files["assets/morn/textures/white.png"]=white()
+    for name,source in [("peer-vidav","vidavafk"),("peer-vidav-moon","vidavafk-moon")]:
+        files[f"assets/morn/textures/{name}.png"]=(ROOT/"src"/"art"/(source+".png")).read_bytes()
     art=HERE/"art"
     if not (art/"cloth17.png").is_file():
         subprocess.run(["java","-Djava.awt.headless=true","scripts/LockerArt.java"],cwd=ROOT,check=True)
@@ -111,15 +113,15 @@ def build(path, game_version="26.3", cp=None, source_files=None, output=None):
     files["assets/morn/locker.json"]=json.loads((HERE/"locker.json").read_bytes())
     files["assets/morn/lang/en_us.json"]={"key.category.morn.controls":"Morn","key.morn.locker":"Open Morn Locker","key.morn.settings":"Open Morn Settings"}
     # Dedicated servers need no client mods or custom animation libraries.
-    if "--server" in sys.argv:
+    if "--server" in sys.argv or server_output is not None:
         server={"schemaVersion":1,"id":"morn_presence","version":VERSION,
             "name":"Morn Presence","license":"GPL-3.0-only","environment":"server",
             "entrypoints":{"main":["app.morn.client.Presence"]},
-            "depends":{"minecraft":"26.3","fabricloader":">=0.19.5","fabric-api":"*","java":">=25"}}
-        with zipfile.ZipFile(ROOT/("Morn-Presence-"+VERSION+".jar"),"w") as z:
+            "depends":{"minecraft":game_version,"fabricloader":">=0.19.5" if game_version=="26.3" else ">=0.20.1","fabric-api":"*","java":">=25"}}
+        with zipfile.ZipFile(server_output or ROOT/("Morn-Presence-"+VERSION+".jar"),"w") as z:
             z.writestr(zipfile.ZipInfo("fabric.mod.json"),json.dumps(server))
             for name,data in files.items():
-                if name.startswith("app/morn/client/Presence") and name.endswith(".class"):
+                if name.startswith(("app/morn/client/Presence","app/morn/client/GlowMode","app/morn/client/CapeMotion")) and name.endswith(".class"):
                     z.writestr(zipfile.ZipInfo(name),data)
     dest=path/"companion.jar"
     with zipfile.ZipFile(dest,"w") as out:

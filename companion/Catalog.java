@@ -61,8 +61,14 @@ public final class Catalog {
         for(int i:visible().gear())if(headPet(ITEMS[i]))return true;
         return false;
     }
+    static boolean halo(Item item){return "Halos".equals(item.group()) && "halo".equals(item.slot());}
+    static final int HALO_FIRST=90;
+    static int equippedHalo(){
+        for(int i:fit.dressed().gear())if(halo(ITEMS[i]))return i-HALO_FIRST+1;
+        return 0;
+    }
     static boolean retained(int n){
-        return n>=0 && n<ITEMS.length && ("Cloaks".equals(ITEMS[n].group()) || n==36 || headPet(ITEMS[n]));
+        return n>=0 && n<ITEMS.length && ("Cloaks".equals(ITEMS[n].group()) || n==36 || halo(ITEMS[n]) || headPet(ITEMS[n]));
     }
     static boolean owned(int n){
         return retained(n) && (n!=BANNER || Morn.creator);
@@ -70,7 +76,7 @@ public final class Catalog {
     static final Identifier CAT_THUMB=Identifier.fromNamespaceAndPath("morn","textures/vidav-cat.png");
     static final Identifier VIDAV_MOON=Identifier.fromNamespaceAndPath("morn","textures/vidavafk-moon.png");
     static int moonAlpha(){
-        return CapeMotion.moonAlpha(WorldTime.dayTicks(),System.nanoTime(),Morn.wallet!=null&&Morn.wallet.instantMotion);
+        return GlowMode.alpha(Morn.wallet==null?GlowMode.NIGHT:Morn.wallet.cloakGlow,WorldTime.dayTicks(),System.nanoTime(),Morn.wallet!=null&&Morn.wallet.instantMotion);
     }
     static final Identifier BADGE=Identifier.fromNamespaceAndPath("morn","textures/badge.png");
     static final Identifier FONT=Identifier.fromNamespaceAndPath("morn","badge");

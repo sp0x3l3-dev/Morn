@@ -114,7 +114,7 @@ export function buildLook(player:PlayerObject, redraw:()=>void) {
     for(const [channel,parts] of groups){
       const geometry=mergeGeometries(parts)
       parts.forEach(g=>g.dispose())
-      const mesh=new T.Mesh(geometry,new T.MeshStandardMaterial({vertexColors:true,roughness:model.group==="Bodywear"?.39:model.group==="Auras"?.24:.58,metalness:model.slot==="neck"||model.group==="Auras"?.38:.12}))
+      const mesh=new T.Mesh(geometry,model.group==="Halos"?new T.MeshBasicMaterial({vertexColors:true}):new T.MeshStandardMaterial({vertexColors:true,roughness:model.group==="Bodywear"?.39:model.group==="Auras"?.24:.58,metalness:model.slot==="neck"||model.group==="Auras"?.38:.12}))
       if(model.bone==="suit"){
         const bones=[player.skin.body,player.skin.head,player.skin.rightArm,player.skin.leftArm,player.skin.rightLeg,player.skin.leftLeg]
         const part=bones[channel-10]
@@ -124,7 +124,7 @@ export function buildLook(player:PlayerObject, redraw:()=>void) {
         if(channel===10||channel>=12)joint.position.y=6
         joint.add(mesh)
       }else root.add(mesh)
-      if(channel===6)moves.push(t=>{mesh.rotation.y=t*1.5;mesh.position.y=.6*Math.sin(t*2)})
+      if(channel===6)moves.push((t,_p,reduced)=>{const time=reduced?0:t;mesh.rotation.y=time*1.5;mesh.position.y=.6*Math.sin(time*2)})
       if(Math.abs(channel)===2){
         const s=Math.sign(channel)
         mesh.position.set(s*2.45,-2,-2.74)

@@ -5,7 +5,7 @@ import { sculptKind } from "../lib/cosmeticGeometry"
 import { licensedItems } from "../lib/licensedModels"
 import type { Fit, LiveItem } from "../lib/engine"
 
-const groups=["All items","Cloaks","Pets"]
+const groups=["All items","Cloaks","Pets","Halos"]
 type Box=[number,number,number,number,number,number,number,number,number]
 
 // Project sculpted silhouettes and shaded material highlights into the gallery.
