@@ -14,7 +14,14 @@ function Invoke-RestMethod {
     if ($Uri -notlike 'https://api.minecraftservices.com/minecraft/profile/lookup/name/Demo_123') { throw 'Unknown player' }
     return @{name='Demo_123';id='00112233445546778899AABBCCDDEEFF'}
 }
+$script:signedIn = $true
+function Start-Process { param($FilePath) $script:opened = $FilePath }
 function gh {
+    if ($args -contains 'auth') {
+        if ($args -contains 'login') { throw 'Unexpected sign-in' }
+        $global:LASTEXITCODE = [int](!$script:signedIn)
+        return
+    }
     $global:LASTEXITCODE = 0
     if ($args -contains 'PUT') {
         if (!($args -contains 'repos/sp0x3l3-dev/Morn/contents/live/coins.json')) { throw 'Wrong write path' }
@@ -51,6 +58,11 @@ if ($script:puts -ne 2 -or $final.Count -ne ($initial + 2)) { throw 'A gift was 
 if ($final[-1].id -eq $final[-2].id -or $final[-1].coins -ne 46 -or $final[-2].coins -ne 45) { throw 'Incorrect gifts' }
 if ($final[-1].target -cne '4c5ca893a6193fde3c2bebbd16ad272794790078277b96b50e3ef735e88dbe45') { throw 'Incorrect recipient' }
 if ($script:raw -match 'Demo_123|00112233445546778899aabbccddeeff') { throw 'Unexpected profile identifier' }
+$script:signedIn = $false
+Send-MornGift 'Demo_123' '72'
+if ($script:puts -ne 2 -or !($script:opened -cmatch '^https://github[.]com/sp0x3l3-dev/Morn/new/main/live/inbox[?]filename=([a-f0-9]{32})[.]json&value=(.+)$')) { throw 'Incorrect browser handoff' }
+$pending = [Uri]::UnescapeDataString($Matches[2]) | ConvertFrom-Json
+if ($pending.id -ne $Matches[1] -or $pending.target -ne $final[-1].target -or $pending.coins -ne 72) { throw 'Wrong prefilled receipt' }
 Write-Host 'Sender tests passed'
 
 # Execute the real cmd header (including a space in its path) and only substitute

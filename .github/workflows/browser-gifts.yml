@@ -1,0 +1,48 @@
+name: Browser coin requests
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/browser-gifts.yml'
+      - 'scripts/publish-gifts.py'
+      - 'scripts/test-browser-gifts.py'
+      - 'live/inbox/*.json'
+  push:
+    branches: [main]
+    paths: ['live/inbox/*.json']
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 scripts/test-browser-gifts.py && python3 scripts/publish-gifts.py
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: validate
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      group: publish-live-coins
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: main
+      - name: Append confirmed receipts without overwriting concurrent gifts
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git switch --detach FETCH_HEAD
+            python3 scripts/publish-gifts.py
+            git add live/coins.json
+            git diff --cached --quiet && exit 0
+            git commit -m 'Publish confirmed Morn coin gifts'
+            if git push origin HEAD:main; then exit 0; fi
+          done
+          exit 1
