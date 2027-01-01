@@ -3,9 +3,10 @@
 pub(in crate::engine) mod sender;
 use super::*;
 use sha2::{Digest, Sha256};
-use std::{collections::HashSet, time::Instant};
+use std::collections::{HashMap, HashSet};
+use std::time::Instant;
 
-const URL: &str = "https://raw.githubusercontent.com/sp0x3l3-dev/Morn/main/live/coins.json";
+const URL: &str = "https://raw.githubusercontent.com/sp0x3l3-dev/Morn/main/live/ledger.json";
 const LIMIT: usize = 1 << 20;
 const NEW_YEAR: &str = "new-year-2027";
 
@@ -16,18 +17,32 @@ struct Feed {
     gifts: Vec<Gift>,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+enum Kind {
+    #[default]
+    Give,
+    Remove,
+    Undo,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub(in crate::engine) struct Gift {
     id: String,
     target: String,
     coins: i32,
+    #[serde(default)]
+    kind: Kind,
+    original: Option<String>,
 }
 
 fn parse(bytes: &[u8]) -> Result<Vec<Gift>> {
     ensure!(bytes.len() <= LIMIT, "Gift list too large");
     let feed: Feed = serde_json::from_slice(bytes)?;
-    ensure!(feed.schema == 1, "Unknown gift format");
+    ensure!(feed.schema == 2, "Unknown coin history format");
+    let mut originals = HashMap::new();
+    let mut reversed = HashSet::new();
     let mut ids = HashSet::new();
     for gift in &feed.gifts {
         ensure!(
@@ -49,6 +64,27 @@ fn parse(bytes: &[u8]) -> Result<Vec<Gift>> {
                         .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())),
             "Invalid gift recipient"
         );
+        match gift.kind {
+            Kind::Give => {
+                ensure!(gift.original.is_none(), "Unexpected gift reference");
+                if gift.target != "all" {
+                    originals.insert(&gift.id, (&gift.target, gift.coins));
+                }
+            }
+            Kind::Remove => {
+                ensure!(
+                    gift.target != "all" && gift.original.is_none(),
+                    "Invalid deduction"
+                );
+            }
+            Kind::Undo => {
+                let id = gift.original.as_ref().context("Missing original gift")?;
+                ensure!(
+                    originals.get(id) == Some(&(&gift.target, gift.coins)) && reversed.insert(id),
+                    "Unknown, mismatched or already reversed gift"
+                );
+            }
+        }
         if gift.id == NEW_YEAR {
             ensure!(
                 gift.target == "all" && gift.coins == 50,
@@ -106,34 +142,82 @@ pub(in crate::engine) fn receive(
     let target = recipient(id);
     let tx = db.unchecked_transaction()?;
     let mut result = visit(&tx, &key, seconds)?;
+    let initial = balance(&tx, &key)?.0;
+    let mut points = initial;
     let mut coins = 0_i64;
+    let mut removed = 0_i64;
     let mut new_year = 0;
-    {
-        let mut insert = tx.prepare_cached(
-            "INSERT INTO coin_receipts(profile, gift_id, coins) VALUES (?1, ?2, ?3)
-             ON CONFLICT(profile, gift_id) DO NOTHING",
-        )?;
-        for gift in gifts {
-            if gift.target != "all" && gift.target != target {
+    let cancelled: HashSet<&str> = gifts
+        .iter()
+        .filter(|g| g.target == target && g.kind == Kind::Undo)
+        .filter_map(|g| g.original.as_deref())
+        .collect();
+    let mut unclaimed = HashSet::new();
+    // Apply events in published order. An offline deduction cannot take a later
+    // gift. Consume both receipts for an unclaimed, cancelled gift without ever
+    // making its value available. Reuse the pre-0.9.43 positive receipts.
+    for gift in gifts {
+        if gift.target != "all" && gift.target != target {
+            continue;
+        }
+        let amount = i64::from(gift.coins);
+        if gift.kind == Kind::Give {
+            let fresh = tx.prepare_cached(
+                "INSERT INTO coin_receipts(profile, gift_id, coins) VALUES (?1, ?2, ?3)
+                 ON CONFLICT(profile, gift_id) DO NOTHING",
+            )?
+            .execute(params![key, gift.id, gift.coins])?;
+            if fresh == 0 {
                 continue;
             }
-            if insert.execute(params![key, gift.id, gift.coins])? == 1 {
-                coins += i64::from(gift.coins);
-                if gift.id == NEW_YEAR {
-                    new_year = gift.coins;
-                }
+            if cancelled.contains(gift.id.as_str()) {
+                unclaimed.insert(gift.id.as_str());
+                continue;
+            }
+            points += amount;
+            ensure!(points <= 9_007_199_254_740_991, "Coin balance limit reached");
+            coins += amount;
+            if gift.id == NEW_YEAR {
+                new_year = gift.coins;
+            }
+            continue;
+        }
+
+        let mut debit = amount.min(points);
+        if let Some(original) = &gift.original {
+            let paid: Option<i64> = tx
+                .query_row(
+                    "SELECT coins FROM coin_receipts WHERE profile = ?1 AND gift_id = ?2",
+                    params![key, original],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            if paid != Some(amount) || unclaimed.contains(original.as_str()) {
+                debit = 0;
             }
         }
+        let fresh = tx.prepare_cached(
+            "INSERT INTO coin_adjustments(profile, receipt, original, requested, removed)
+             VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT DO NOTHING",
+        )?
+        .execute(params![key, gift.id, gift.original, amount, debit])?;
+        if fresh == 1 {
+            points -= debit;
+            removed += debit;
+        }
+    }
+    if points != initial {
+        tx.execute(
+            "UPDATE creator_rewards SET points = ?2 WHERE profile = ?1",
+            params![key, points],
+        )?;
+        result["points"] = json!(points);
     }
     if coins > 0 {
-        let changed = tx.execute(
-            "UPDATE creator_rewards SET points = points + ?2
-             WHERE profile = ?1 AND points <= 9007199254740991 - ?2",
-            params![key, coins],
-        )?;
-        ensure!(changed == 1, "Coin balance limit reached");
-        result["points"] = json!(balance(&tx, &key)?.0);
         result["gift"] = json!({"coins": coins, "newYear": new_year});
+    }
+    if removed > 0 {
+        result["removed"] = json!(removed);
     }
     tx.commit()?;
     Ok(result)
@@ -153,16 +237,20 @@ mod tests {
         let file = tempfile::NamedTempFile::new()?;
         let db = Connection::open(file.path())?;
         db.execute_batch(SCHEMA)?;
-        parse(include_bytes!("../../../../live/coins.json"))?;
+        parse(include_bytes!("../../../../live/ledger.json"))?;
         let mut gifts = vec![Gift {
             id: NEW_YEAR.into(),
             target: "all".into(),
             coins: 50,
+            kind: Kind::Give,
+            original: None,
         }];
         gifts.push(Gift {
             id: "thank-you".into(),
             target: TARGET.into(),
             coins: 250,
+            kind: Kind::Give,
+            original: None,
         });
         let first = receive(&db, PLAYER, 0, &gifts)?;
         assert_eq!(first["points"], 310);
@@ -198,10 +286,100 @@ mod tests {
             json!({"id":NEW_YEAR,"target":"all","coins":5}),
             json!({"id":"two","target":"all","coins":2,"url":"https://example.org"}),
         ] {
-            let input = json!({"schema":1,"gifts":[valid, bad]}).to_string();
+            let input = json!({"schema":2,"gifts":[valid, bad]}).to_string();
             assert!(parse(input.as_bytes()).is_err());
         }
         assert!(parse(&vec![0; LIMIT + 1]).is_err());
+    }
+
+    fn sample(events: Value) -> Result<Vec<Gift>> {
+        parse(&serde_json::to_vec(&json!({"schema":2, "gifts":events}))?)
+    }
+
+    #[test]
+    fn undo_uses_original_receipts_and_never_debits_unclaimed_gifts() -> Result<()> {
+        let gifts = sample(json!([
+            {"id":"a", "target":TARGET, "coins":100},
+            {"id":"b", "target":TARGET, "coins":100, "kind":"undo", "original":"a"}
+        ]))?;
+        let db = Connection::open_in_memory()?;
+        db.execute_batch(SCHEMA)?;
+        assert_eq!(receive(&db, PLAYER, 0, &gifts[..1])?["points"], 110);
+        let result = receive(&db, PLAYER, 0, &gifts)?;
+        assert_eq!(result["points"], 10);
+        assert_eq!(result["removed"], 100);
+        assert_eq!(receive(&db, PLAYER, 86400, &gifts)?["points"], 20);
+        let fresh = Connection::open_in_memory()?;
+        fresh.execute_batch(SCHEMA)?;
+        let result = receive(&fresh, PLAYER, 0, &gifts)?;
+        assert_eq!(result["points"], 10);
+        assert!(result["gift"].is_null() && result["removed"].is_null());
+        assert_eq!(receive(&fresh, PLAYER, 0, &gifts[..1])?["points"], 10);
+        Ok(())
+    }
+
+    #[test]
+    fn zero_floor_preserves_later_gifts_and_other_profiles_across_restarts() -> Result<()> {
+        let gifts = sample(json!([
+            {"id":"a", "target":TARGET, "coins":300},
+            {"id":"b", "target":TARGET, "coins":300, "kind":"undo", "original":"a"},
+            {"id":"c", "target":TARGET, "coins":500, "kind":"remove"},
+            {"id":"d", "target":TARGET, "coins":27},
+            {"id":"e", "target":TARGET, "coins":8, "kind":"remove"}
+        ]))?;
+        let file = tempfile::NamedTempFile::new()?;
+        let db = Connection::open(file.path())?;
+        db.execute_batch(SCHEMA)?;
+        receive(&db, PLAYER, 0, &gifts[..1])?;
+        assert_eq!(unlock(&db, PLAYER)?["points"], 10);
+        let result = receive(&db, PLAYER, 0, &gifts)?;
+        assert_eq!(result["removed"], 18);
+        assert_eq!(result["points"], 19);
+        assert_eq!(result["owned"], true);
+        drop(db);
+        let db = Connection::open(file.path())?;
+        let replay = receive(&db, PLAYER, 86400, &gifts)?;
+        assert_eq!(replay["points"], 29);
+        assert!(replay["removed"].is_null());
+        let other = Uuid::new_v4().to_string();
+        assert_eq!(receive(&db, &other, 0, &gifts)?["points"], 10);
+        Ok(())
+    }
+
+    #[test]
+    fn reject_blanket_debits_forged_undo_and_repeat_undo() {
+        let credit = json!({"id":"a","target":TARGET,"coins":7});
+        let undo = json!({"id":"b","target":TARGET,"kind":"undo","original":"a","coins":7});
+        for bad in [
+            json!({"id":"r","kind":"remove","target":"all","coins":7}),
+            json!({"id":"r","kind":"remove","target":TARGET,"coins":0}),
+            json!({"id":"r","kind":"undo","target":TARGET,"original":"a","coins":8}),
+            json!({"id":"r","kind":"undo","target":"0".repeat(64),"original":"a","coins":7}),
+            json!({"id":"r","kind":"undo","target":TARGET,"original":"missing","coins":7}),
+        ] {
+            assert!(sample(json!([credit,bad])).is_err());
+        }
+        let mut duplicate = undo.clone();
+        duplicate["id"] = json!("c");
+        assert!(sample(json!([credit,undo,duplicate])).is_err());
+        assert!(sample(json!([undo,credit])).is_err());
+    }
+
+    #[test]
+    fn failed_deduction_does_not_consume_the_receipt() -> Result<()> {
+        let db = Connection::open_in_memory()?;
+        db.execute_batch(SCHEMA)?;
+        visit(&db, PLAYER, 0)?;
+        db.execute_batch(
+            "CREATE TRIGGER fail BEFORE UPDATE OF points ON creator_rewards
+             BEGIN SELECT RAISE(ABORT, 'test'); END;",
+        )?;
+        let change = sample(json!([{"id":"r","kind":"remove","target":TARGET,"coins":12}]))?;
+        assert!(receive(&db, PLAYER, 0, &change).is_err());
+        db.execute_batch("DROP TRIGGER fail")?;
+        assert_eq!(receive(&db, PLAYER, 0, &change)?["points"], 0);
+        assert_eq!(receive(&db, PLAYER, 86400, &change)?["points"], 10);
+        Ok(())
     }
 
     #[test]
@@ -213,7 +391,7 @@ mod tests {
             "CREATE TRIGGER fail_credit BEFORE UPDATE OF points ON creator_rewards
              BEGIN SELECT RAISE(ABORT, 'test'); END;",
         )?;
-        let gifts = parse(br#"{"schema":1,"gifts":[{"id":"test","target":"all","coins":7}]}"#)?;
+        let gifts = parse(br#"{"schema":2,"gifts":[{"id":"test","target":"all","coins":7}]}"#)?;
         assert!(receive(&db, PLAYER, 0, &gifts).is_err());
         db.execute_batch("DROP TRIGGER fail_credit")?;
         assert_eq!(receive(&db, PLAYER, 0, &gifts)?["points"], 17);
