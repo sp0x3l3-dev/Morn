@@ -84,7 +84,7 @@ Choose **Skins → Cloaks & fish** in Morn or select a category in the game lock
 
 ### Coin shop and multiplayer
 
-Open **Skins → Coin shop** to preview each pair of wings on your skin. A confirmed purchase uses the active profile’s Morn coins. Purchases and balances are stored locally per profile. Choose **Equip wings** before launching or use **Right Shift → All items** to switch between owned pairs in game. Wings do not grant flight.
+Open **Skins → Coin shop** to preview each animated outfit on your skin. A confirmed purchase uses the active profile’s Morn coins. Purchases and balances are stored locally per profile. Choose **Equip outfit** before launching or use **Right Shift → Outfits** to switch between purchased sets in game. Outfits are cosmetic and grant no abilities.
 
 Players need the updated integrated Companion on both sides. A LAN world hosted with Companion includes the relay. For a dedicated server, install Fabric API and the matching Morn Presence JAR, then restart the server. Without a compatible relay the locker still works locally. Older badge-only relays continue to show just the pink M.
 

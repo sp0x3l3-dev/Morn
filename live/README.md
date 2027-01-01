@@ -1,3 +1,9 @@
+# Coin shop
+
+Morn 0.9.46 and later read [shop.json](shop.json) separately from the free locker. Update prices or append validated outfits there. Keep existing item IDs stable, including when updating artwork. All existing IDs must remain in the feed so offline purchases continue to work. Changes are loaded on the usual five-minute refresh and staged at the next game launch. The bundled catalogue covers first use offline.
+
+Each set uses a unique version 5 UUID, price in whole coins, and up to 256 cuboids. The ten numbers per cuboid give the centre (x, y, z), dimensions, RGB colour, bone channel, -1 and effect. Channels 10–15 attach to torso, head, right arm, left arm, right leg and left leg. Use 16–17 for wings, 18 for a tail, 19 for head flames, 20 for a feather and 21–22 for coat tails. Effect 0 uses scene lighting. Effects 1–4 select full brightness, shifting spectrum, floating sparks and flicker. Only numbers and text are accepted. Code changes need a new signed preview.
+
 # Publish a Locker item
 
 Morn 0.9.36 and later read [catalog.json](catalog.json) from the public main branch on startup and every five minutes while the launcher is active. GitHub caching can add a few minutes. Players can preview an item in the Locker as soon as the catalog refreshes. Morn Companion reads the saved catalog at the next Minecraft launch.

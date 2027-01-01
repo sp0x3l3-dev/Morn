@@ -144,7 +144,7 @@
 }
 .flight-grid button:hover {border-color:var(--muted)}
 .flight-grid button[aria-pressed=true] {border-color:var(--active); background:var(--tint)}
-.flight-grid button > svg:first-child {height:76px; width:100%; max-width:148px; filter:drop-shadow(0 5px 4px #0005)}
+.flight-grid button > svg:first-child {height:108px; width:100%; max-width:148px; filter:drop-shadow(0 5px 4px #0005)}
 .flight-shop small {display:block; color:var(--muted); line-height:1.45}
 .flight-grid small {display:flex; gap:4px; align-items:center}
 .flight-grid button[aria-pressed=true] small {color:var(--active)}

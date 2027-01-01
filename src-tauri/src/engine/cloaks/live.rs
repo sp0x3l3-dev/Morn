@@ -98,7 +98,6 @@ fn parse(bytes: &[u8]) -> Result<Catalog> {
     );
     let mut ids = std::collections::HashSet::new();
     let mut catalog = Catalog::default();
-    let reserved = shop::items()?;
     for item in feed.items {
         validate_name(&item.name)?;
         let id = Uuid::parse_str(&item.id)?;
@@ -107,7 +106,6 @@ fn parse(bytes: &[u8]) -> Result<Catalog> {
             id.get_version_num() == 5
                 && id.to_string() == item.id
                 && item.id != creator::CAPE
-                && !reserved.iter().any(|entry| entry["customId"] == item.id)
                 && ids.insert(id),
             "Invalid live ID"
         );
@@ -183,7 +181,8 @@ pub(in crate::engine) fn refresh(c: &Context) -> Result<Value> {
             "creator":catalog.creators.contains(&pet.id),
             "image":format!("data:image/png;base64,{}", STANDARD.encode(pet.thumb))}));
     }
-    Ok(json!({"items":items,"offline":offline}))
+    let outfits = shop::refresh(c)?;
+    Ok(json!({"items":items,"offline":offline,"outfits":outfits}))
 }
 
 #[cfg(test)]

@@ -11,7 +11,7 @@ import { Status, Dialog } from "./Shared"
 import { GameAppearance } from "./GameAppearance"
 import { LiveShelf } from "./LiveShelf"
 import { CoinShop } from "./CoinShop"
-import flight from "../../companion/shop.json"
+import bundledShop from "../../live/shop.json"
 import { CreatorCapes } from "./CreatorCapes"
 import creatorCape from "../art/vidavafk.png?inline"
 import creatorMoon from "../art/vidavafk-moon.png?inline"
@@ -87,7 +87,7 @@ function Wardrobe({ player }: { player: Player | undefined }) {
     pickLive("")
     show(value)
     tryItem(-1)
-    face({back:value==="cloaks"||value==="creators"||value==="shop"})
+    face({back:value==="cloaks"||value==="creators"||(value==="shop"&&featured.back)})
   }
   const {data:dashboard}=useDashboard()
   const selectedId=useUi(s=>s.selected.id)
@@ -102,14 +102,15 @@ function Wardrobe({ player }: { player: Player | undefined }) {
   const creators = panel === "creators"
   const [liveId, pickLive] = useState("")
   const custom = useRead("customCloaks", account, {}, !!player && panel !== "game")
-  const catalog = useRead("liveCosmetics", "", {}, studio || creators || !!custom.data?.liveCape)
+  const catalog = useRead("liveCosmetics", "", {}, studio || creators || shopping || !!custom.data?.liveCape)
   const liveItems = studio || creators ? catalog.data?.items.filter(i => i.creator === creators) ?? [] : []
   const live = liveItems.find(i => i.id === liveId)
   const rewards = useRead("dailyPoints", account, {}, !!player && (shopping || creators || panel === "skins"))
+  const offers = catalog.data?.outfits ?? bundledShop.items
   const focusId = shopPick || custom.data?.shopEquipped
-  const featured = flight.find(entry=>entry.customId===focusId) ?? flight[0]!
-  const shopId = shopping ? featured.customId : undefined
-  async function changeWings() {
+  const featured = offers.find(entry=>entry.customId===focusId) ?? offers[0]!
+  const outfit = shopping ? featured : undefined
+  async function changeOutfit() {
     if (!player) return open("account")
     if (!custom.data?.shopOwned || !rewards.data || busy || dashboard?.job || custom.error || rewards.error) return
     const { customId, name, price } = featured
@@ -120,7 +121,7 @@ function Wardrobe({ player }: { player: Player | undefined }) {
       if (!owned && (rewards.data.points < price ||
           !await confirm("Spend " + price + " Morn coins to unlock " + name + " for " + player.profile.name + " on this device?"))) return
       const result = await run("equipCloak", account, owned
-        ? { shop: equipped ? null : customId } : { purchase: customId })
+        ? { shop: equipped ? null : customId } : { purchase: customId, quoted: price })
       if (!result) return
       await Promise.all([custom.refetch(), rewards.refetch()])
       notify(name + (!owned ? " unlocked. Choose Equip to wear it." : equipped ? " removed." : " equipped for your next launch."))
@@ -263,11 +264,11 @@ function Wardrobe({ player }: { player: Player | undefined }) {
   const capeImage = shopping || creators || previewCreator ? null : panel==="cloaks" ? customCape?.image??null
     : localCape?.image ?? (cape ? cloth.data?.image ?? null : null)
   const clothes = useMemo<ModelClothes | null>(() => image ? {
-    image, variant, shopId, gear: live && !live.model ? gear.filter(i=>closet[i]?.slot!=="back") : gear,
+    image, variant, outfit, gear: live && !live.model ? gear.filter(i=>closet[i]?.slot!=="back") : gear,
     cat: live ? !!live.model : creators && !turn.back, petModel: live?.model ?? null,
     cape: live ? live.model ? null : live.image : capeImage,
     creatorPrint: (creators && !live) || previewCreator ? creatorPrint : undefined,
-  } : null, [image, variant, shopId, gear, capeImage, creators, previewCreator, live, turn.back])
+  } : null, [image, variant, outfit, gear, capeImage, creators, previewCreator, live, turn.back])
   const preview = shopping || !!live || chosen>=0 || !!selected || capeId !== equipped ||
     (panel === "skins" && localCape?.id !== local.worn?.id) || panel==="cloaks" || creators
   const matches = saved.data?.filter(s => (s.name + " " + s.tags).toLowerCase().includes(filter.trim().toLowerCase()))
@@ -335,9 +336,9 @@ function Wardrobe({ player }: { player: Player | undefined }) {
           {studio && player && liveItems.length > 0 && <Status query={custom}/>}
         </>}
         {shopping ? <>
-          <CoinShop signedIn={!!player} points={rewards.data?.points} collection={custom.data}
+          <CoinShop offers={offers} signedIn={!!player} points={rewards.data?.points} collection={custom.data}
             selected={featured} disabled={busy || !!dashboard?.job || !!custom.error || !!rewards.error}
-            select={id=>{pickShop(id);face({back:true})}} apply={()=>void changeWings()}/>
+            select={set=>{pickShop(set.customId);face({back:set.back})}} apply={()=>void changeOutfit()}/>
           {player && <><Status query={rewards}/><Status query={custom}/></>}
         </> : creators ? <>
           <CreatorCapes signedIn={!!player} rewards={rewards.data}

@@ -328,7 +328,8 @@ pub(super) fn run(c: &Context, r: &Request) -> Result<Value> {
             list = add(&dir, &path, r.args["name"].as_str().unwrap_or(""))?;
         }
         Action::EquipCloak if r.args.get("purchase").is_some() => {
-            shop::buy(&c.db, &r.id, string(&r.args, "purchase")?)?;
+            let price = r.args["quoted"].as_i64().context("Missing price")?;
+            shop::buy(&c.db, &r.id, string(&r.args, "purchase")?, price)?;
         }
         Action::EquipCloak if r.args.get("shop").is_some() => {
             shop::equip(&dir, &shop::models(&c.db, &r.id)?, &r.args["shop"])?;
@@ -479,8 +480,12 @@ pub(super) fn stage(c: &Context, account: &str, temp: &Path, vm: &mut Vec<String
     let mut list = load(&dir)?;
     append_reward(&mut list, &c.db, account)?;
     let mut catalog = live::cached(c);
+    let outfits = shop::models(&c.db, account)?;
+    catalog
+        .capes
+        .retain(|cape| !outfits.iter().any(|item| item["customId"] == cape.id));
     list.append(&mut catalog.capes);
-    patch_jar(&path, &list, &catalog, shop::models(&c.db, account)?)?;
+    patch_jar(&path, &list, &catalog, outfits)?;
     vm.push(format!(
         "-Dmorn.customCloakSelection={}",
         safe(&dir, "selected.txt")?.display()

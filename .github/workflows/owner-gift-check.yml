@@ -5,7 +5,7 @@ on:
       - 'src-tauri/src/engine/creator.rs'
       - 'src-tauri/src/engine/cloaks/**'
       - 'src-tauri/src/engine/cloaks.rs'
-      - 'companion/shop.json'
+      - 'live/shop.json'
       - 'src-tauri/src/engine/creator/gifts/**'
       - 'src-tauri/src/engine/creator/gifts.rs'
       - 'src-tauri/src/engine/content.rs'

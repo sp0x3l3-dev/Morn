@@ -1,5 +1,6 @@
 import * as T from "three"
-import shop from "../../companion/shop.json"
+import type { Outfit } from "./engine"
+import { mountOutfit } from "./outfitStage"
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js"
 import type { PlayerObject } from "skinview3d"
 import { cloth, closet, retainedItem } from "./locker"
@@ -94,15 +95,7 @@ export function buildLook(player:PlayerObject, redraw:()=>void) {
         })
         continue
       }
-      const geo=model.slot==="wings"
-        ? new T.BoxGeometry(w,h,d)
-        : sculptGeometry(sculptKind(model,w,h,d,pattern),w,h,d,rgb)
-      if(model.slot==="wings"){
-        const color=new T.Color(rgb)
-        const buffer=new T.Float32BufferAttribute(new Float32Array(geo.getAttribute("position").count*3),3)
-        for(let i=0;i<buffer.count;i++)buffer.setXYZ(i,color.r,color.g,color.b)
-        geo.setAttribute("color",buffer)
-      }
+      const geo=sculptGeometry(sculptKind(model,w,h,d,pattern),w,h,d,rgb)
       geo.translate(x,y,-z)
       if(!groups.has(channel))groups.set(channel,[])
       groups.get(channel)!.push(geo)
@@ -153,15 +146,14 @@ export function buildLook(player:PlayerObject, redraw:()=>void) {
     reset(){
       clear()
     },
-    mount(gear:number[],creator?:CreatorPrint,shopId?:string){
-      const next=JSON.stringify([gear,creator,shopId])
+    mount(gear:number[],creator?:CreatorPrint,outfit?:Outfit){
+      const next=JSON.stringify([gear,creator,outfit])
       if(next===key)return
       clear()
       key=next
       // Use the standard 10 × 16 cloak as the template. Never stack two back items.
       if(creator)add(closet[0]!,0,creator)
-      const preview=shop.find(item=>item.customId===shopId)
-      if(preview)add(preview,-1)
+      if(outfit)mountOutfit(player,outfit,roots,moves)
       for(const i of gear){
         const item=closet[i]
         if(retainedItem(i)&&item&&!(creator&&item.slot==="back"))add(item,i)
