@@ -1,3 +1,4 @@
+import { PlayButton, useGameBusy } from "./PlayButton"
 import { useState } from "react"
 import {
   FolderOpen,
@@ -5,7 +6,6 @@ import {
   Search,
   Plus,
   ArrowDownAZ,
-  Play,
   Download,
   Upload,
   Lock,
@@ -559,6 +559,7 @@ function Content({ i }: { i: Instance }) {
 function Worlds({ i }: { i: Instance }) {
   const q = useRead("worlds", i.id, {})
   const play = usePlay()
+  const gameBusy = useGameBusy()
   return (
     <>
       <Status query={q} />
@@ -575,7 +576,7 @@ function Worlds({ i }: { i: Instance }) {
           <button className="soft" onClick={() => void run("backup", i.id, { world })}>
             Back up
           </button>
-          <button className="primary" onClick={() => play(i, "world:" + world)}>
+          <button className="primary" disabled={gameBusy} onClick={() => play(i, "world:" + world)}>
             Play
           </button>
         </div>
@@ -604,7 +605,7 @@ function Worlds({ i }: { i: Instance }) {
 export function Detail({ i }: { i: Instance }) {
   const [tab, set] = useState("Content")
   const { go, notify } = useUi()
-  const play = usePlay()
+  const gameBusy = useGameBusy()
   const offline = useOfflinePlay()
   const [code, share] = useState("")
   const [exporting, setExporting] = useState(false)
@@ -632,10 +633,7 @@ export function Detail({ i }: { i: Instance }) {
         >
           Prepare
         </button>
-        <button className="primary" onClick={() => play(i)}>
-          <Play />
-          Play
-        </button>
+        <PlayButton instance={i}/>
       </div>
       {offlineSupported(i) && <div className="row wrap box">
         <div className="grow">
@@ -643,7 +641,7 @@ export function Detail({ i }: { i: Instance }) {
           <p>{offline.ready ? "Play local worlds without refreshing your saved account. Multiplayer and Realms are disabled." : "Verify Minecraft ownership while connected once. A saved, unexpired session is needed for offline play."}</p>
           <small>Vanilla only · Prepare game files and managed Java while connected.</small>
         </div>
-        <button className="soft" disabled={!offline.ready} onClick={() => offline.play(i)}>Play offline</button>
+        <button className="soft" disabled={gameBusy || !offline.ready} onClick={() => offline.play(i)}>Play offline</button>
       </div>}
       <div className="tabs">
         {["Content", "Worlds", "Logs", "Options"].map((t) => (

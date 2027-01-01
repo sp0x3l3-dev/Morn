@@ -710,7 +710,7 @@ pub(crate) fn background(app: AppHandle) {
                 app: app.clone(),
                 key: Uuid::new_v4().to_string(),
                 paused: AtomicBool::new(false),
-                stop: AtomicBool::new(false),
+                stop: Arc::new(AtomicBool::new(false)),
                 metrics: Mutex::new(Metrics::default()),
                 automatic_cloud: true,
             });

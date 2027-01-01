@@ -16,6 +16,7 @@ mod loaders;
 mod media;
 mod net;
 mod packs;
+mod session;
 pub mod shell;
 mod skins;
 pub mod updates;
@@ -231,6 +232,7 @@ struct Transfer {
 }
 #[derive(Default)]
 pub struct Work {
+    game: session::Slot,
     hosts: host::Fleet,
     gate: Arc<tokio::sync::Mutex<()>>,
     current: Mutex<Option<Arc<Job>>>,
@@ -242,7 +244,7 @@ pub struct Work {
 struct Job {
     app: AppHandle,
     paused: AtomicBool,
-    stop: AtomicBool,
+    stop: Arc<AtomicBool>,
     metrics: Mutex<Metrics>,
     key: String,
     automatic_cloud: bool,
@@ -464,7 +466,7 @@ impl Context {
             .as_ref()
             .map(|j| (j.key.clone(), j.metrics.lock().unwrap().clone()));
         Ok(
-            json!({"instances":entries,"companions":companion::enabled(&self.db)?,"archived":library::archived(&self.db)?,"settings":self.config,"root":self.root,"history":history,"queue":queue,"job":metrics,"discordConfigured":option_env!("MORN_DISCORD_ID").is_some(),"support":option_env!("MORN_REPOSITORY").is_some(),"launcherVersion":env!("CARGO_PKG_VERSION"),"updater":updates::enabled()}),
+            json!({"instances":entries,"companions":companion::enabled(&self.db)?,"archived":library::archived(&self.db)?,"settings":self.config,"root":self.root,"history":history,"queue":queue,"job":metrics,"game":work.game.status(),"discordConfigured":option_env!("MORN_DISCORD_ID").is_some(),"support":option_env!("MORN_REPOSITORY").is_some(),"launcherVersion":env!("CARGO_PKG_VERSION"),"updater":updates::enabled()}),
         )
     }
 }
@@ -664,6 +666,11 @@ impl Context {
 #[tauri::command]
 pub fn control_job(app: AppHandle, key: String, control: String) -> Result<(), String> {
     let w = app.state::<Work>();
+    if control == "stopGame" {
+        w.game.stop(&key)?;
+        let _ = app.emit("morn-activity", ());
+        return Ok(());
+    }
     let lock = w.current.lock().unwrap();
     let j = lock
         .as_ref()
@@ -769,10 +776,15 @@ pub async fn operate(app: AppHandle, request: Request) -> Result<Value, String> 
         app: app.clone(),
         key: key.clone(),
         paused: AtomicBool::new(false),
-        stop: AtomicBool::new(false),
+        stop: Arc::new(AtomicBool::new(false)),
         metrics: Mutex::new(Metrics::default()),
         automatic_cloud: false,
     });
+    let session = if is_game {
+        Some(work.game.begin(&request.id, &key, job.stop.clone())?)
+    } else {
+        None
+    };
     let guard = if fast {
         None
     } else {
@@ -781,8 +793,22 @@ pub async fn operate(app: AppHandle, request: Request) -> Result<Value, String> 
             .unwrap()
             .push((key.clone(), label.clone()));
         let _ = app.emit("morn-activity", ());
-        let guard = work.gate.clone().lock_owned().await;
+        let gate = work.gate.clone().lock_owned();
+        let guard = if let Some(lease) = &session {
+            tokio::select! {
+                biased;
+                _ = lease.cancelled() => None,
+                guard = gate => Some(guard),
+            }
+        } else {
+            Some(gate.await)
+        };
         work.waiting.lock().unwrap().retain(|(k, _)| *k != key);
+        let Some(guard) = guard else {
+            drop(session);
+            let _ = app.emit("morn-activity", ());
+            return Ok(Value::Null);
+        };
         *work.current.lock().unwrap() = Some(job.clone());
         job.phase(&label);
         let _ = app.emit("morn-activity", ());
@@ -800,10 +826,14 @@ pub async fn operate(app: AppHandle, request: Request) -> Result<Value, String> 
             return Err("Account changed before backup or restore started.".into());
         }
     }
+    let game_stop = is_game.then(|| job.stop.clone());
     let handle = app.clone();
     let output = tauri::async_runtime::spawn_blocking(move || -> Result<_> {
         let mut ctx = Context::new(handle, job)?;
         ctx.offline = matches!(request.action, OfflineLaunch);
+        if is_game {
+            ctx.job.check()?;
+        }
         let target = if is_game || matches!(request.action, Prepare) {
             Some(ctx.instance(&request.id)?)
         } else {
@@ -840,8 +870,15 @@ pub async fn operate(app: AppHandle, request: Request) -> Result<Value, String> 
     .map_err(|_| "Background task stopped".to_owned())
     .and_then(|res| res.map_err(|e| format!("{e:#}")));
 
+    // The same job may be reused for a background snapshot. Retire its Stop
+    // control first so a late click cannot cancel the backup.
+    drop(session);
     if !fast {
         shell::refresh_menu(&app);
+    }
+    if game_stop.is_some_and(|stop| stop.load(Ordering::Relaxed)) {
+        finish_job(&app);
+        return Ok(Value::Null);
     }
     match (output, guard) {
         (Ok((value, Some((ctx, mut instance)))), Some(guard)) => {

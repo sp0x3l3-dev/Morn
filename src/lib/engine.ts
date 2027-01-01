@@ -31,7 +31,9 @@ export type DemoPreview = {
   memory: number
   flag: "--demo"
 }
+export type GameSession = { instance: string; key: string; stopping: boolean }
 export type Dashboard = {
+  game?: GameSession | null
   instances: Instance[]
   archived: Pick<Instance, "id" | "name" | "loader" | "version">[]
   root: string
@@ -274,7 +276,9 @@ export function useRead<K extends keyof Queries>(
     refetchInterval: poll && action === "liveCosmetics" ? 300_000
       : poll && action === "dailyPoints" ? () => Math.min(300_000, 86_400_000 - (Date.now() % 86_400_000) + 1000)
       : poll && action === "cloudStatus" ? 30000 : poll && action === "dashboard" ? (q) => {
-      const job = (q.state.data as Dashboard | undefined)?.job
+      const dashboard = q.state.data as Dashboard | undefined
+      if (dashboard?.game?.stopping || (useUi.getState().launching && !dashboard?.game)) return 1200
+      const job = dashboard?.job
       return job && job[1].label !== "Playing" ? 1800 : 30000
     } : false,
   })
@@ -299,6 +303,19 @@ export function offlineSupported(i: Pick<Instance, "loader" | "version">) {
   return i.loader === "Vanilla" && !!match &&
     ((Number(match[1]) === 1 && Number(match[2]) >= 21) || Number(match[1]) === 26)
 }
+// Mark the instance before the first native progress event. The dashboard
+// supplies the authoritative launch key and survives a webview reload.
+export async function launchGame(action: "launch" | "offlineLaunch", id: string, quick?: string) {
+  const ui = useUi.getState()
+  if (ui.launching) return
+  useUi.setState({ launching: id })
+  try {
+    await run(action, id, quick === undefined ? {} : { quick })
+  } finally {
+    useUi.setState({ launching: "" })
+  }
+}
+
 export function useOfflinePlay() {
   const { data } = useAccounts()
   const ready = !!data?.accounts.some(p => p.active && p.offlineReady)
@@ -319,7 +336,7 @@ export function useOfflinePlay() {
         return
       }
       ui.select(i)
-      void run("offlineLaunch", i.id, quick === undefined ? {} : { quick })
+      void launchGame("offlineLaunch", i.id, quick)
     }
   }
 }
@@ -337,7 +354,7 @@ export function usePlay() {
       ui.open("account")
       return
     }
-    void run("launch", i.id, quick === undefined ? {} : { quick })
+    void launchGame("launch", i.id, quick)
   }
 }
 export function useEvents() {

@@ -1,3 +1,8 @@
+## Morn 0.9.45 Preview - January 1, 2027
+
+- **Play** turns into a red **Stop** button on the instance you launched. Use it on Home or the instance page while Minecraft is loading or running. **Play** returns when the game exits.
+- Stop asks for confirmation before cancelling the launch or forcing the game to close. Use **Save and Quit** in Minecraft first if you have unsaved changes.
+
 ## Morn 0.9.44 Preview - January 1, 2027
 
 - The owner can now use **Accounts → Give everyone** to create a gift for every player. Review the per-player amount and preview the card before confirming.

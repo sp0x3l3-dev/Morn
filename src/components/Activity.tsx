@@ -1,7 +1,8 @@
+import { PlayButton } from "./PlayButton"
 import { useEffect, useId, useState } from "react"
-import { ArrowRight, CalendarDays, ChartNoAxesCombined, ChevronRight, Clock3, Gamepad2, History, Play, Settings2, Timer, Trash2 } from "lucide-react"
+import { ArrowRight, CalendarDays, ChartNoAxesCombined, ChevronRight, Clock3, Gamepad2, History, Settings2, Timer, Trash2 } from "lucide-react"
 import { breakdown, dayStart, duration, within, type Session } from "../lib/activity"
-import { run, useDashboard, usePlay, useRead } from "../lib/engine"
+import { run, useDashboard, useRead } from "../lib/engine"
 import { useUi } from "../lib/store"
 import { Dialog, Status } from "./Shared"
 import { InstanceIcon } from "./InstanceIcon"
@@ -75,7 +76,6 @@ function Chart({ stats, selected, choose }: { stats: Stats; selected?: number; c
 function Row({ item, compact = false }: { item: Session; compact?: boolean }) {
   const live = useDashboard().data?.instances.find(i => i.id === item.instance)
   const go = useUi(s => s.go)
-  const play = usePlay()
   return <div className="session-row">
     {live ? <InstanceIcon item={live} /> : <History size={21}/>}
     <div className="session-title">
@@ -88,8 +88,7 @@ function Row({ item, compact = false }: { item: Session; compact?: boolean }) {
       <span className="result" data-result={item.outcome}>{outcome[item.outcome]}</span>
     </>}
     <b>{duration(item.seconds)}</b>
-    {live && (compact ? <button className="card-play" aria-label={"Play " + live.name} onClick={() => play(live)}>
-      <Play size={14} fill="currentColor" /></button> :
+    {live && (compact ? <PlayButton instance={live} variant="card-play"/> :
       <button className="tool" title={"Open " + live.name} onClick={() => go("Detail", live)}><ChevronRight/></button>)}
   </div>
 }
