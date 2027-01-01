@@ -1,6 +1,6 @@
 @echo off
 setlocal DisableDelayedExpansion
-title Morn - Send coins
+title Morn - Quick coins
 set "MORN_SENDER=%~f0"
 "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -Command "$code = [IO.File]::ReadAllText($env:MORN_SENDER).Split([string[]]@('# POWERSHELL' + ' START'), 2, [StringSplitOptions]::None)[1]; & ([scriptblock]::Create($code))"
 set "result=%errorlevel%"
@@ -54,6 +54,25 @@ function Send-MornGift([string]$name, [string]$amount) {
     Write-Host ("  Minecraft UUID  {0}" -f $profile.id)
     Write-Host '  This publishes the amount and a hashed profile ID in Morn public history.'
     if ((Read-Host '  Type SEND to confirm') -cne 'SEND') { Write-Host 'Cancelled.'; return }
+    # Use a signed-in CLI when available. Otherwise keep authorization in the
+    # user's browser. No credentials, clipboard or browser cookies are read.
+    $cli = $false
+    if (Get-Command gh -ErrorAction SilentlyContinue) {
+        try {
+            gh auth status --hostname github.com *> $null
+            $cli = ($LASTEXITCODE -eq 0)
+        } catch { $cli = $false }
+    }
+    if (!$cli) {
+        $line = $gift | ConvertTo-Json -Compress
+        $url = 'https://github.com/sp0x3l3-dev/Morn/new/main/live/inbox?filename=' + $id + '.json&value=' + [Uri]::EscapeDataString($line)
+        Write-Host '  In GitHub, click Commit changes and confirm the commit to main.' -ForegroundColor Yellow
+        Write-Host '  If the editor is empty, paste this one line before committing:'
+        Write-Host $line
+        Write-Host '  This gift is pending until GitHub saves and processes the file.'
+        Start-Process -FilePath $url
+        return
+    }
     $state = Read-MornGifts
     $state.feed.gifts = @($state.feed.gifts) + @($gift)
     $json = ($state.feed | ConvertTo-Json -Depth 6 -Compress) + [char]10
@@ -83,21 +102,6 @@ function Send-MornGift([string]$name, [string]$amount) {
 function Start-MornSender {
     Write-Host '  MORN   /   SEND COINS' -ForegroundColor Magenta
     Write-Host '  Minecraft Java Edition'
-    if (!(Get-Command gh -ErrorAction SilentlyContinue)) {
-        if ((Get-Command winget -ErrorAction SilentlyContinue) -and (Read-Host '  Install the GitHub CLI with winget? (y/n)') -eq 'y') {
-            winget install --id GitHub.cli --exact --source winget
-            $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
-        }
-        if (!(Get-Command gh -ErrorAction SilentlyContinue)) {
-            throw 'Install GitHub CLI from https://cli.github.com and reopen this file.'
-        }
-    }
-    try { gh auth status --hostname github.com *> $null } catch { $global:LASTEXITCODE = 1 }
-    if ($LASTEXITCODE -ne 0) {
-        Write-Host 'Sign in with a GitHub account that can write to sp0x3l3-dev/Morn.'
-        gh auth login --hostname github.com --web --git-protocol https
-        if ($LASTEXITCODE -ne 0) { throw 'GitHub sign-in was cancelled or failed.' }
-    }
     $amount = (Read-Host '  Coins to add').Trim()
     $name = (Read-Host '  Minecraft username').Trim()
     Send-MornGift $name $amount
