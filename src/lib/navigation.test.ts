@@ -56,3 +56,16 @@ it("saves the last display choice after rapid changes and rolls back a failed wr
   expect(useUi.getState().notice).toContain("Could not save")
   setLook(defaultLook)
 })
+
+it("remembers an explicit install target only on its own Discover route", () => {
+  const { go, travel } = useUi.getState()
+  go("Discover", items[0])
+  go("Discover")
+  expect(useUi.getState()).toMatchObject({ discoverTarget: "", selected: items[0] })
+  travel(-1, items)
+  expect(useUi.getState().discoverTarget).toBe("one")
+  travel(1, items)
+  expect(useUi.getState().discoverTarget).toBe("")
+  travel(-1, items.slice(1))
+  expect(useUi.getState().discoverTarget).toBe("")
+})

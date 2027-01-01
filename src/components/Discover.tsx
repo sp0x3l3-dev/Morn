@@ -2,9 +2,9 @@ import { useEffect, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { ArrowLeft, Check, ChevronRight, Download, Plus, Search } from "lucide-react"
 import { useUi, type Category } from "../lib/store"
-import { run, useRead, type ProjectRef } from "../lib/engine"
+import { run, useDashboard, useRead, type ProjectRef } from "../lib/engine"
 import { Status, Target, goInstance } from "./Shared"
-import { loaders, type Instance } from "../lib/home"
+import { defaults, loaders, type Instance } from "../lib/home"
 
 const kinds = {
   mod: "Mods",
@@ -62,10 +62,9 @@ function useModInstall(i: Instance, enabled: boolean) {
   return { inventory, busy, pending, add }
 }
 
-function ProjectPage({ hit, back, mods }: {
-  hit: ProjectRef; back: () => void; mods: ReturnType<typeof useModInstall>
+function ProjectPage({ hit, back, mods, i }: {
+  i: Instance; hit: ProjectRef; back: () => void; mods: ReturnType<typeof useModInstall>
 }) {
-  const i = useUi((s) => s.selected)
   const notify = useUi((s) => s.notify)
   const [release, choose] = useState("")
   const [world, setWorld] = useState("")
@@ -80,12 +79,12 @@ function ProjectPage({ hit, back, mods }: {
   const v = chosen ?? recommended
   const version = chosen?.id ?? (p?.project_type === "mod" ? "" : v?.id ?? "")
   const mod = hit.project_type === "mod"
-  const installed = mod ? mods.inventory.data?.[hit.project_id] : undefined
+  const installed = mod && i.id ? mods.inventory.data?.[hit.project_id] : undefined
   const downloaded = !!installed && (!version || version === installed.version)
   const locked = !!installed?.locked && !downloaded
   const worlds = useRead("worlds", i.id, {}, !!i.id && p?.project_type === "datapack")
   async function install() {
-    if (!p || !v) return
+    if (!p || !v || (!pack && !target)) return
     if (mod) return mods.add(p.id, p.title, version)
     set(true)
     try {
@@ -106,7 +105,6 @@ function ProjectPage({ hit, back, mods }: {
         Discover
       </button>
       <Status query={q} />
-      {!i.id && !pack && <button className="soft" onClick={() => useUi.getState().open("create")}>Create an instance to install content</button>}
       {p && (
         <>
           <div className="row detail-head">
@@ -122,10 +120,12 @@ function ProjectPage({ hit, back, mods }: {
           <div className="box stack">
             {pack ? (
               <p>Creates a separate instance with the game version and loader from the pack.</p>
-            ) : i.id ? (
-              <label>Target instance<Target /></label>
-            ) : null}
-            {v ? (
+            ) : (
+              <label>Target instance<Target discovery /></label>
+            )}
+            {!pack && !i.id ? (
+              <p>Choose an instance to see compatible releases.</p>
+            ) : v ? (
               <label>
                 {pack ? "Pack release" : "Compatible release"}
                 <select value={version} onChange={(e) => choose(e.target.value)}>
@@ -140,7 +140,7 @@ function ProjectPage({ hit, back, mods }: {
             ) : (
               <p>{pack ? "No .mrpack releases available." : "No compatible release for " + i.loader + " " + i.version + "."}</p>
             )}
-            {p.project_type === "datapack" && (
+            {i.id && p.project_type === "datapack" && (
               <label>
                 World
                 <select value={world} onChange={(e) => setWorld(e.target.value)}>
@@ -151,7 +151,7 @@ function ProjectPage({ hit, back, mods }: {
                 </select>
               </label>
             )}
-            {mod && mods.inventory.error && <Status query={mods.inventory}/>}
+            {i.id && mod && mods.inventory.error && <Status query={mods.inventory}/>}
             {installed?.disabled && <small>This mod is disabled. Enable it in the instance’s Content tab.</small>}
             <button
               className={downloaded || locked ? "soft downloaded" : "primary"}
@@ -159,7 +159,7 @@ function ProjectPage({ hit, back, mods }: {
               onClick={install}
             >
               {downloaded ? <Check /> : <Download />}
-              {downloaded ? "Already downloaded"
+              {downloaded ? "Added"
                 : locked ? "Unlock in Content to change versions"
                 : busy || (mod && mods.pending === hit.project_id) ? "Installing"
                 : installed ? "Switch version in " + i.name
@@ -197,9 +197,12 @@ function ProjectPage({ hit, back, mods }: {
     </>
   )
 }
+const browsing: Instance = { ...defaults(), id: "", version: "", loader: "Vanilla" }
+
 export function Discover() {
-  const i = useUi((s) => s.selected)
-  const { project: hit, category: kind, go } = useUi()
+  const { project: hit, category: kind, go, discoverTarget } = useUi()
+  const instance = useDashboard().data?.instances.find(item => item.id === discoverTarget)
+  const i = instance ?? browsing
   const mods = useModInstall(i, (hit?.project_type ?? kind) === "mod")
   const [text, type] = useState("")
   const [query, debounce] = useState("")
@@ -239,14 +242,12 @@ export function Discover() {
   useEffect(() => {
     document.querySelector("main:not([hidden])")?.scrollTo(0, 0)
   }, [hit, offset])
-  if (hit) return <ProjectPage key={hit.project_id + i.id} hit={hit} mods={mods} back={() => go("Discover", undefined, kind)} />
+  if (hit) return <ProjectPage key={hit.project_id + i.id} hit={hit} i={i} mods={mods} back={() => go("Discover", instance, kind)} />
   return (
     <>
       <div className="row">
         <h1 className="grow">Discover</h1>
-        {kind === "mod" && (i.id
-          ? <label className="row"><small>Target instance</small><Target /></label>
-          : <button className="soft" onClick={() => useUi.getState().open("create")}>Create instance</button>)}
+        {kind === "mod" && <label className="row"><small>Target instance</small><Target discovery /></label>}
         <small>Modrinth</small>
       </div>
       <div className="tabs">
@@ -255,7 +256,7 @@ export function Discover() {
             aria-pressed={kind === k}
             key={k}
             onClick={() => {
-              go("Discover", undefined, k as Category)
+              go("Discover", instance, k as Category)
               select(k === "mod" && i.loader !== "Vanilla" ? i.loader.toLowerCase() : "")
               target(k === "modpack" || !i.id ? "" : i.version)
               filter("")
@@ -368,15 +369,15 @@ export function Discover() {
         <section className="stack">
           <Status query={results} />
           {results.data?.hits.length === 0 && <p>No results. Try clearing a filter.</p>}
-          {kind === "mod" && mods.inventory.error && <Status query={mods.inventory}/>}
+          {i.id && kind === "mod" && mods.inventory.error && <Status query={mods.inventory}/>}
           {results.data?.hits.map(row => {
             const quick = kind === "mod" && !!i.id && row.project_type === "mod"
             const entry = quick ? mods.inventory.data?.[row.project_id] : undefined
             const adding = mods.pending === row.project_id
-            const label = entry ? "Already downloaded" : adding ? "Installing" : "Add"
+            const label = entry ? "Added" : adding ? "Installing" : "Add"
             return (
               <div className="box row project" data-installed={!!entry} key={row.project_id}>
-                <button className="row grow project-open" onClick={() => go("Discover", undefined, kind, row)}>
+                <button className="row grow project-open" onClick={() => go("Discover", instance, kind, row)}>
                   <ProjectIcon hit={row} />
                   <span className="grow min-w-0">
                     <b>{row.title}</b> <small className="inline">by {row.author}</small>

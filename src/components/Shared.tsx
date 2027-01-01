@@ -61,19 +61,24 @@ export function Status({
   if (query.isLoading) return <div className="skeleton" aria-label="Loading" />
   return null
 }
-export function Target() {
+export function Target({ discovery = false }: { discovery?: boolean }) {
+  const target = useUi((s) => s.discoverTarget)
   const selected = useUi((s) => s.selected)
   const select = useUi((s) => s.select)
   const list = useDashboard().data?.instances ?? []
+  if (discovery && !list.length)
+    return <button className="soft" onClick={() => useUi.getState().open("create")}>Create instance</button>
   return (
     <select
       aria-label="Target instance"
-      value={selected.id}
+      value={discovery ? list.find((item) => item.id === target)?.id ?? "" : selected.id}
       onChange={(e) => {
         const i = list.find((item) => item.id === e.target.value)
-        if (i) select(i)
+        if (discovery) useUi.setState({ discoverTarget: i?.id ?? "", ...(i && { selected: i }), notice: "" })
+        else if (i) select(i)
       }}
     >
+      {discovery && <option value="">Browse only</option>}
       {list.map((i) => (
         <option key={i.id} value={i.id}>
           {i.name} · {i.loader} {i.version}

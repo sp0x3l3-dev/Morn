@@ -120,6 +120,11 @@ export type Fit = {
   pins?: (string|null)[]
 }
 export type CloudState = { available: boolean; enabled: boolean; phase: "unset" | "disabled" | "recovering" | "enabled"; folder?: string; snapshots: { name: string; created: number }[] }
+export type Gift = { name: string; uuid: string; coins: number; receipt: string }
+export type Delivery = "queued" | "uncertain" | "browser" | "published" | "waiting"
+type GiftRequest = ({ step: "review" } & Pick<Gift, "name" | "coins">)
+  | ({ step: "send" | "browser" | "status" } & Gift)
+
 type Queries = {
   cloudStatus: [Empty, CloudState]
   dailyPoints: [Empty, CreatorBalance]
@@ -159,6 +164,7 @@ type Queries = {
   ping: [{ server: string }, { ms: number; online: number; max: number; motd: string }]
 }
 type Results = Queries & {
+  ownerGift: [GiftRequest, Gift | { status: Delivery }]
   cloudEnable: [{ enabled: boolean }, null]
   unlockVidavCape: [Empty, CreatorBalance]
   importCloak: [{ name: string }, CloakCollection]
@@ -212,6 +218,10 @@ type Op = keyof Results
 type OptionalArgs = { [K in Op]: Results[K][0] extends Empty ? K : never }[Op]
 function call<K extends Op>(action: K, id: string, args: Results[K][0]) {
   return invoke<Results[K][1]>("operate", { request: { action, id, args } })
+}
+// Gift errors stay with the receipt inside Accounts, including uncertain writes.
+export function ownerGift(id: string, args: GiftRequest) {
+  return call("ownerGift", id, args)
 }
 export function run<K extends OptionalArgs>(action: K, id: string): Promise<Results[K][1] | undefined>
 export function run<K extends Op>(

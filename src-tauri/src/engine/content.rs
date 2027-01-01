@@ -309,8 +309,30 @@ pub fn scan(dir: &Path) -> Result<Vec<String>> {
     all.sort();
     Ok(all)
 }
+// Refresh the working index without writing over a concurrent install. A mod
+// removed outside Morn no longer owns a project, a lock or an update slot.
+// A manual toggle keeps its project metadata. Other content keeps diagnostics.
+fn installed_index(dir: &Path) -> Result<Index> {
+    let mut current = Index::new();
+    for (key, mut entry) in index(dir)? {
+        if entry.kind == "mod" && !safe(dir, &entry.path)?.try_exists()? {
+            let other = entry
+                .path
+                .strip_suffix(".disabled")
+                .map(str::to_owned)
+                .unwrap_or_else(|| format!("{}.disabled", entry.path));
+            if !safe(dir, &other)?.try_exists()? {
+                continue;
+            }
+            entry.path = other;
+        }
+        current.insert(key, entry);
+    }
+    Ok(current)
+}
+
 pub(super) fn metadata(c: &Context, dir: &Path, action: Action) -> Result<Value> {
-    let map = index(dir)?;
+    let map = installed_index(dir)?;
     match action {
         Action::InstalledMods => installed_mods(dir, &map),
         Action::ProjectIcons => project_icons(c, dir, &map),
@@ -399,8 +421,8 @@ fn inventory(dir: &Path, map: &Index) -> Result<Value> {
             });
         list.push(json!({"path":p,"project":entry.map(|e|&e.project),"version":number,"locked":entry.is_some_and(|e|e.locked)}));
     }
-    for e in map.values() {
-        if !safe(dir, &e.path)?.exists() {
+    for e in map.values().filter(|e| e.kind != "mod") {
+        if !safe(dir, &e.path)?.try_exists()? {
             warnings.push(format!("Missing file · {}", e.path))
         }
     }
@@ -855,7 +877,7 @@ fn changes(c: &Context, i: &Instance, map: &Index) -> Result<Vec<Plan>> {
 }
 pub fn run(c: &Context, i: &mut Instance, r: &Request) -> Result<Value> {
     let dir = c.dir(i)?;
-    let mut map = index(&dir)?;
+    let mut map = installed_index(&dir)?;
     let a = &r.args;
     match r.action {
         Action::Content => return inventory(&dir, &map),
@@ -890,6 +912,10 @@ pub fn run(c: &Context, i: &mut Instance, r: &Request) -> Result<Value> {
             let p = string(a, "path")?;
             validate_path(p)?;
             let file = safe(&dir, p)?;
+            if matches!(r.action, Action::Remove) && p.starts_with("mods/") && !file.try_exists()? {
+                write(&dir, &map)?;
+                return Ok(Value::Null);
+            }
             ensure!(file.is_file(), "File missing");
             let next = if let Some(s) = p.strip_suffix(".disabled") {
                 s.to_owned()
@@ -987,7 +1013,7 @@ pub fn run(c: &Context, i: &mut Instance, r: &Request) -> Result<Value> {
                 if let Some(e) = map.get(string(&p, "id")?) {
                     let same = version.is_empty() || version == e.version;
                     if same && safe(&dir, &e.path)?.is_file() {
-                        bail!("Already downloaded in {}", i.name)
+                        bail!("Added to {}", i.name)
                     }
                 }
             }
@@ -1118,6 +1144,33 @@ fn discover_tracks_existing_mods_even_when_disabled() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn deleted_mod_is_absent_from_content_and_discover() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let dir = root.path();
+        fs::create_dir(dir.join("mods"))?;
+        let entry = Entry {
+            project: "old".into(),
+            version: "oldversion".into(),
+            kind: "mod".into(),
+            path: "mods/old.jar".into(),
+            locked: true,
+            ..Default::default()
+        };
+        write(dir, &Index::from([(entry.project.clone(), entry)]))?;
+        let disabled = dir.join("mods/old.jar.disabled");
+        fs::write(&disabled, b"mod")?;
+        let current = installed_index(dir)?;
+        assert_eq!(installed_mods(dir, &current)?["old"]["disabled"], true);
+        fs::remove_file(disabled)?;
+        let current = installed_index(dir)?;
+        assert!(current.is_empty());
+        assert_eq!(inventory(dir, &current)?["warnings"], json!([]));
+        assert_eq!(installed_mods(dir, &current)?, json!({}));
+        assert!(index(dir)?.contains_key("old"));
+        Ok(())
+    }
+
     #[test]
     fn pinned_release_checks_project_file_game_and_loader() {
         let instance = Instance {

@@ -526,6 +526,7 @@ pub enum Action {
     Skins,
     SkinTexture,
     LiveCosmetics,
+    OwnerGift,
     DailyPoints,
     UnlockVidavCape,
     CustomCloaks,
@@ -578,6 +579,7 @@ impl Context {
             Skins | SkinTexture | SkinFile | SkinDesign | SkinFind | SkinApply | SkinDelete
             | Cape | SaveSkin => return skins::run(self, r),
             LiveCosmetics => return cloaks::live::refresh(self),
+            OwnerGift => return creator::gifts::sender::run(self, r),
             DailyPoints | UnlockVidavCape | CustomCloaks | ImportCloak | EquipCloak
             | DeleteCloak => return cloaks::run(self, r),
             InstallPack => return content::install_pack(self, a),
@@ -746,6 +748,7 @@ pub async fn operate(app: AppHandle, request: Request) -> Result<Value, String> 
                 | Skins
                 | SkinTexture
                 | LiveCosmetics
+                | OwnerGift
                 | DailyPoints
                 | CustomCloaks
                 | Folder
@@ -947,6 +950,7 @@ mod contracts {
             "skinDesign",
             "locker",
             "saveLocker",
+            "ownerGift",
             "dailyPoints",
             "unlockVidavCape",
             "setCompanion",
