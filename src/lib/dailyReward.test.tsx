@@ -30,3 +30,32 @@ it("shows real balances, progress and owned or affordable states", () => {
   expect(render(310, true)).toContain("310 coins")
   expect(render(310, true)).not.toMatch(/progress|unlock the cape/)
 })
+
+it("keeps a New Year gift separate from daily coins and other live gifts", () => {
+  const result = { ...reward, points: 85, gift: { coins: 75, newYear: 50 } }
+  const html = renderToStaticMarkup(<RewardSummary name="Player" balance={result}/>)
+  expect(html).toContain("Happy New Year!")
+  expect(html).toContain("Welcome to 2027, Player!")
+  expect(html).toContain("+50 coins")
+  expect(html).toContain("+25 more coins from Morn")
+  expect(html).toContain("+10 coins")
+  expect(html).toContain("85 coins")
+  expect(html).toContain("gift-burst")
+  expect(html).not.toContain("+75 coins")
+})
+
+it("consumes an individual gift once even after today's daily credit", () => {
+  const client = new QueryClient()
+  const key = ["morn", "dailyPoints", "A", {}]
+  const result = { ...reward, credited: false, points: 11, gift: { coins: 1, newYear: 0 } }
+  const data = client.setQueryData<CreatorBalance>(key, result)
+  expect(consumeCredit(client, "B", data)).toBe(false)
+  expect(consumeCredit(client, "A", data)).toBe(true)
+  expect(consumeCredit(client, "A", data)).toBe(false)
+  expect(consumeCredit(client, "A", client.getQueryData<CreatorBalance>(key))).toBe(false)
+  const html = renderToStaticMarkup(<RewardSummary name="Player" balance={result}/>)
+  expect(html).toContain("A gift from Morn")
+  expect(html).toContain("+1 coin")
+  expect(html).not.toMatch(/Happy New Year|\+10 coins/)
+  client.clear()
+})

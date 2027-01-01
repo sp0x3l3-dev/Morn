@@ -23,3 +23,13 @@ python scripts/live-cosmetics.py remove --id ITEM_ID
 ```
 
 Review and commit only [catalog.json](catalog.json) through the normal pull request process. A catalog-only merge does not trigger the installer release. The file can hold 32 items and up to 4 MiB. Morn validates the whole file before replacing its offline copy. Revert the catalog commit to roll back a drop.
+
+## Send live coins
+
+Morn Preview 0.9.40 and later checks [coins.json](coins.json) at sign-in and about every five minutes while active. GitHub caching may add a delay. The profile can be offline when a gift is published. Keep it in the file until everyone who should receive it has had time to reconnect.
+
+On Windows, open [Morn-Coins.cmd](../scripts/Morn-Coins.cmd). Sign in to GitHub with write access to this repository. Enter a positive whole number, then a Minecraft Java username. Check the displayed name and UUID before typing `SEND`. The tool publishes a receipt ID, amount and a hash of the UUID. People who know the UUID can match its hash. Anyone can read this public history. Never add passwords, tokens, names or private messages. If a write is interrupted, check the receipt ID on main before repeating it.
+
+To send a live gift to everyone, append an object with a fresh, permanent lowercase ID, a target of `all` and a positive integer amount in `coins`. Keep IDs unique. Publishing a new ID pays again. Reusing or deleting an ID never reverses credits. The list must stay within 1 MiB. Editing this data alone does not build a launcher.
+
+The New Year 2027 gift adds 50 coins once per profile on this device, independently of the daily 10. Each profile's purchases, balance and receipts live in the same local database. There is no central wallet or cross-device sync.

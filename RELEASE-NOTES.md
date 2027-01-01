@@ -1,3 +1,9 @@
+## Morn 0.9.40 Preview - January 1, 2027
+
+**Happy New Year!**
+- Sign in with your Minecraft Java profile to receive 50 coins and a New Year animation. You still get your usual 10 daily coins.
+- Future gifts arrive while Morn is open. Each gift adds coins once per profile on this device. If you are offline, Morn checks again when you reconnect.
+
 ## Morn 0.9.39 Preview - December 31, 2026
 
 **Changed**

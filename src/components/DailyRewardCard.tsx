@@ -1,12 +1,13 @@
 import type { QueryClient } from "@tanstack/react-query"
+import { GiftHero } from "./GiftHero"
 import type { CreatorBalance } from "../lib/engine"
 
 // Crediting is atomic in the launcher. Only acknowledge this exact profile's
 // cached result once, including under React StrictMode and cached remounts.
 export function consumeCredit(client: QueryClient, id: string, result?: CreatorBalance) {
   const key = ["morn", "dailyPoints", id, {}]
-  if (!id || !result?.credited || client.getQueryData(key) !== result) return false
-  client.setQueryData(key, { ...result, credited: false })
+  if (!id || (!result?.credited && !result?.gift) || client.getQueryData(key) !== result) return false
+  client.setQueryData(key, { ...result, credited: false, gift: undefined })
   return true
 }
 
@@ -14,7 +15,7 @@ export function RewardSummary({ name, balance }: { name: string; balance: Creato
   const { points, cost, owned, daily } = balance
   const remaining = Math.max(0, cost - points)
   return <>
-    <div className="daily-hero">
+    {balance.gift ? <GiftHero name={name} gift={balance.gift}/> : <div className="daily-hero">
       <svg viewBox="0 0 112 80" width="112" height="80" aria-hidden="true">
         <g fill="var(--sun)">
           <path d="M11 17h3v5h5v3h-5v5h-3v-5H6v-3h5zM96 47h3v5h5v3h-5v5h-3v-5h-5v-3h5z"/>
@@ -30,8 +31,11 @@ export function RewardSummary({ name, balance }: { name: string; balance: Creato
       <h2 id="daily-title">Daily reward</h2>
       <strong>+{daily} coins</strong>
       <p>Added to {name}’s balance</p>
-    </div>
+    </div>}
     <div className="daily-total">
+      {balance.gift && balance.credited && <div className="row gift-daily">
+        <span className="grow">Daily reward</span><span>+{daily} coins</span>
+      </div>}
       <div className="row"><b className="grow">Your balance</b><b>{points} coins</b></div>
       {!owned && <progress aria-label="Bundle progress" value={Math.min(points, cost)} max={cost}/>}
       <small>{owned ? "You own the VidavAFK bundle." : remaining

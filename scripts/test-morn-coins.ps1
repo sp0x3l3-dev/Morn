@@ -52,3 +52,14 @@ if ($final[-1].id -eq $final[-2].id -or $final[-1].coins -ne 46 -or $final[-2].c
 if ($final[-1].target -cne '4c5ca893a6193fde3c2bebbd16ad272794790078277b96b50e3ef735e88dbe45') { throw 'Incorrect recipient' }
 if ($script:raw -match 'Demo_123|00112233445546778899aabbccddeeff') { throw 'Unexpected profile identifier' }
 Write-Host 'Sender tests passed'
+
+# Execute the real cmd header (including a space in its path) and only substitute
+# the interactive body with a check that the entry point loaded successfully.
+$temp = Join-Path ([IO.Path]::GetTempPath()) ('Morn smoke ' + [guid]::NewGuid().ToString('N') + '.cmd')
+try {
+    $test = $source.Substring(0, $source.IndexOf('try { Start-MornSender }')) +
+        'if ((Get-MornTarget "00112233445546778899aabbccddeeff") -ne "4c5ca893a6193fde3c2bebbd16ad272794790078277b96b50e3ef735e88dbe45") { exit 8 }; Write-Output "Sender loaded"'
+    [IO.File]::WriteAllText($temp, $test, [Text.Encoding]::ASCII)
+    $output = ' ' | & $temp
+    if ($LASTEXITCODE -ne 0 -or ($output -join ' ') -notmatch 'Sender loaded') { throw 'Batch header failed' }
+} finally { Remove-Item $temp -ErrorAction SilentlyContinue }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { useIsFetching, useQueryClient } from "@tanstack/react-query"
 import { X } from "lucide-react"
 import { useAccounts } from "../lib/auth"
-import { useDashboard, useRead } from "../lib/engine"
+import { useDashboard, useRead, type CreatorBalance } from "../lib/engine"
 import { useUi } from "../lib/store"
 import { consumeCredit, RewardSummary } from "./DailyRewardCard"
 import "../dailyReward.css"
@@ -23,11 +23,19 @@ function Receipt({ account, name, signingIn }: { account: string; name: string; 
   const modal = useUi(s => s.modal)
   const checking = useIsFetching({ queryKey: ["launcher-update"] })
   const dialog = useRef<HTMLDialogElement>(null)
-  const [pending, setPending] = useState(false)
+  const [pending, setPending] = useState<CreatorBalance>()
   const blocked = !dashboard || !!dashboard.job || !!modal || signingIn || checking > 0
 
   useEffect(() => {
-    if (consumeCredit(client, account, data)) setPending(true)
+    if (!data || !consumeCredit(client, account, data)) return
+    // The popup may wait behind the updater or a game. Preserve the receipt
+    // while subsequent reads refresh the cached balance.
+    setPending(old => {
+      if (!old) return data
+      const coins = (old.gift?.coins ?? 0) + (data.gift?.coins ?? 0)
+      const newYear = (old.gift?.newYear ?? 0) + (data.gift?.newYear ?? 0)
+      return { ...data, credited: !!(old.credited || data.credited), ...(coins ? { gift: { coins, newYear } } : {}) }
+    })
   }, [client, account, data])
 
   useEffect(() => {
@@ -51,12 +59,12 @@ function Receipt({ account, name, signingIn }: { account: string; name: string; 
   }, [pending, blocked, client])
 
   if (!pending || !data) return null
-  const dismiss = () => setPending(false)
-  return <dialog ref={dialog} className="surface popup daily-reward" aria-labelledby="daily-title"
+  const dismiss = () => setPending(undefined)
+  return <dialog ref={dialog} className={"surface popup daily-reward" + (pending.gift ? " gift-receipt" : "")} aria-labelledby="daily-title"
     onCancel={e => { e.preventDefault(); dismiss() }}>
     <div className="inside">
-      <button className="dismiss tool" aria-label="Close daily reward" onClick={dismiss}><X size={16}/></button>
-      <RewardSummary name={name} balance={data}/>
+      <button className="dismiss tool" aria-label="Close reward" onClick={dismiss}><X size={16}/></button>
+      <RewardSummary name={name} balance={{ ...pending, points: data.points, owned: data.owned }}/>
       <button className="primary" onClick={() => {
         dismiss()
         useUi.getState().go("Skins")
