@@ -43,6 +43,7 @@ jobs:
             python3 companion/check_versions.py "$GAME" --package "$PWD/client-$GAME.jar"
           fi
           python3 scripts/package-presence.py "$GAME"
+          python3 scripts/package-presence.py "$GAME" --from-launcher
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: shared-locker-${{ matrix.game }}

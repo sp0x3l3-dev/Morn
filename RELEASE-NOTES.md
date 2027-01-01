@@ -2,7 +2,7 @@
 
 - **Skins → Coin shop** has five animated outfits at 120 Morn coins each. Preview them on your skin and confirm the price before buying. Unlocks stay with your Minecraft profile on this device.
 - Enable Morn Companion under **In game**. Equip a set before launch or switch owned sets with **Right Shift → Outfits**.
-- Public cosmetics now appear to other updated Morn players in Morn LAN worlds and on servers running the matching Morn Presence relay. Sharing follows your badge preference. Use **Right Ctrl → Profile → Share equipped items** to opt out. Private imports and previews stay local.
+- Public cosmetics now appear to other updated Morn players in Morn LAN worlds and on servers running the matching Morn Presence relay. Server owners can install the matching presence JAR from this preview alongside Fabric API. Sharing follows your badge preference. Use **Right Ctrl → Profile → Share equipped items** to opt out. Private imports and previews stay local.
 - The shop checks for new designs and prices alongside the live locker. New purchases and catalogue changes appear in Minecraft on the next launch.
 
 ## Morn 0.9.45 Preview - January 1, 2027

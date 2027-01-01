@@ -16,6 +16,9 @@ const outputs = [
   "windows-x64.msi",
   "linux-x64.deb",
   "linux-x64.AppImage",
+  ...(process.env.MORN_PRESENCE_ASSETS === "true"
+    ? ["1.21.11", "26.1", "26.1.1", "26.1.2", "26.2", "26.3"].map(game => "presence-" + game + ".jar")
+    : []),
   ...(!partial ? ["macos-universal.dmg", "macos-universal.app.tar.gz"] : []),
 ]
 const name = (suffix) => "Morn-" + version + "-" + suffix

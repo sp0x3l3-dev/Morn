@@ -226,9 +226,16 @@ jobs:
           DEFENDER_DIGEST: ${{ needs.defender.outputs.digest }}
           CLAM_DIGEST: ${{ needs.clamav.outputs.digest }}
         run: python scripts/windows_assets.py verify
+      - name: Package optional Fabric server relays from the embedded clients
+        run: |
+          for game in 1.21.11 26.1 26.1.1 26.1.2 26.2 26.3; do
+            python3 scripts/package-presence.py "$game" --from-launcher
+            mv "Morn-Presence-$game.jar" "release-assets/Morn-$(node -p 'require("./package.json").version')-presence-$game.jar"
+          done
       - name: Sign versioned update packages and generate checksums
         env:
           MORN_PUBLISH: ${{ github.ref_type == 'tag' || (inputs.publish_preview && github.ref == 'refs/heads/main') }}
+          MORN_PRESENCE_ASSETS: 'true'
           MORN_UPDATE_SIGNING_KEY: ${{ (github.ref_type == 'tag' || (inputs.publish_preview && github.ref == 'refs/heads/main')) && secrets.MORN_UPDATE_SIGNING_KEY || '' }}
         run: node scripts/checksums.mjs
       - uses: actions/upload-artifact@v7.0.2

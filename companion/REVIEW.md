@@ -11,7 +11,7 @@ Use **Skins → Coin shop** in the launcher to purchase outfits before starting 
 
 ## Multiplayer verification
 
-Use the **Test shared locker** workflow artifacts for the target game version. Install only the matching `Morn-Presence-<version>.jar` alongside Fabric API on a dedicated server. Use the integrated Companion on both clients. A Companion LAN host already runs the relay.
+Use the matching `Morn-0.9.46-presence-<version>.jar` from the preview assets alongside Fabric API on a dedicated server. Use the integrated Companion on both clients. A Companion LAN host already runs the relay.
 
 1. On A, equip a public cloak and a shop item. Join from B with a different set of imports and no purchase. Check that B sees A's gear while B's locker keeps the item locked.
 2. Try an alternate cloak on A. B should see the previous cloak until Equip. Select a private import and check that the public cloak disappears for B.

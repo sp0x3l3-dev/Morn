@@ -86,7 +86,7 @@ Choose **Skins → Cloaks & fish** in Morn or select a category in the game lock
 
 Open **Skins → Coin shop** to preview each animated outfit on your skin. A confirmed purchase uses the active profile’s Morn coins. Purchases and balances are stored locally per profile. Choose **Equip outfit** before launching or use **Right Shift → Outfits** to switch between purchased sets in game. Outfits are cosmetic and grant no abilities.
 
-Players need the updated integrated Companion on both sides. A LAN world hosted with Companion includes the relay. For a dedicated server, install Fabric API and the matching Morn Presence JAR, then restart the server. Without a compatible relay the locker still works locally. Older badge-only relays continue to show just the pink M.
+Players need the updated integrated Companion on both sides. A LAN world hosted with Companion includes the relay. For a dedicated server, install Fabric API and the matching Morn Presence JAR from the preview assets (for example, `Morn-0.9.46-presence-26.3.jar`), then restart the server. Without a compatible relay the locker still works locally. Older badge-only relays continue to show just the pink M.
 
 Open **Right Ctrl → Profile** to stop sharing equipped items or turn off Morn badges to disable both features. With sharing on, the server can see your public catalogue IDs and relay them to other participating players. No private imports, textures, try-ons, coin balances or purchase history are sent. Public live designs appear when both clients have the same catalogue entry. The server gets the wearer’s identity from the connection. Appearance is self-reported and must never be used for permissions or proof of purchase.
 

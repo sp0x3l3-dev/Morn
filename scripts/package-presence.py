@@ -1,13 +1,20 @@
 """Make a server-only relay from the exact classes used in a tested client."""
 import base64
+import io
 import json
 from pathlib import Path
 import sys
 from zipfile import ZipFile
 
 game = sys.argv[1]
-jar = Path(f"client-{game}.jar")
-with ZipFile(jar) as client:
+assert game in ("1.21.11", "26.1", "26.1.1", "26.1.2", "26.2", "26.3")
+source = Path(f"client-{game}.jar")
+if "--from-launcher" in sys.argv:
+    stem = "companion" if game == "26.3" else f"companion-{game}"
+    paths = [Path("src-tauri") / (stem + ("" if i == 1 and game == "26.3" else f"-part{i}") + ".b64")
+             for i in range(1, 5)]
+    source = io.BytesIO(base64.b64decode(b"".join(path.read_bytes() for path in paths)))
+with ZipFile(source) as client:
     meta = json.loads(client.read("fabric.mod.json"))
     assert meta["id"] == "morn_companion" and meta["depends"]["minecraft"] == game
     assert "app/morn/client/Outfits.class" in client.namelist()
@@ -23,13 +30,3 @@ with ZipFile(jar) as client:
         for entry in client.namelist():
             if entry.startswith("app/morn/client/Presence") and entry.endswith(".class"):
                 out.writestr(entry, client.read(entry))
-
-if "--embed" in sys.argv:
-    raw = base64.b64encode(jar.read_bytes())
-    size = 120 * ((len(raw) + 479) // 480)
-    stem = "companion" if game == "26.3" else f"companion-{game}"
-    for i in range(4):
-        part = raw[size*i:size*(i+1)]
-        suffix = "" if game == "26.3" and i == 0 else f"-part{i+1}"
-        Path(f"src-tauri/{stem}{suffix}.b64").write_bytes(
-            b"".join(part[j:j+120]+b"\n" for j in range(0, len(part), 120)))
