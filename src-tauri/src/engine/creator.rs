@@ -16,6 +16,11 @@ pub(super) const SCHEMA: &str = "CREATE TABLE IF NOT EXISTS creator_rewards(
     points INTEGER NOT NULL CHECK(points >= 0),
     vidavafk INTEGER NOT NULL DEFAULT 0 CHECK(vidavafk IN (0,1))
 );
+CREATE TABLE IF NOT EXISTS locker_purchases(
+    profile TEXT NOT NULL,
+    item TEXT NOT NULL,
+    PRIMARY KEY(profile, item)
+);
 CREATE TABLE IF NOT EXISTS coin_receipts(
     profile TEXT NOT NULL,
     gift_id TEXT NOT NULL,

@@ -6,6 +6,7 @@ use std::io::Write;
 use zip::{write::SimpleFileOptions, ZipArchive, ZipWriter};
 
 pub(super) mod live;
+mod shop;
 
 const LIMIT: usize = 16;
 const WIDTH: u32 = 80;
@@ -250,18 +251,22 @@ fn add(dir: &Path, path: &Path, name: &str) -> Result<Vec<Cloak>> {
 }
 
 // Never persist the reward in collection.json. All 16 user slots remain
-// available, and a locked profile never receives this entry in its staged JAR.
+// available. Other viewers get a display-only copy at launch.
 fn append_reward(list: &mut Vec<Cloak>, db: &Connection, profile: &str) -> Result<()> {
     if creator::owns(db, profile)? {
-        let (atlas, preview) = png_data(include_bytes!("../../../src/art/vidavafk.png"))?;
-        list.push(Cloak {
-            id: creator::CAPE.to_owned(),
-            name: "VidavAFK × Morn".to_owned(),
-            atlas: STANDARD.encode(atlas),
-            preview,
-        });
+        list.push(vidav_assets()?);
     }
     Ok(())
+}
+
+fn vidav_assets() -> Result<Cloak> {
+    let (atlas, preview) = png_data(include_bytes!("../../../src/art/vidavafk.png"))?;
+    Ok(Cloak {
+        id: creator::CAPE.to_owned(),
+        name: "VidavAFK × Morn".to_owned(),
+        atlas: STANDARD.encode(atlas),
+        preview,
+    })
 }
 
 fn cat_equipped(dir: &Path) -> Result<bool> {
@@ -323,6 +328,12 @@ pub(super) fn run(c: &Context, r: &Request) -> Result<Value> {
             verify(c, &r.id)?;
             list = add(&dir, &path, r.args["name"].as_str().unwrap_or(""))?;
         }
+        Action::EquipCloak if r.args.get("purchase").is_some() => {
+            shop::buy(&c.db, &r.id, string(&r.args, "purchase")?)?;
+        }
+        Action::EquipCloak if r.args.get("shop").is_some() => {
+            shop::equip(&dir, &shop::models(&c.db, &r.id)?, &r.args["shop"])?;
+        }
         Action::EquipCloak if r.args.get("cat").is_some() => {
             ensure!(creator::owns(&c.db, &r.id)?, "Unlock this pet first.");
             let enabled = r.args["cat"].as_bool().context("Invalid pet selection")?;
@@ -369,15 +380,29 @@ pub(super) fn run(c: &Context, r: &Request) -> Result<Value> {
         }
         _ => bail!("Unknown cloak action"),
     }
-    response(&dir, &list)
+    shop::describe(&dir, &shop::models(&c.db, &r.id)?, response(&dir, &list)?)
 }
 
 // Companion reads its normal catalogue and texture namespace from the staged JAR.
-// Only the verified launch account's extra entries are appended. No game assets
-// or original cloak textures are replaced; the changed JAR is temporary.
-fn patch_jar(path: &Path, list: &[Cloak], catalog: &live::Catalog) -> Result<()> {
+// Stage display-only public models for remote wearers alongside this verified
+// account's unlocks and private cloaks. The changed JAR is temporary.
+fn patch_jar(
+    path: &Path,
+    list: &[Cloak],
+    catalog: &live::Catalog,
+    shop_items: Vec<Value>,
+) -> Result<()> {
     let mut input = ZipArchive::new(fs::File::open(path)?)?;
     let mut items: Vec<Value> = serde_json::from_reader(input.by_name("assets/morn/locker.json")?)?;
+    let shared = input.by_name("app/morn/client/Outfits.class").is_ok();
+    let remote = if shared && !list.iter().any(|item| item.id == creator::CAPE) {
+        Some(vidav_assets()?)
+    } else {
+        None
+    };
+    if shared {
+        items.extend(shop_items);
+    }
     let tmp_dir = path.parent().context("Missing Companion folder")?;
     let mut temp = tempfile::NamedTempFile::new_in(tmp_dir)?;
     {
@@ -390,7 +415,7 @@ fn patch_jar(path: &Path, list: &[Cloak], catalog: &live::Catalog) -> Result<()>
         }
         let options =
             SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
-        for (i, item) in list.iter().enumerate() {
+        for (i, item) in list.iter().chain(remote.iter()).enumerate() {
             let print = 18 + i;
             let bytes = STANDARD.decode(&item.atlas)?;
             let (atlas, _) = decode_image(&bytes, ImageUse::Companion)?;
@@ -401,6 +426,7 @@ fn patch_jar(path: &Path, list: &[Cloak], catalog: &live::Catalog) -> Result<()>
             }
             items.push(json!({
                 "name": item.name, "group": "Cloaks", "slot": "back", "bone": "body",
+                "remoteOnly": vidav && remote.is_some(),
                 "customId": item.id, "creatorCape": vidav || catalog.creators.contains(&item.id), "moonGlow": vidav,
                 "boxes": [[0, -8, 2.71, 10, 16, 0.36, 591629, 1, print]]
             }));
@@ -411,6 +437,7 @@ fn patch_jar(path: &Path, list: &[Cloak], catalog: &live::Catalog) -> Result<()>
                 output.write_all(include_bytes!("../../../src/art/vidav-cat.png"))?;
                 items.push(json!({
                     "name": "VidavAFK black cat", "group": "Pets", "slot": "headPet", "bone": "head",
+                    "remoteOnly": remote.is_some(),
                     "customId": "vidav-cat", "creatorCape": false, "moonGlow": false, "boxes": []
                 }));
             }
@@ -454,10 +481,7 @@ pub(super) fn stage(c: &Context, account: &str, temp: &Path, vm: &mut Vec<String
     append_reward(&mut list, &c.db, account)?;
     let mut catalog = live::cached(c);
     list.append(&mut catalog.capes);
-    if list.is_empty() && catalog.pets.is_empty() {
-        return Ok(());
-    }
-    patch_jar(&path, &list, &catalog)?;
+    patch_jar(&path, &list, &catalog, shop::models(&c.db, account)?)?;
     vm.push(format!(
         "-Dmorn.customCloakSelection={}",
         safe(&dir, "selected.txt")?.display()
@@ -549,7 +573,7 @@ mod tests {
         writer.start_file("assets/morn/locker.json", SimpleFileOptions::default())?;
         writer.write_all(b"[]")?;
         writer.finish()?;
-        patch_jar(&jar, &list, &live::Catalog::default())?;
+        patch_jar(&jar, &list, &live::Catalog::default(), vec![])?;
         let mut z = ZipArchive::new(fs::File::open(jar)?)?;
         let items: Vec<Value> = serde_json::from_reader(z.by_name("assets/morn/locker.json")?)?;
         for item in &items[..LIMIT] {
@@ -610,7 +634,7 @@ mod tests {
             z.write_all(b"unchanged")?;
             z.finish()?;
         }
-        patch_jar(&jar, &list, &live::Catalog::default())?;
+        patch_jar(&jar, &list, &live::Catalog::default(), vec![])?;
         let mut z = ZipArchive::new(fs::File::open(jar)?)?;
         let items: Vec<Value> = serde_json::from_reader(z.by_name("assets/morn/locker.json")?)?;
         assert!(z.by_name("assets/morn/textures/vidavafk-moon.png").is_err());

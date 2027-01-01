@@ -8,7 +8,7 @@ final class PresenceLooks {
     static final int LIMIT=256;
     private static final UUID OWNER=UUID.fromString("3394d324-e640-4501-8768-65da3bba284e");
     private static final Pattern PUBLIC=Pattern.compile(
-        "b(?:[0-9]|1[0-3]|36|42|50|58|66|74|82)|vidav-cat|shop-[a-z0-9-]{1,24}"+
+        "b(?:[0-9]|1[0-3]|36|42|50|58|66|74|82)|vidav-cat"+
         "|(?:pet-)?[a-f0-9]{8}-[a-f0-9]{4}-5[a-f0-9]{3}-[a-f0-9]{4}-[a-f0-9]{12}");
     static boolean allowed(UUID id,String key){
         return PUBLIC.matcher(key).matches() || ("b37".equals(key)&&OWNER.equals(id));

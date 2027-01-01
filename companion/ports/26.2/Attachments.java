@@ -126,7 +126,7 @@ final class Locker {
         s.pushPose();
         (item.bone().equals("head")?model.head:model.body).translateAndRotate(s);
         s.scale(.0625f,-.0625f,.0625f);
-        float t=state.ageInTicks;
+        float t=Morn.wallet!=null && Morn.wallet.instantMotion?0:state.ageInTicks;
         if(Catalog.headPet(item)){
             float seconds=Morn.wallet!=null && Morn.wallet.instantMotion ? 0 : t/20f;
             c.submitCustomGeometry(s,RenderTypes.entityCutout(Attachments.WHITE),(pose,v)->
@@ -144,7 +144,7 @@ final class Locker {
                 c.submitCustomGeometry(s,RenderTypes.entityCutout(Attachments.WHITE),(pose,v)->{
                     var b=new Blocks(pose,v,light);
                     for(float[] a:item.boxes()) if(a[7]==2*side)
-                        b.sculpt(item,a,a[0],a[1],a[2],a[4]);
+                        b.box(a[0]-a[3]/2,a[1]-a[4]/2,a[2]-a[5]/2,a[3],a[4],a[5],(int)a[6]);
                 });
                 s.popPose();
             }

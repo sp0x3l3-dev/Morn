@@ -39,6 +39,19 @@ public class Smoke{
     int count=java.lang.reflect.Array.getLength(f.get(null));
     System.out.println(field+"="+count); if(count!=90)throw new AssertionError();
  }
+ // Resolve stable keys on the receiving client. Unknown live assets are skipped,
+ // and two cloaks cannot be layered by a malformed remote update.
+ var outfits=Class.forName("app.morn.client.Outfits",true,cl);
+ var decode=outfits.getDeclaredMethod("decode",java.util.UUID.class,String.class);
+ decode.setAccessible(true);
+ var id=java.util.UUID.randomUUID();
+ var fit=decode.invoke(null,id,"b36,b3,ff13ad04-d275-562d-9831-416b09745f2b");
+ var gear=fit.getClass().getDeclaredMethod("gear");gear.setAccessible(true);
+ var encode=outfits.getDeclaredMethod("encode",java.util.UUID.class,fit.getClass());
+ encode.setAccessible(true);
+ if(!"b36,b3".equals(encode.invoke(null,id,fit)))throw new AssertionError("public outfit round trip");
+ for(String invalid:new String[]{"b0,b1","b37",id.toString(),""})
+   if(((int[])gear.invoke(decode.invoke(null,id,invalid))).length!=0)throw new AssertionError(invalid);
  var taggedType=Class.forName("net.minecraft.network.chat.Component",true,cl);
  var tag=catalog.getMethod("tagged",taggedType);
  Object first=tag.invoke(null,taggedType.getMethod("literal",String.class).invoke(null,"TestPlayer"));

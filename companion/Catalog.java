@@ -61,11 +61,12 @@ public final class Catalog {
         for(int i:visible().gear())if(headPet(ITEMS[i]))return true;
         return false;
     }
+    static boolean shop(Item item){return "Flight".equals(item.group()) && item.customId()!=null;}
     static boolean retained(int n){
         return wearable(n) && !ITEMS[n].remoteOnly();
     }
     static boolean wearable(int n){
-        return n>=0 && n<ITEMS.length && ("Cloaks".equals(ITEMS[n].group()) || n==36 || headPet(ITEMS[n]));
+        return n>=0 && n<ITEMS.length && ("Cloaks".equals(ITEMS[n].group()) || n==36 || headPet(ITEMS[n]) || shop(ITEMS[n]));
     }
     static boolean owned(int n){
         return retained(n) && (n!=BANNER || Morn.creator);
@@ -110,6 +111,13 @@ public final class Catalog {
         Path path=customFile();
         if(path==null)return;
         if(Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS))loadCape(path);
+        Path wings=path.resolveSibling("shop.txt");
+        if(Files.isRegularFile(wings,LinkOption.NOFOLLOW_LINKS) && Files.size(wings)<=64){
+            String key=Files.readString(wings).trim();
+            for(int i=0;i<ITEMS.length;i++)if(shop(ITEMS[i]) && key.equals(ITEMS[i].customId())){
+                fit=fit.toggle(i);break;
+            }
+        }
         Path pet=path.resolveSibling("cat.txt");
         if(Files.isRegularFile(pet,LinkOption.NOFOLLOW_LINKS) && Files.size(pet)==1 && Files.readString(pet).equals("1")){
             for(int i=0;i<ITEMS.length;i++)if(isCat(ITEMS[i])){fit=fit.toggle(i);return;}
@@ -163,19 +171,21 @@ public final class Catalog {
         try{
             String id="";
             boolean cat=false;
-            String livePet="";
+            String livePet="",wings="";
             for(int n:next.gear()){
                 if(isCat(ITEMS[n]))cat=true;
+                else if(shop(ITEMS[n]))wings=ITEMS[n].customId();
                 else if(headPet(ITEMS[n]))livePet=ITEMS[n].customId().substring(4);
                 else if(ITEMS[n].customId()!=null)id=ITEMS[n].customId();
             }
             int[] builtIn=Arrays.stream(next.gear()).filter(n->ITEMS[n].customId()==null).toArray();
             Fit stored=new Fit(next.wheel(),builtIn,next.pins(),next.banner());
             Path path=customFile();
-            if((cat||!livePet.isEmpty()||!id.isEmpty())&&path==null)throw new IOException();
+            if((cat||!wings.isEmpty()||!livePet.isEmpty()||!id.isEmpty())&&path==null)throw new IOException();
             write(file(),Morn.JSON.toJson(stored));
             if(path!=null){
                 write(path,id);
+                if(Arrays.stream(ITEMS).anyMatch(Catalog::shop))write(path.resolveSibling("shop.txt"),wings);
                 if(Arrays.stream(ITEMS).anyMatch(Catalog::headPet)){
                     write(path.resolveSibling("live-pet.txt"),livePet);
                     write(path.resolveSibling("cat.txt"),cat?"1":"0");

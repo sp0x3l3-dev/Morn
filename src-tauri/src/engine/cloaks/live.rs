@@ -243,7 +243,7 @@ mod tests {
         writer.start_file("assets/morn/locker.json", SimpleFileOptions::default())?;
         writer.write_all(b"[]")?;
         writer.finish()?;
-        patch_jar(&jar, &capes, &catalog)?;
+        patch_jar(&jar, &capes, &catalog, vec![])?;
         let mut zip = ZipArchive::new(fs::File::open(jar)?)?;
         let mut body = String::new();
         zip.by_name("assets/morn/locker.json")?
