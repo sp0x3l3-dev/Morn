@@ -254,7 +254,32 @@
   color: var(--muted);
 }
 
-.owner-coins > .account-secondary {
+.coin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+.coin-actions .account-secondary {
+  flex: 1 1 auto;
+  width: auto;
+  padding: 5px 8px;
+  gap: 4px;
+  min-height: 36px;
+  margin: 0;
+  font-size: 11px;
+}
+.owner-coins select {
+  width: 100%;
+  padding: 10px;
+  background: var(--base);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font-size: 12px;
+}
+.owner-coins p.coin-warning { color: var(--warning); }
+.coin-actions button[aria-expanded="true"] {
   color: var(--accent);
   background: var(--tint);
 }

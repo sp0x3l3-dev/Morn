@@ -6,8 +6,8 @@ import type { CreatorBalance } from "../lib/engine"
 // cached result once, including under React StrictMode and cached remounts.
 export function consumeCredit(client: QueryClient, id: string, result?: CreatorBalance) {
   const key = ["morn", "dailyPoints", id, {}]
-  if (!id || (!result?.credited && !result?.gift) || client.getQueryData(key) !== result) return false
-  client.setQueryData(key, { ...result, credited: false, gift: undefined })
+  if (!id || (!result?.credited && !result?.gift && !result?.removed) || client.getQueryData(key) !== result) return false
+  client.setQueryData(key, { ...result, credited: false, gift: undefined, removed: undefined })
   return true
 }
 
@@ -15,7 +15,10 @@ export function RewardSummary({ name, balance }: { name: string; balance: Creato
   const { points, cost, owned, daily } = balance
   const remaining = Math.max(0, cost - points)
   return <>
-    {balance.gift ? <GiftHero name={name} gift={balance.gift}/> : <div className="daily-hero">
+    {balance.removed && !balance.credited && !balance.gift ? <div className="daily-hero">
+      <h2 id="daily-title">Balance updated</h2>
+      <p>Morn’s owner adjusted {name}’s coin balance.</p>
+    </div> : balance.gift ? <GiftHero name={name} gift={balance.gift}/> : <div className="daily-hero">
       <svg viewBox="0 0 112 80" width="112" height="80" aria-hidden="true">
         <g fill="var(--sun)">
           <path d="M11 17h3v5h5v3h-5v5h-3v-5H6v-3h5zM96 47h3v5h5v3h-5v5h-3v-5h-5v-3h5z"/>
@@ -35,6 +38,9 @@ export function RewardSummary({ name, balance }: { name: string; balance: Creato
     <div className="daily-total">
       {balance.gift && balance.credited && <div className="row gift-daily">
         <span className="grow">Daily reward</span><span>+{daily} coins</span>
+      </div>}
+      {!!balance.removed && <div className="row">
+        <span className="grow">Owner adjustment</span><span>−{balance.removed.toLocaleString()} coins</span>
       </div>}
       <div className="row"><b className="grow">Your balance</b><b>{points} coins</b></div>
       {!owned && <progress aria-label="Bundle progress" value={Math.min(points, cost)} max={cost}/>}

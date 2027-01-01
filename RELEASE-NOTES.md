@@ -1,3 +1,9 @@
+## Morn 0.9.43 Preview - January 1, 2027
+
+- The signed-in owner can now open **Accounts → Remove coins** or **Undo gift**. Both show the player and amount before confirmation.
+- If a gift is reversed before you claim it, it is cancelled. Deductions stop at zero and keep your unlocked items. Morn shows the amount actually removed.
+- Update to this preview to receive balance corrections. Each receipt applies once per profile on this device.
+
 ## Morn 0.9.42 Preview - January 1, 2027
 
 - Open Discover from the sidebar to browse without selecting an instance. Choose a target or use **Add content** in an instance to see pink **Add** buttons that turn grey and say **Added** once installed.

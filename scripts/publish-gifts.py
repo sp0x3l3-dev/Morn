@@ -38,7 +38,7 @@ def changes(commit, actor):
         raise ValueError("Invalid event commit")
     names = subprocess.check_output([
         "git", "diff", "--name-only", "--diff-filter=A", "-z", commit + "^1", commit,
-        "--", "live/adjustments/",
+        "--", "live/adjustments/*.json",
     ]).decode().strip("\0")
     if not names:
         return []

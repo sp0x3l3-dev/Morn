@@ -59,3 +59,21 @@ it("consumes an individual gift once even after today's daily credit", () => {
   expect(html).not.toMatch(/Happy New Year|\+10 coins/)
   client.clear()
 })
+
+it("shows the actual deduction once without announcing a gift or a new daily credit", () => {
+  const client = new QueryClient()
+  const key = ["morn", "dailyPoints", "A", {}]
+  const result = { ...reward, points: 0, removed: 8, credited: false }
+  const data = client.setQueryData<CreatorBalance>(key, result)
+  expect(consumeCredit(client, "A", data)).toBe(true)
+  expect(consumeCredit(client, "A", client.getQueryData(key))).toBe(false)
+  const html = renderToStaticMarkup(<RewardSummary name="Player" balance={result}/>)
+  expect(html).toContain("Balance updated")
+  expect(html).toContain("−8 coins")
+  expect(html).toContain("0 coins")
+  expect(html).not.toMatch(/Daily reward|A gift from Morn|\+10 coins/)
+  const both = renderToStaticMarkup(<RewardSummary name="Player" balance={{...result, credited:true}}/>)
+  expect(both).toContain("−8 coins")
+  expect(both).toContain("+10 coins")
+  client.clear()
+})
