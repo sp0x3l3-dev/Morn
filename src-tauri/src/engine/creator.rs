@@ -21,6 +21,15 @@ CREATE TABLE IF NOT EXISTS coin_receipts(
     gift_id TEXT NOT NULL,
     coins INTEGER NOT NULL CHECK(coins > 0),
     PRIMARY KEY(profile, gift_id)
+);
+CREATE TABLE IF NOT EXISTS coin_adjustments(
+    profile TEXT NOT NULL,
+    receipt TEXT NOT NULL,
+    original TEXT,
+    requested INTEGER NOT NULL CHECK(requested > 0),
+    removed INTEGER NOT NULL CHECK(removed >= 0 AND removed <= requested),
+    PRIMARY KEY(profile, receipt),
+    UNIQUE(profile, original)
 );";
 
 fn balance(db: &Connection, profile: &str) -> Result<(i64, bool)> {

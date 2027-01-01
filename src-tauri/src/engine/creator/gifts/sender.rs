@@ -4,7 +4,7 @@ use base64::{engine::general_purpose::STANDARD, Engine};
 use std::io::Write;
 use std::process::{Command, Stdio};
 
-const OWNER_ERROR: &str = "Sign in to the active Morn owner account to give coins.";
+const OWNER_ERROR: &str = "Sign in to the active Morn owner account to manage coins.";
 
 fn authorized(id: &str, active: bool, signed_in: bool, busy: bool) -> bool {
     active && signed_in && !busy && id == auth::OWNER
@@ -27,13 +27,18 @@ fn verify(c: &Context, requested: &str) -> Result<()> {
     Ok(())
 }
 
-fn input(args: &Value) -> Result<(&str, i32)> {
+fn username(args: &Value) -> Result<&str> {
     let name = string(args, "name")?;
     ensure!(
         (1..=16).contains(&name.len())
             && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_'),
         "Enter a Minecraft Java username."
     );
+    Ok(name)
+}
+
+fn input(args: &Value) -> Result<(&str, i32)> {
+    let name = username(args)?;
     let coins = args["coins"]
         .as_i64()
         .and_then(|n| i32::try_from(n).ok())
@@ -73,15 +78,81 @@ fn receipt(args: &Value) -> Result<Uuid> {
     Ok(id)
 }
 
-fn request(id: Uuid, to: Uuid, coins: i32) -> String {
-    json!({"id":id.simple().to_string(), "target":recipient(to), "coins":coins}).to_string()
+fn history(gifts: &[Gift], to: Uuid) -> Vec<&Gift> {
+    let target = recipient(to);
+    let reversed: HashSet<_> = gifts.iter().filter_map(|g| g.original.as_ref()).collect();
+    gifts
+        .iter()
+        .rev()
+        .filter(|g| g.kind == Kind::Give && g.target == target && !reversed.contains(&g.id))
+        .collect()
 }
 
-fn browser_url(id: Uuid, line: &str) -> Result<reqwest::Url> {
-    let mut url = reqwest::Url::parse("https://github.com/sp0x3l3-dev/Morn/new/main/live/inbox")?;
+fn validate_undo(gifts: &[Gift], to: Uuid, original: &str, coins: i32) -> Result<()> {
+    ensure!(
+        history(gifts, to)
+            .iter()
+            .any(|g| g.id == original && g.coins == coins),
+        "This gift is unavailable or already reversed. Refresh the list."
+    );
+    Ok(())
+}
+
+#[derive(PartialEq, Eq)]
+struct Review {
+    id: Uuid,
+    to: Uuid,
+    coins: i32,
+    mode: Kind,
+    original: Option<String>,
+}
+
+// One reviewed operation per owner session. Bind the confirmation to the exact
+// amount, target, action and original gift. Reopening GitHub reuses its ID.
+static REVIEW: Mutex<Option<Review>> = Mutex::new(None);
+
+impl Review {
+    fn folder(&self) -> &'static str {
+        match self.mode {
+            Kind::Give => "inbox",
+            _ => "adjustments",
+        }
+    }
+
+    fn line(&self) -> String {
+        let mut value = json!({
+            "id":self.id.simple().to_string(), "target":recipient(self.to), "coins":self.coins
+        });
+        if self.mode != Kind::Give {
+            value["kind"] = json!(self.mode);
+        }
+        if let Some(original) = &self.original {
+            value["original"] = json!(original);
+        }
+        value.to_string()
+    }
+
+    fn published(&self, gifts: &[Gift]) -> bool {
+        let target = recipient(self.to);
+        let id = self.id.simple().to_string();
+        gifts.iter().any(|g| {
+            g.id == id
+                && g.target == target
+                && g.coins == self.coins
+                && g.kind == self.mode
+                && g.original == self.original
+        })
+    }
+}
+
+fn browser_url(review: &Review) -> Result<reqwest::Url> {
+    let id = review.id;
+    let line = review.line();
+    let mut url = reqwest::Url::parse("https://github.com/sp0x3l3-dev/Morn/new/main/live/")?
+        .join(review.folder())?;
     url.query_pairs_mut()
         .append_pair("filename", &format!("{}.json", id.simple()))
-        .append_pair("value", line);
+        .append_pair("value", &line);
     Ok(url)
 }
 
@@ -118,14 +189,17 @@ fn owner_cli() -> Option<Command> {
     None
 }
 
-fn publish(mut cmd: Command, id: Uuid, line: &str) -> Result<()> {
+fn publish(mut cmd: Command, review: &Review) -> Result<()> {
+    let id = review.id;
+    let line = review.line();
     let file = format!(
-        "repos/sp0x3l3-dev/Morn/contents/live/inbox/{}.json",
+        "repos/sp0x3l3-dev/Morn/contents/live/{}/{}.json",
+        review.folder(),
         id.simple()
     );
     // Create only. Never supply a SHA, so retrying cannot replace a previous receipt.
     let body = json!({
-        "message":format!("Request Morn gift {}", id.simple()),
+        "message":format!("Request Morn coin change {}", id.simple()),
         "branch":"main", "content":STANDARD.encode(line)
     });
     let mut child = cmd
@@ -148,41 +222,77 @@ pub(in crate::engine) fn run(c: &Context, r: &Request) -> Result<Value> {
     verify(c, &r.id)?;
     let a = &r.args;
     let step = string(a, "step")?;
-    let (name, coins) = input(a)?;
-    if step == "review" {
-        let (name, id) = profile(c, name)?;
+    if step == "history" {
+        let (name, to) = profile(c, username(a)?)?;
+        let gifts = fetch(c)?;
         verify(c, &r.id)?;
-        return Ok(json!({
-            "name":name, "uuid":id.to_string(), "coins":coins,
-            "receipt":Uuid::new_v4().simple().to_string()
-        }));
+        let choices: Vec<_> = history(&gifts, to)
+            .into_iter()
+            .map(|g| json!({"id":g.id,"coins":g.coins}))
+            .collect();
+        return Ok(json!({"name":name, "uuid":to.to_string(), "choices":choices}));
     }
-    let id = receipt(a)?;
-    let to = Uuid::parse_str(string(a, "uuid")?)?;
+    let (name, coins) = input(a)?;
+    let mode: Kind = serde_json::from_value(a["mode"].clone())?;
+    let original = if mode == Kind::Undo {
+        Some(string(a, "original")?.to_owned())
+    } else {
+        ensure!(a["original"].is_null(), "Unexpected gift reference.");
+        None
+    };
+    if step == "review" {
+        let (name, to) = profile(c, name)?;
+        if let Some(ref gift) = original {
+            validate_undo(&fetch(c)?, to, gift, coins)?;
+        }
+        verify(c, &r.id)?;
+        let id = Uuid::new_v4();
+        let result = json!({
+            "name":name, "uuid":to.to_string(), "coins":coins,
+            "receipt":id.simple().to_string(), "mode":mode, "original":original
+        });
+        *REVIEW.lock().unwrap() = Some(Review {
+            id,
+            to,
+            coins,
+            mode,
+            original,
+        });
+        return Ok(result);
+    }
+    let review = Review {
+        id: receipt(a)?,
+        to: Uuid::parse_str(string(a, "uuid")?)?,
+        coins,
+        mode,
+        original,
+    };
     if step == "status" {
         let gifts = fetch(c).map_err(|_| anyhow!("The live list is unavailable. Check again."))?;
-        let published = gifts.iter().any(|gift| {
-            gift.id == id.simple().to_string()
-                && gift.coins == coins
-                && gift.target == recipient(to)
-        });
-        return Ok(json!({"status":if published {"published"} else {"waiting"}}));
+        return Ok(json!({"status":if review.published(&gifts) {"published"} else {"waiting"}}));
     }
-    ensure!(step == "send" || step == "browser", "Unknown gift action.");
-    let (_, current) = profile(c, name)?;
+    ensure!(step == "send" || step == "browser", "Unknown coin action.");
     ensure!(
-        current == to,
-        "The recipient changed. Review the gift again."
+        a["confirmed"] == true && REVIEW.lock().unwrap().as_ref() == Some(&review),
+        "Review and confirm this exact change first."
     );
-    let line = request(id, to, coins);
+    let (_, current) = profile(c, name)?;
+    ensure!(current == review.to, "Player changed. Review again.");
+    if let Some(ref gift) = review.original {
+        let gifts = fetch(c)?;
+        if review.published(&gifts) {
+            return Ok(json!({"status":"published"}));
+        }
+        validate_undo(&gifts, current, gift, coins)?;
+    }
     let direct = (step == "send").then(owner_cli).flatten();
     // A profile switch during either lookup must abort the submission.
     verify(c, &r.id)?;
     if let Some(cmd) = direct {
-        let ok = publish(cmd, id, &line).is_ok();
+        let ok = publish(cmd, &review).is_ok();
         return Ok(json!({"status":if ok {"queued"} else {"uncertain"}}));
     }
-    open::that(browser_url(id, &line)?.as_str()).context("Could not open GitHub.")?;
+    open::that(browser_url(&review)?.as_str()).context("Could not open GitHub.")?;
     Ok(json!({"status":"browser"}))
 }
 
@@ -211,11 +321,55 @@ mod tests {
     }
 
     #[test]
+    fn history_is_player_specific_and_excludes_undone_or_global_gifts() -> Result<()> {
+        let to = Uuid::new_v4();
+        let other = Uuid::new_v4();
+        let target = recipient(to);
+        let change = Review {
+            id: Uuid::new_v4(),
+            to,
+            coins: 45,
+            mode: Kind::Undo,
+            original: Some("test".into()),
+        };
+        let mut gifts = vec![
+            json!({"id":"public","target":"all","coins":50}),
+            json!({"id":"test","target":target,"coins":45}),
+            json!({"id":"other","target":recipient(other),"coins":23}),
+        ];
+        let read = |list: &[Value]| parse(json!({"schema":2,"gifts":list}).to_string().as_bytes());
+        let live = read(&gifts)?;
+        assert_eq!(history(&live, to).len(), 1);
+        assert!(validate_undo(&live, to, "test", 45).is_ok());
+        assert!(validate_undo(&live, to, "test", 46).is_err());
+        assert!(validate_undo(&live, other, "test", 45).is_err());
+        assert!(validate_undo(&live, to, "public", 50).is_err());
+        assert_eq!(
+            browser_url(&change)?.path(),
+            "/sp0x3l3-dev/Morn/new/main/live/adjustments"
+        );
+        assert!(!change.published(&live));
+        gifts.push(serde_json::from_str(&change.line())?);
+        let live = read(&gifts)?;
+        assert!(change.published(&live));
+        assert!(history(&live, to).is_empty());
+        assert!(validate_undo(&live, to, "test", 45).is_err());
+        Ok(())
+    }
+
+    #[test]
     fn browser_and_direct_use_the_same_private_target_and_stable_receipt() -> Result<()> {
         let id = Uuid::new_v4();
         let to = Uuid::new_v4();
-        let line = request(id, to, 25);
-        let url = browser_url(id, &line)?;
+        let review = Review {
+            id,
+            to,
+            coins: 25,
+            mode: Kind::Give,
+            original: None,
+        };
+        let line = review.line();
+        let url = browser_url(&review)?;
         assert_eq!(url.host_str(), Some("github.com"));
         assert!(!url.as_str().contains(&to.simple().to_string()));
         let pairs: std::collections::HashMap<_, _> = url.query_pairs().collect();

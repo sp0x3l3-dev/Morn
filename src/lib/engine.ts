@@ -76,6 +76,7 @@ export type Project = {
 export type CreatorBalance = {
   points: number; daily: number; cost: number; id: string; owned: boolean; credited?: boolean
   gift?: { coins: number; newYear: number }
+  removed?: number
 }
 export type CustomCloak = { id: string; name: string; image: string }
 export type PetModel = { fps: number; parts: { name: string; light: boolean; data: string; faces: string; track: string }[] }
@@ -120,10 +121,18 @@ export type Fit = {
   pins?: (string|null)[]
 }
 export type CloudState = { available: boolean; enabled: boolean; phase: "unset" | "disabled" | "recovering" | "enabled"; folder?: string; snapshots: { name: string; created: number }[] }
-export type Gift = { name: string; uuid: string; coins: number; receipt: string }
+export type CoinMode = "give" | "remove" | "undo"
+export type GiftChoice = { id: string; coins: number }
+export type GiftHistory = { name: string; uuid: string; choices: GiftChoice[] }
+export type Gift = {
+  name: string; uuid: string; coins: number; receipt: string
+  mode: CoinMode; original: string | null
+}
 export type Delivery = "queued" | "uncertain" | "browser" | "published" | "waiting"
-type GiftRequest = ({ step: "review" } & Pick<Gift, "name" | "coins">)
-  | ({ step: "send" | "browser" | "status" } & Gift)
+type GiftRequest = { step: "history"; name: string }
+  | ({ step: "review" } & Omit<Gift, "uuid" | "receipt">)
+  | ({ step: "send" | "browser"; confirmed: true } & Gift)
+  | ({ step: "status" } & Gift)
 
 type Queries = {
   cloudStatus: [Empty, CloudState]
@@ -164,7 +173,7 @@ type Queries = {
   ping: [{ server: string }, { ms: number; online: number; max: number; motd: string }]
 }
 type Results = Queries & {
-  ownerGift: [GiftRequest, Gift | { status: Delivery }]
+  ownerGift: [GiftRequest, GiftHistory | Gift | { status: Delivery }]
   cloudEnable: [{ enabled: boolean }, null]
   unlockVidavCape: [Empty, CreatorBalance]
   importCloak: [{ name: string }, CloakCollection]
