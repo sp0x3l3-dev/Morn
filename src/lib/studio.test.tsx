@@ -160,7 +160,8 @@ describe("3D wardrobe", () => {
     for (const p of poses) {
       posePlayer(model, p, 1)
       model.updateMatrixWorld(true)
-      expect(model.cape.rotation.x).toBeCloseTo(p.cape)
+      expect(model.cape.rotation.x).toBe(0)
+      expect(model.cape.position.z).toBeCloseTo(-2.72)
       expect(model.skin.rightArm.matrixWorld.elements.every(Number.isFinite)).toBe(true)
       expect(model.skin.rightLeg.rotation.x).toEqual(-model.skin.leftLeg.rotation.x)
     }
@@ -194,12 +195,16 @@ describe("3D wardrobe", () => {
     const cape = new PlayerObject().cape.cape
     const wave = tailorCape(cape)
     const pos = cape.geometry.getAttribute("position")
-    const before = Array.from({length:pos.count},(_,n)=>[pos.getY(n),pos.getZ(n)])
-    wave(2,.55)
-    const top = before.map(([y],n) => y === 8 ? n : -1).filter(n=>n>=0)
+    const top = Array.from({length:pos.count},(_,n)=>n).filter(n=>pos.getY(n)===8)
     expect(top.length).toBeGreaterThan(0)
-    for (const n of top) expect([pos.getY(n),pos.getZ(n)]).toEqual(before[n])
-    expect(before.some(([y,z],n)=> y === -8 && pos.getZ(n)!==z)).toBe(true)
+    for (let i=0; i<120; i++) {
+      wave(i/60, i<55 ? .9 : 0)
+      for (const axis of ["getY","getZ"] as const) {
+        const positions = top.map(n=>pos[axis](n))
+        expect(Math.min(...positions)+Math.max(...positions)).toBeCloseTo(0,5)
+      }
+      if (i===50) expect(Math.max(...pos.array.filter((_,j)=>j%3===2))).toBeGreaterThan(8)
+    }
     for (const v of cape.geometry.getAttribute("uv").array) expect(v>=0 && v<=1).toBe(true)
   })
   it("extrudes just painted pixels on both slim and classic sleeves", () => {

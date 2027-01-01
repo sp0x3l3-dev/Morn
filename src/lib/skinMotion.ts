@@ -1,3 +1,5 @@
+import { bendCloth, capeAnchor, capeDepth, capeWidth, capeLength, createCapeMotion } from "./capeMotion"
+export { capeDepth } from "./capeMotion"
 import type { PlayerObject } from "skinview3d"
 import { BufferGeometry, Vector3, Float32BufferAttribute, BoxGeometry, type Mesh } from "three"
 
@@ -6,14 +8,12 @@ export function moonOpacity(seconds: number, reduced: boolean) {
   return reduced ? 0.6 : 0.6 - 0.4 * Math.cos(2 * Math.PI * seconds / 3.2)
 }
 
-// Model pixels, shared with the locker lining and Companion's CapeMotion.DEPTH.
-export const capeDepth = 0.4
 export const motions = ["Idle", "Walk"] as const
 export type Motion = typeof motions[number]
 export type Pose = ReturnType<typeof samplePose>
 
 export function samplePose(mode: Motion, t: number) {
-  const { sin, cos, abs } = Math
+  const { sin, cos } = Math
   const stride = mode === "Walk" ? sin(5.4 * t) : 0
   const rest = 0.105 + 0.037 * sin(t * 2.1)
   return {
@@ -22,7 +22,7 @@ export function samplePose(mode: Motion, t: number) {
     armX: 0.045 * cos(t * 1.6) + 0.66 * stride,
     rightLift: -rest, leftLift: rest, rightReach: 0, leftReach: 0,
     rightStep: 0, leftStep: 0, legX: 0.59 * stride, legZ: 0,
-    cape: 0.2 + 0.018 * sin(t * 1.8) + (mode === "Walk" ? 0.34 : 0) + 0.065 * abs(stride),
+    cape: mode === "Walk" ? .68 : 0,
   }
 }
 
@@ -36,14 +36,16 @@ export function posePlayer(player: PlayerObject, p: Pose, yaw: number) {
   skin.leftArm.rotation.set(-p.armX + p.leftReach, 0, p.leftLift, "ZXY")
   skin.rightLeg.rotation.set(p.rightStep || -p.legX, 0, p.legZ - 0.025)
   skin.leftLeg.rotation.set(p.leftStep || p.legX, 0, p.legZ + 0.025)
-  cape.rotation.x = p.cape
+  // The strips carry all of the lift. Rotating the mesh again doubles it.
+  cape.rotation.x = 0
+  cape.position.z = -capeAnchor
 }
 
 // Subdivide the original cape without changing the six UV islands of its atlas.
 // Integrating row angles down the cloth keeps its length fixed at the shoulders.
 export function tailorCape(mesh: Mesh) {
   const original = mesh.geometry
-  const panel = new BoxGeometry(10, 16, capeDepth, 6, 16, 1)
+  const panel = new BoxGeometry(capeWidth, capeLength, capeDepth, 1, capeLength, 1)
   const uv = panel.getAttribute("uv")
   const source = original.getAttribute("uv")
   const at = (face: number, corner: number) => 4 * face + corner
@@ -61,26 +63,10 @@ export function tailorCape(mesh: Mesh) {
   }
   original.dispose()
   mesh.geometry = panel
-  const position = panel.getAttribute("position")
-  const rows = Array.from({ length: 17 }, () => [] as { k: number; x: number; z: number }[])
-  for (let k = 0; k < position.count; k++) {
-    rows[Math.round(8 - position.getY(k))]!.push({ k, x: position.getX(k), z: position.getZ(k) })
-  }
-  return (t: number, lift: number) => {
-    let y = 8, z = 0
-    for (let row = 0; row <= 16; row++) {
-      const d = row / 16
-      const angle = d * (0.08 + (0.075 + lift * 0.115) * Math.sin(3.4 * t - d * 5.4))
-      const cs = Math.cos(angle), sn = Math.sin(angle)
-      if (row > 0) { y -= cs; z += sn }
-      for (const point of rows[row]!) {
-        const ripple = d * d * (0.14 + Math.min(lift, 1) * 0.10) * Math.sin(point.x * 0.64 + 2.8 * t - d * 4)
-        position.setXYZ(point.k, point.x, y + point.z * sn, z + point.z * cs + ripple)
-      }
-    }
-    position.needsUpdate = true
-    panel.computeVertexNormals()
-  }
+  mesh.position.set(0,0,0)
+  const bend = bendCloth(panel, 0, true)
+  const sample = createCapeMotion()
+  return (time:number, effort:number, reduced=false) => bend(sample(time, effort, reduced))
 }
 
 // Turn each painted outer-layer pixel into a shallow box. Preserve the source UV

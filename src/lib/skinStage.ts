@@ -132,7 +132,7 @@ async function readTexture(url: string, cape: boolean) {
   image.src = url
   await image.decode()
   const data = document.createElement("canvas")
-  if (cape && image.width === 80 && image.height === 128) {
+  if (cape && ((image.width === 80 && image.height === 128) || (image.width === 160 && image.height === 256))) {
     paintCapeAtlas(data, image)
   } else if (cape) loadCapeToCanvas(data, image)
   else loadSkinToCanvas(data, image)
@@ -196,7 +196,7 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
     posePlayer(player, pose, yaw)
     look.pose(clock,pose,options.reduced)
     if (pet?.root.visible) pet.pose(options.reduced ? 0 : clock)
-    if (player.cape.visible) waveCape(clock, pose.cape)
+    if (player.cape.visible) waveCape(clock, pose.cape, options.reduced)
     logo.pose(clock)
     arcs.rotation.y = -clock * 0.32
     dust.rotation.y = clock * 0.036

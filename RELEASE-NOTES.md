@@ -1,3 +1,9 @@
+## Morn 0.9.41 Preview - January 1, 2027
+
+- Minecraft, imported, creator and Locker capes now share a 10 × 16 shape. The cloth trails behind you as you move and settles when you stop.
+- Import a 352×272 cape PNG or a 160×256 print in **Skins → My cloaks**. Morn keeps the full resolution of the outer design.
+- Restart Minecraft after the launcher updates to use the new cape movement.
+
 ## Morn 0.9.40 Preview - January 1, 2027
 
 **Happy New Year!**

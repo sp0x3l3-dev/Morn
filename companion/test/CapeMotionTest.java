@@ -63,6 +63,24 @@ public final class CapeMotionTest {
             for(int t=101;t<160;t++)still=cape.sample(1,t,0,0,0);
             check(still.z()[CapeMotion.N]<maxHem-2,"Cape did not settle after stopping");
         }
+        var moving=new CapeMotion();
+        var rest=moving.sample(19,0,0,0,0);
+        var start=moving.sample(19,2,0,0,1);
+        check(CapeMotion.WIDTH==10 && CapeMotion.N*CapeMotion.LENGTH==16,"Wrong cape cut");
+        check(rest.z()[0]==CapeMotion.ANCHOR,"Wrong shoulder anchor");
+        check(start.z()[1]-start.z()[0] > start.z()[16]-start.z()[15]+.2f,"Hem did not trail shoulders");
+        var fine=new CapeMotion();
+        var coarse=new CapeMotion();
+        for(int tick=0;tick<100;tick++){
+            float effort=tick>0&&tick<=50?1:0;
+            var a=coarse.sample(1,tick,0,0,effort);
+            if(tick>0)for(int i=3;i>=1;i--)fine.sample(1,tick-i*.25f,0,0,effort);
+            var b=fine.sample(1,tick,0,0,effort);
+            for(int i=0;i<=CapeMotion.N;i++)
+                check(Math.abs(a.z()[i]-b.z()[i])<.0001,"Motion depends on frame rate");
+            if(tick==51)check(a.z()[16]>11,"Hem snapped back on stop");
+            if(tick==80)check(Math.abs(a.z()[16]-rest.z()[16])<.07,"Did not settle");
+        }
         System.out.println("Cape motion: sprint waves, anchored cloth and constant thickness.");
     }
 }

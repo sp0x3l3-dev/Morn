@@ -98,11 +98,18 @@ fn set_selected(dir: &Path, id: Option<&str>) -> Result<()> {
     atomic(dir, "selected.txt", id.unwrap_or_default().as_bytes())
 }
 
-fn png_data(bytes: &[u8]) -> Result<(Vec<u8>, String)> {
-    decode_image(bytes, false)
+enum ImageUse {
+    Icon,
+    Collection,
+    Companion,
 }
 
-fn decode_image(bytes: &[u8], icon: bool) -> Result<(Vec<u8>, String)> {
+fn png_data(bytes: &[u8]) -> Result<(Vec<u8>, String)> {
+    decode_image(bytes, ImageUse::Collection)
+}
+
+fn decode_image(bytes: &[u8], usage: ImageUse) -> Result<(Vec<u8>, String)> {
+    let icon = matches!(usage, ImageUse::Icon);
     ensure!(bytes.len() <= MAX_FILE, "Cloak image is too large");
     let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));
     decoder.set_limits(png::Limits { bytes: 4 << 20 });
@@ -114,9 +121,10 @@ fn decode_image(bytes: &[u8], icon: bool) -> Result<(Vec<u8>, String)> {
             && if icon {
                 w == 128 && h == 128
             } else {
-                w == WIDTH && (h == HEIGHT || h == HEIGHT * FRAMES)
+                (w == WIDTH && (h == HEIGHT || h == HEIGHT * FRAMES))
+                    || matches!((w, h), (160, 256) | (352, 272))
             },
-        "Choose an 80×128 cloak PNG or a Cape Studio .morncloak file"
+        "Choose an 80×128, 160×256 or 352×272 cape PNG or a Cape Studio .morncloak file"
     );
     let size = reader.output_buffer_size().context("Invalid cloak PNG")?;
     ensure!(
@@ -145,7 +153,18 @@ fn decode_image(bytes: &[u8], icon: bool) -> Result<(Vec<u8>, String)> {
         }
         _ => bail!("Unsupported cloak PNG"),
     }
-    let frame_size = (WIDTH * HEIGHT * 4) as usize;
+    // A 22 × 17 atlas has a one-unit border above and beside the outer print.
+    // Extract the 10 × 16 face after palette expansion, without resampling it.
+    let (w, h) = if (w, h) == (352, 272) {
+        let mut face = Vec::with_capacity(160 * 256 * 4);
+        for row in rgba.chunks_exact(352 * 4).skip(16) {
+            face.extend_from_slice(&row[16 * 4..176 * 4]);
+        }
+        rgba = face;
+        (160, 256)
+    } else {
+        (w, h)
+    };
     let encode = |pixels: &[u8], height: u32| -> Result<Vec<u8>> {
         let mut out = vec![];
         {
@@ -159,16 +178,26 @@ fn decode_image(bytes: &[u8], icon: bool) -> Result<(Vec<u8>, String)> {
     if icon {
         return Ok((encode(&rgba, h)?, String::new()));
     }
-    let preview = format!(
-        "data:image/png;base64,{}",
-        STANDARD.encode(encode(&rgba[..frame_size], HEIGHT)?)
-    );
-    let atlas = if h == HEIGHT {
+    let frame_height = if w == 160 { 256 } else { HEIGHT };
+    let frame_size = (w * frame_height * 4) as usize;
+    let preview = if matches!(usage, ImageUse::Collection) {
+        let face = encode(&rgba[..frame_size], frame_height)?;
+        let url = format!("data:image/png;base64,{}", STANDARD.encode(&face));
+        // Store a high-resolution print once. Only the temporary game JAR
+        // needs all sixteen copies for Companion's animation slots.
+        if w == 160 {
+            return Ok((face, url));
+        }
+        url
+    } else {
+        String::new()
+    };
+    let atlas = if h == frame_height {
         rgba.repeat(FRAMES as usize)
     } else {
         rgba
     };
-    Ok((encode(&atlas, HEIGHT * FRAMES)?, preview))
+    Ok((encode(&atlas, frame_height * FRAMES)?, preview))
 }
 
 fn add(dir: &Path, path: &Path, name: &str) -> Result<Vec<Cloak>> {
@@ -362,7 +391,8 @@ fn patch_jar(path: &Path, list: &[Cloak], catalog: &live::Catalog) -> Result<()>
             SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
         for (i, item) in list.iter().enumerate() {
             let print = 18 + i;
-            let (atlas, _) = png_data(&STANDARD.decode(&item.atlas)?)?;
+            let bytes = STANDARD.decode(&item.atlas)?;
+            let (atlas, _) = decode_image(&bytes, ImageUse::Companion)?;
             let vidav = item.id == creator::CAPE;
             if vidav {
                 output.start_file("assets/morn/textures/vidavafk-moon.png", options)?;
@@ -438,6 +468,39 @@ pub(super) fn stage(c: &Context, account: &str, temp: &Path, vm: &mut Vec<String
 mod tests {
     use super::*;
     use std::io::Read;
+
+    #[test]
+    fn indexed_cape_keeps_the_outer_print_at_full_resolution() -> Result<()> {
+        let mut bytes = vec![];
+        {
+            let mut encoder = png::Encoder::new(&mut bytes, 352, 272);
+            encoder.set_color(png::ColorType::Indexed);
+            encoder.set_depth(png::BitDepth::Four);
+            encoder.set_palette(vec![0, 0, 0, 250, 20, 30, 15, 25, 245]);
+            let mut pixels = vec![0; 176 * 272];
+            for row in pixels.chunks_exact_mut(176).skip(16) {
+                row[8..88].fill(0x11);
+            }
+            pixels[271 * 176 + 87] = 0x12;
+            encoder.write_header()?.write_image_data(&pixels)?;
+        }
+        assert!(decode_image(&bytes, ImageUse::Icon).is_err());
+        let (face, preview) = png_data(&bytes)?;
+        let encoded = STANDARD.encode(&face);
+        assert_eq!(preview, format!("data:image/png;base64,{encoded}"));
+        assert_eq!(png_data(&face)?.0, face);
+        let (atlas, _) = decode_image(&face, ImageUse::Companion)?;
+        let mut reader = png::Decoder::new(std::io::Cursor::new(atlas)).read_info()?;
+        assert_eq!(reader.info().size(), (160, 256 * FRAMES));
+        let mut data = vec![0; 160 * 256 * 4 * FRAMES as usize];
+        reader.next_frame(&mut data)?;
+        for frame in data.chunks_exact(160 * 256 * 4) {
+            let (body, last) = frame.split_at(frame.len() - 4);
+            assert!(body.chunks_exact(4).all(|p| p == [250, 20, 30, 255]));
+            assert_eq!(last, [15, 25, 245, 255]);
+        }
+        Ok(())
+    }
 
     #[test]
     fn creator_cape_is_separate_and_fits_after_sixteen_imports() -> Result<()> {

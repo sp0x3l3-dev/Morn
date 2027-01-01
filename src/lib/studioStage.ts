@@ -5,40 +5,15 @@ import { cloth, closet, retainedItem } from "./locker"
 import { sculptGeometry, sculptKind } from "./cosmeticGeometry"
 import { licensedItems, licensedGeometry } from "./licensedModels"
 import type { Pose } from "./skinMotion"
-import { capeDepth, moonOpacity } from "./skinMotion"
+import { moonOpacity } from "./skinMotion"
+import { bendCloth, capeAnchor, capeDepth, capeLength, capeWidth, createCapeMotion } from "./capeMotion"
+export { capeCurve } from "./capeMotion"
 import { swimmingGoldfish } from "./goldfishMotion"
 
 export type CreatorPrint = { image: string; glow: string }
 
 type Model=typeof closet[number]
 type Box=[number,number,number,number,number,number,number,number,number]
-// Bend the lining and the animated print along the same sixteen fixed-length strips.
-export function capeCurve(t:number,stride:number){
-  const rows=[{y:0,z:0}]
-  for(let i=0;i<16;i++){
-    const u=i/15, motion=Math.max(0,Math.min(1,stride))
-    const angle=Math.max(.04,Math.min(1.38,.13+.88*motion-(.045+.48*motion)*u+
-      (.009+.15*motion)*u*Math.sin(t*(4.8+2.4*motion)-u*7.6)+.03*motion*u*Math.sin(t*12-u*12.4)))
-    rows.push({y:rows[i]!.y-Math.cos(angle),z:rows[i]!.z-Math.sin(angle)})
-  }
-  return rows
-}
-function bendCloth(geometry:T.BufferGeometry,depth:number){
-  const vertex=geometry.getAttribute("position")
-  const original=vertex.clone()
-  geometry.boundingSphere=new T.Sphere(new T.Vector3(0,-8,0),14)
-  return (rows:ReturnType<typeof capeCurve>)=>{
-    for(let i=0;i<vertex.count;i++){
-      const index=Math.round(8-original.getY(i))
-      const row=rows[index]!, before=rows[Math.max(0,index-1)]!, after=rows[Math.min(16,index+1)]!
-      const angle=Math.atan2(before.z-after.z,before.y-after.y)
-      const offset=original.getZ(i)+depth
-      vertex.setXYZ(i,original.getX(i),row.y-offset*Math.sin(angle),row.z+offset*Math.cos(angle))
-    }
-    vertex.needsUpdate=true
-    geometry.computeVertexNormals()
-  }
-}
 export function buildLook(player:PlayerObject, redraw:()=>void) {
   const roots:T.Group[]=[], sheets:T.Texture[]=[], moves:((t:number,p:Pose,reduced:boolean)=>void)[]=[]
   let key=""
@@ -86,7 +61,7 @@ export function buildLook(player:PlayerObject, redraw:()=>void) {
     for(const [x,y,z,w,h,d,rgb,channel,pattern] of model.boxes as Box[]){
       if(licensed?.motion==="suit"&&channel===10)continue
       if(model.group==="Cloaks"){
-        root.position.z=-3.36
+        root.position.z=-capeAnchor
         const map=pattern>=0?new T.TextureLoader().load(creator?.image??cloth(pattern),redraw):null
         if(map){
           map.colorSpace=T.SRGBColorSpace;map.magFilter=T.NearestFilter
@@ -94,8 +69,8 @@ export function buildLook(player:PlayerObject, redraw:()=>void) {
           sheets.push(map)
           if(pattern>=5)map.repeat.y=1/16
         }
-        const body=new T.BoxGeometry(w,h,capeDepth,1,16,1)
-        const print=new T.PlaneGeometry(w,h,1,16).rotateY(Math.PI)
+        const body=new T.BoxGeometry(capeWidth,capeLength,capeDepth,1,capeLength,1)
+        const print=new T.PlaneGeometry(capeWidth,capeLength,1,capeLength).rotateY(Math.PI)
         const lining=bendCloth(body,0),outer=bendCloth(print,-capeDepth/2-.006)
         root.add(new T.Mesh(body,new T.MeshStandardMaterial({color:rgb,roughness:.86})))
         root.add(new T.Mesh(print,new T.MeshBasicMaterial({map,color:map?0xffffff:rgb})))
@@ -110,9 +85,10 @@ export function buildLook(player:PlayerObject, redraw:()=>void) {
           root.add(new T.Mesh(print,glow))
           moves.push((t,_pose,reduced)=>{glow.opacity=moonOpacity(t,reduced)})
         }
-        moves.push((t,p)=>{
-          if(map&&pattern>=5)map.offset.y=(15-Math.floor(t*10)%16)/16
-          const rows=capeCurve(t,Math.max((p.cape-.25)*1.7,Math.abs(p.leftStep-p.rightStep),.6*Math.abs(p.legX)))
+        const motion=createCapeMotion()
+        moves.push((t,p,reduced)=>{
+          if(map&&pattern>=5)map.offset.y=(15-(reduced?0:Math.floor(t*10)%16))/16
+          const rows=motion(t,p.cape,reduced)
           lining(rows);outer(rows)
         })
         continue
