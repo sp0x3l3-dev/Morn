@@ -1,8 +1,9 @@
 param([Parameter(Mandatory)][string]$Folder)
 $ErrorActionPreference = "Stop"
+. "$PSScriptRoot/defender-result.ps1"
 $files = @(Get-ChildItem -LiteralPath $Folder -File)
-if (($files | Where-Object Extension -eq '.exe').Count -lt 1 -or
-    ($files | Where-Object Extension -eq '.msi').Count -lt 1) { throw "Missing Windows packages" }
+if (($files | Where-Object Extension -eq '.exe').Count -ne 1 -or
+    ($files | Where-Object Extension -eq '.msi').Count -ne 1) { throw "Missing Windows packages" }
 $status = Get-MpComputerStatus
 if (!$status.AntivirusEnabled -or !$status.AMServiceEnabled) { throw "Defender is unavailable" }
 $status | Format-List AMEngineVersion,AntivirusSignatureVersion,AntivirusSignatureLastUpdated,AntivirusEnabled
@@ -40,8 +41,9 @@ foreach ($file in $files) {
     $report = & $tool.FullName -Scan -ScanType 3 -File $path -DisableRemediation 2>&1
     $code = $LASTEXITCODE
     $report | Write-Host
-    if ($code -ne 0 -or ($report -match 'skipped|failed') -or
-        !($report -match 'found no threats')) { throw "Defender scan failed or detected a threat in $($file.Name)" }
+    if (!(Test-CompletedScan -Report $report -Code $code -Path $path)) {
+        throw "Defender scan failed or detected a threat in $($file.Name)"
+    }
     if ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $hash) { throw "File changed during scan" }
 }
 # A zero exit code can also indicate successful remediation.

@@ -1,3 +1,5 @@
+import os
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -30,6 +32,24 @@ class WindowsChecks(unittest.TestCase):
             path.write_bytes(b"replaced")
             self.assertRaises(ValueError, checks.verify, self.digest(), original, original)
             path.write_bytes(old)
+
+    def test_scan_output_requires_unchanged_packages(self):
+        output = self.root / "output"
+        with patch.dict(os.environ, {"GITHUB_OUTPUT": str(output)}, clear=True), \
+                patch.object(checks, "Path", wraps=Path) as path, \
+                patch.object(sys, "argv", ["windows_assets.py", "before"]):
+            path.side_effect = lambda p: self.root if p == "release-assets" else self.root / p
+            (self.root / "package.json").write_text('{"version":"1.2.3"}')
+            checks.main()
+            line = output.read_text().strip()
+            self.assertEqual(line, "digest=" + self.digest())
+            sys.argv[-1] = "record"
+            self.assertRaises(ValueError, checks.main)
+            os.environ["BEFORE_DIGEST"] = self.digest()
+            checks.main()
+            self.exe.write_bytes(b"changed during scan")
+            self.assertRaises(ValueError, checks.main)
+            self.assertEqual(output.read_text().splitlines(), [line, line])
 
     def test_extra_missing_empty_and_wrong_version(self):
         self.assertRaises(ValueError, checks.fingerprint, self.root, "2.0.1")

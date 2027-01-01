@@ -35,6 +35,12 @@ msiextract -C "$tmp/msi" "${msi[0]}"
 mapfile -d '' -t a < <(find "$tmp/nsis" -iname morn.exe -type f -print0)
 mapfile -d '' -t b < <(find "$tmp/msi" -iname morn.exe -type f -print0)
 [[ ${#a[@]} == 1 && ${#b[@]} == 1 ]]
+# Tauri CLI 2.13.1 pins nsis-tauri-utils 0.6.1 (x86-unicode) in
+# crates/tauri-bundler/src/bundle/windows/nsis/mod.rs. Review before changing.
+mapfile -d '' -t helpers < <(find "$tmp/nsis" -iname nsis_tauri_utils.dll -type f -print0)
+[[ ${#helpers[@]} == 1 ]]
+helper=fc918620b9b0cf5166bf2d341e961c60a10b27161f668225e6bff41e5371a8b9
+printf '%s  %s\n' "$helper" "${helpers[0]}" | sha256sum --check
 sha256sum "${a[0]}" "${b[0]}"
 python3 - "${a[0]}" "${b[0]}" <<'CHECK'
 from pathlib import Path

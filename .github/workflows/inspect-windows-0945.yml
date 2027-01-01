@@ -3,7 +3,13 @@ on:
   workflow_dispatch:
   push:
     branches: ['security/windows-package-checks']
-    paths: ['.github/workflows/inspect-windows-0945.yml', 'scripts/scan-windows.ps1', 'scripts/scan-windows.sh']
+    paths:
+      - .github/workflows/inspect-windows-0945.yml
+      - .github/workflows/release.yml
+      - .github/workflows/verify.yml
+      - scripts/scan-windows.*
+      - scripts/defender-result.ps1
+      - scripts/*windows_assets.py
 permissions:
   actions: read
   contents: read
@@ -41,10 +47,24 @@ jobs:
             if ($hash -ne $expected[$file]) { throw "Unexpected $file digest" }
             Write-Host "$file $hash"
           }
-      - name: Verify release controls and hold the reported digest
+      - name: Reject skipped or incomplete Defender checks
+        shell: pwsh
+        run: |
+          . ./scripts/defender-result.ps1
+          $file = 'C:\test folder\installer.exe'
+          $ok = "Scanning $file found no threats."
+          $skip = "Scanning $file was skipped."
+          if (!(Test-CompletedScan @('Scan starting...', 'Scan finished.', $ok) 0 $file)) { throw "Unexpected rejection" }
+          if ((Test-CompletedScan $skip 0 $file) -or (Test-CompletedScan $null 0 $file) -or
+              (Test-CompletedScan @($ok, $skip) 0 $file) -or (Test-CompletedScan $ok 2 $file) -or
+              (Test-CompletedScan $ok 0 'other.exe') -or (Test-CompletedScan 'Threat detected' 0 $file)) {
+            throw "Accepted an incomplete or failed scan"
+          }
+      - name: Verify release controls
+        run: python scripts/test_windows_assets.py
+      - name: Hold the reported digest
         if: matrix.engine == 'ClamAV'
         run: |
-          python3 scripts/test_windows_assets.py
           PYTHONPATH=scripts python3 - <<'PYTEST'
           from pathlib import Path
           from windows_assets import fingerprint

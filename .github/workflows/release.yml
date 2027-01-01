@@ -141,11 +141,16 @@ jobs:
         with:
           name: installer-windows
           path: release-assets
+      - name: Check installer hashes before scanning
+        id: before
+        run: python scripts/windows_assets.py before
       - name: Check Windows installers and their contents
         shell: pwsh
         run: ./scripts/scan-windows.ps1 -Folder release-assets
       - name: Record the checked package hashes
         id: checked
+        env:
+          BEFORE_DIGEST: ${{ steps.before.outputs.digest }}
         run: python scripts/windows_assets.py record
   clamav:
     name: ClamAV and launcher comparison
@@ -162,12 +167,17 @@ jobs:
         with:
           name: installer-windows
           path: release-assets
+      - name: Check installer hashes before scanning
+        id: before
+        run: python scripts/windows_assets.py before
       - name: Check Windows installers and their contents
         env:
           PUBLISHER_SIGNED: ${{ needs.build.outputs.windows_signed }}
         run: bash scripts/scan-windows.sh release-assets
       - name: Record the checked package hashes
         id: checked
+        env:
+          BEFORE_DIGEST: ${{ steps.before.outputs.digest }}
         run: python scripts/windows_assets.py record
   upgrade:
     name: Upgrade existing Windows installation (${{ matrix.installer }})

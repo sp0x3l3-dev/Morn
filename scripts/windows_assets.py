@@ -22,8 +22,11 @@ def fingerprint(folder, version):
         path = folder / name
         if path.is_symlink() or not path.is_file() or not path.stat().st_size:
             raise ValueError("Missing, empty or linked installer")
+        hasher = hashlib.sha256()
         with path.open("rb") as stream:
-            digest = hashlib.file_digest(stream, "sha256").hexdigest()
+            for part in iter(lambda: stream.read(1024 * 1024), b""):
+                hasher.update(part)
+        digest = hasher.hexdigest()
         if digest in HELD:
             raise ValueError("Reported installer is held for vendor review")
         print(digest, name)
@@ -39,13 +42,15 @@ def verify(actual, defender, clam):
 def main():
     version = json.loads(Path("package.json").read_text(encoding="utf-8"))["version"]
     digest = fingerprint(Path("release-assets"), version)
-    if sys.argv[1:] == ["record"]:
+    if sys.argv[1:] in (["before"], ["record"]):
+        if sys.argv[1:] == ["record"] and digest != os.getenv("BEFORE_DIGEST"):
+            raise ValueError("Windows packages changed during scanning")
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
             print(f"digest={digest}", file=output)
     elif sys.argv[1:] == ["verify"]:
         verify(digest, os.getenv("DEFENDER_DIGEST"), os.getenv("CLAM_DIGEST"))
     else:
-        raise SystemExit("Expected record or verify")
+        raise SystemExit("Expected before, record or verify")
 
 
 if __name__ == "__main__":
