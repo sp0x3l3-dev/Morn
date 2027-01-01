@@ -1,6 +1,8 @@
 package app.morn.hooks;
 
 import app.morn.client.Attachments;
+import app.morn.client.CapeCloth;
+import net.minecraft.client.renderer.entity.layers.CapeLayer;
 import app.morn.client.CapeWings;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -55,6 +57,18 @@ abstract class WingsMixin {
     private void morn$wings(PoseStack stack,SubmitNodeCollector collector,int light,
                             HumanoidRenderState subject,float yaw,float pitch,CallbackInfo callback){
         if(subject instanceof AvatarRenderState avatar && CapeWings.submit(stack,collector,light,avatar))
+            callback.cancel();
+    }
+}
+
+@Mixin(value=CapeLayer.class)
+abstract class CapeMixin {
+    // Leave the original layer in place for remote players, Elytra and hidden capes.
+    @Inject(method="submit(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/client/renderer/entity/state/AvatarRenderState;FF)V",
+            at=@At("HEAD"),cancellable=true,require=0)
+    private void morn$cloth(PoseStack stack,SubmitNodeCollector collector,int light,
+                            AvatarRenderState state,float yaw,float pitch,CallbackInfo callback){
+        if(CapeCloth.official(stack,collector,light,state,((CapeLayer)(Object)this).getParentModel()))
             callback.cancel();
     }
 }

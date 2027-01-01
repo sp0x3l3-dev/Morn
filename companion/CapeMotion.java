@@ -3,6 +3,7 @@ package app.morn.client;
 // Sixteen fixed-length strips, with a closed lining offset along the cloth normal.
 final class CapeMotion {
     static final int N=16;
+    static final float WIDTH=10f, ANCHOR=2.72f;
     static final float LENGTH=16f/N;
     static final float DEPTH=.4f;
     // Match the launcher's 3.2 s glow. Wall time also works in the paused locker.
@@ -41,23 +42,23 @@ final class CapeMotion {
     private static float clamp(float value,float low,float high){
         return Math.max(low,Math.min(high,value));
     }
-    private static float desired(float target,float motion,float time,int i){
+    // Match the Locker solver in capeMotion.ts. Keep wave phase independent of
+    // speed: changing pace late in a session must never jump to another phase.
+    private static float desired(float effort,float lean,float flap,float time,int i){
         float u=i/(N-1f);
-        float bend=(.045f+.48f*motion)*u;
-        float wave=(.009f+.15f*motion)*u*(float)Math.sin(time*(.24f+.12f*motion)-u*7.6f);
-        float ripple=.03f*motion*u*(float)Math.sin(time*.60f-u*12.4f);
-        return clamp(target-bend+wave+ripple,.04f,1.38f);
+        float base=clamp(.13f+.88f*effort+.003f*lean+.002f*flap,.10f,1.27f);
+        float bend=(.045f+.48f*effort)*u;
+        float wave=(.009f+.18f*effort)*u*(float)Math.sin(time*.36f-u*7.6f);
+        float ripple=.03f*effort*u*(float)Math.sin(time*.60f-u*12.4f);
+        return clamp(base-bend+wave+ripple,.04f,1.38f);
     }
     Mesh sample(int id,float time,float lean,float flap,float stride){
         float dt=time-last;
         float effort=clamp(stride,0f,1f);
         boolean reset=id!=player||!Float.isFinite(dt)||dt<0||dt>5;
-        if(reset)movement=effort;
-        else if(dt>0)movement+=(effort-movement)*(1-(float)Math.exp(-dt*.34f));
-        float motion=Math.max(movement,clamp((Math.abs(lean)+.4f*Math.abs(flap))/65f,0f,1f));
-        float target=clamp(.13f+Math.max(0f,lean)*.009f+movement*.88f+.003f*flap,.10f,1.27f);
         if(reset){
-            for(int i=0;i<N;i++)pitch[i]=desired(target,motion,time,i);
+            movement=effort;
+            for(int i=0;i<N;i++)pitch[i]=desired(effort,lean,flap,time,i);
             java.util.Arrays.fill(speed,0);
             player=id;
         }else if(dt>0){
@@ -65,16 +66,19 @@ final class CapeMotion {
             float step=dt/steps;
             for(int n=1;n<=steps;n++){
                 float t=last+n*step;
+                movement+=(effort-movement)*(1-(float)Math.exp(-step*.43f));
                 for(int i=0;i<N;i++){
-                    float wanted=desired(target,motion,t,i);
-                    speed[i]+=step*((wanted-pitch[i])*5.4f-speed[i]*2.65f);
+                    // A softer spring at the hem follows the shoulders with a delay.
+                    float frequency=2.1f-1.42f*i/(N-1f);
+                    float wanted=desired(movement,lean,flap,t,i);
+                    speed[i]+=step*frequency*((wanted-pitch[i])*frequency-1.7f*speed[i]);
                     pitch[i]=clamp(pitch[i]+speed[i]*step,.04f,1.38f);
                 }
             }
         }
         last=time;
         float[] y=new float[N+1],z=new float[N+1],ny=new float[N+1],nz=new float[N+1];
-        z[0]=3.36f;
+        z[0]=ANCHOR;
         for(int i=0;i<N;i++){
             y[i+1]=y[i]-LENGTH*(float)Math.cos(pitch[i]);
             z[i+1]=z[i]+LENGTH*(float)Math.sin(pitch[i]);
