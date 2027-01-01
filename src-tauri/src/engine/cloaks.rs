@@ -156,8 +156,9 @@ fn decode_image(bytes: &[u8], usage: ImageUse) -> Result<(Vec<u8>, String)> {
     // A 22 × 17 atlas has a one-unit border above and beside the outer print.
     // Extract the 10 × 16 face after palette expansion, without resampling it.
     let (w, h) = if (w, h) == (352, 272) {
+        const ROW: usize = 352 * 4;
         let mut face = Vec::with_capacity(160 * 256 * 4);
-        for row in rgba.chunks_exact(352 * 4).skip(16) {
+        for row in rgba.as_chunks::<ROW>().0.iter().skip(16) {
             face.extend_from_slice(&row[16 * 4..176 * 4]);
         }
         rgba = face;
@@ -478,7 +479,7 @@ mod tests {
             encoder.set_depth(png::BitDepth::Four);
             encoder.set_palette(vec![0, 0, 0, 250, 20, 30, 15, 25, 245]);
             let mut pixels = vec![0; 176 * 272];
-            for row in pixels.chunks_exact_mut(176).skip(16) {
+            for row in pixels.as_chunks_mut::<176>().0.iter_mut().skip(16) {
                 row[8..88].fill(0x11);
             }
             pixels[271 * 176 + 87] = 0x12;
@@ -492,11 +493,13 @@ mod tests {
         let (atlas, _) = decode_image(&face, ImageUse::Companion)?;
         let mut reader = png::Decoder::new(std::io::Cursor::new(atlas)).read_info()?;
         assert_eq!(reader.info().size(), (160, 256 * FRAMES));
-        let mut data = vec![0; 160 * 256 * 4 * FRAMES as usize];
+        const FRAME: usize = 160 * 256 * 4;
+        let mut data = vec![0; FRAME * FRAMES as usize];
         reader.next_frame(&mut data)?;
-        for frame in data.chunks_exact(160 * 256 * 4) {
+        for frame in data.as_chunks::<FRAME>().0 {
             let (body, last) = frame.split_at(frame.len() - 4);
-            assert!(body.chunks_exact(4).all(|p| p == [250, 20, 30, 255]));
+            let pixels = body.as_chunks::<4>().0;
+            assert!(pixels.iter().all(|p| *p == [250, 20, 30, 255]));
             assert_eq!(last, [15, 25, 245, 255]);
         }
         Ok(())
