@@ -1,0 +1,85 @@
+name: Inspect published Windows preview 0.9.45
+on:
+  workflow_dispatch:
+  push:
+    branches: ['security/windows-package-checks']
+    paths:
+      - .github/workflows/inspect-windows-0945.yml
+      - .github/workflows/release.yml
+      - .github/workflows/verify.yml
+      - scripts/scan-windows.*
+      - scripts/defender-result.ps1
+      - scripts/*windows_assets.py
+permissions:
+  actions: read
+  contents: read
+jobs:
+  inspect:
+    name: Inspect with ${{ matrix.engine }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-11-arm, engine: Defender}
+          - {os: ubuntu-24.04, engine: ClamAV}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Retrieve original build output without installing it
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: installer-windows
+          github-token: ${{ github.token }}
+          run-id: 53156902414
+          path: scan
+      - name: Require both GitHub release hashes
+        shell: pwsh
+        run: |
+          $expected = @{
+            'Morn-0.9.45-windows-x64.exe' = '8f866ac9e1b2cbcccff43c049af70903340cb5353b247d4ace16de78e55002a5'
+            'Morn-0.9.45-windows-x64.msi' = 'ba55cf0c627c016526a1b32db668eeaf2736de3ea56575b7921e0da8fc5823b7'
+          }
+          foreach ($file in $expected.Keys) {
+            $hash = (Get-FileHash -LiteralPath "scan/$file" -Algorithm SHA256).Hash
+            if ($hash -ne $expected[$file]) { throw "Unexpected $file digest" }
+            Write-Host "$file $hash"
+          }
+      - name: Reject skipped or incomplete Defender checks
+        shell: pwsh
+        run: |
+          . ./scripts/defender-result.ps1
+          $file = 'C:\test folder\installer.exe'
+          $ok = "Scanning $file found no threats."
+          $skip = "Scanning $file was skipped."
+          if (!(Test-CompletedScan @('Scan starting...', 'Scan finished.', $ok) 0 $file)) { throw "Unexpected rejection" }
+          if ((Test-CompletedScan $skip 0 $file) -or (Test-CompletedScan $null 0 $file) -or
+              (Test-CompletedScan @($ok, $skip) 0 $file) -or (Test-CompletedScan $ok 2 $file) -or
+              (Test-CompletedScan $ok 0 'other.exe') -or (Test-CompletedScan 'Threat detected' 0 $file)) {
+            throw "Accepted an incomplete or failed scan"
+          }
+      - name: Verify release controls
+        run: python scripts/test_windows_assets.py
+      - name: Hold the reported digest
+        if: matrix.engine == 'ClamAV'
+        run: |
+          PYTHONPATH=scripts python3 - <<'PYTEST'
+          from pathlib import Path
+          from windows_assets import fingerprint
+          try:
+              fingerprint(Path("scan"), "0.9.45")
+          except ValueError as exc:
+              if "held for vendor review" not in str(exc):
+                  raise
+          else:
+              raise SystemExit("Reported hash could be republished")
+          PYTEST
+      - name: Scan verified installers with Defender
+        if: matrix.engine == 'Defender'
+        shell: pwsh
+        run: ./scripts/scan-windows.ps1 -Folder scan
+      - name: Inspect unpacked applications and scan with ClamAV
+        if: matrix.engine == 'ClamAV'
+        run: bash scripts/scan-windows.sh scan

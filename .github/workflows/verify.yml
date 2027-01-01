@@ -48,6 +48,9 @@ jobs:
         shell: pwsh
         run: |
           $installer = Get-Item Morn-*-windows-x64.exe
+          if ((Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256).Hash -eq '8f866ac9e1b2cbcccff43c049af70903340cb5353b247d4ace16de78e55002a5') {
+            throw "This reported installer is held for vendor review. Do not run it."
+          }
           $directory = Join-Path $env:RUNNER_TEMP 'MornInstall'
           $process = Start-Process $installer.FullName -ArgumentList "/S /D=$directory" -Wait -PassThru
           if ($process.ExitCode -ne 0) { throw "Installer exited with $($process.ExitCode)" }
