@@ -128,7 +128,8 @@ impl Review {
             return json!({
                 "id":self.id.simple().to_string(), "target":"all", "kind":"everyone",
                 "coins":self.coins, "card":card
-            }).to_string();
+            })
+            .to_string();
         }
         let mut value = json!({
             "id":self.id.simple().to_string(), "target":recipient(self.to.expect("individual change")), "coins":self.coins
@@ -252,7 +253,11 @@ pub(in crate::engine) fn run(c: &Context, r: &Request) -> Result<Value> {
         card.validate()?;
         let coins = amount(a)?;
         ensure!(a["original"].is_null(), "Unexpected gift reference.");
-        let id = if step == "review" { Uuid::new_v4() } else { receipt(a)? };
+        let id = if step == "review" {
+            Uuid::new_v4()
+        } else {
+            receipt(a)?
+        };
         let review = Review {
             id,
             to: None,
@@ -262,7 +267,10 @@ pub(in crate::engine) fn run(c: &Context, r: &Request) -> Result<Value> {
             original: None,
         };
         if step == "review" {
-            ensure!(review.line().len() <= 1024 && browser_url(&review)?.as_str().len() < 2000, "Shorten your message to fit GitHub’s editor.");
+            ensure!(
+                review.line().len() <= 1024 && browser_url(&review)?.as_str().len() < 2000,
+                "Shorten your message to fit GitHub’s editor."
+            );
             let result = json!({
                 "name":"Everyone", "uuid":"", "coins":coins, "mode":"everyone",
                 "receipt":id.simple().to_string(), "original":null, "card":review.card

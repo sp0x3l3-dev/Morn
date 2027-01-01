@@ -38,11 +38,20 @@ impl Card {
             "Choose valid gift colours."
         );
         ensure!(
-            matches!(self.art.as_str(), "present" | "coin" | "heart" | "star" | "crown" | "rocket" | "gem" | "cake")
-                && matches!(self.effect.as_str(), "fireworks" | "confetti" | "snow" | "stars" | "coins" | "none")
-                && matches!(self.motion.as_str(), "pop" | "bounce" | "float" | "spin" | "still")
-                && matches!(self.font.as_str(), "bold" | "arcade" | "classic")
-                && matches!(self.border.as_str(), "simple" | "neon" | "ticket" | "double")
+            matches!(
+                self.art.as_str(),
+                "present" | "coin" | "heart" | "star" | "crown" | "rocket" | "gem" | "cake"
+            ) && matches!(
+                self.effect.as_str(),
+                "fireworks" | "confetti" | "snow" | "stars" | "coins" | "none"
+            ) && matches!(
+                self.motion.as_str(),
+                "pop" | "bounce" | "float" | "spin" | "still"
+            ) && matches!(self.font.as_str(), "bold" | "arcade" | "classic")
+                && matches!(
+                    self.border.as_str(),
+                    "simple" | "neon" | "ticket" | "double"
+                )
                 && matches!(self.speed.as_str(), "slow" | "normal" | "fast"),
             "Unsupported gift design."
         );
@@ -76,9 +85,15 @@ fn decorate(gifts: &mut Vec<Gift>, bytes: &[u8]) -> Result<()> {
 }
 
 pub(super) fn load(c: &Context, gifts: &mut Vec<Gift>) -> Result<()> {
-    if gifts.iter().any(|g| g.target == "all" && g.id.starts_with("event-")) {
+    if gifts
+        .iter()
+        .any(|g| g.target == "all" && g.id.starts_with("event-"))
+    {
         let response = net::checked(c.http()?.get(CARDS).timeout(Duration::from_secs(5)).send())?;
-        ensure!(response.url().as_str() == CARDS, "Unexpected gift card origin");
+        ensure!(
+            response.url().as_str() == CARDS,
+            "Unexpected gift card origin"
+        );
         decorate(gifts, &net::data(response, 4 << 20)?)?;
     }
     Ok(())

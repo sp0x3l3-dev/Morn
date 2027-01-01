@@ -84,3 +84,36 @@ with patch("subprocess.check_output", return_value=record):
 with patch("subprocess.check_output", side_effect=[record, json.dumps(undo).encode()]):
     assert changes("a"*40,"280803293") == [undo]
 print("Validated owner-only publication from the exact GitHub event.")
+
+with tempfile.TemporaryDirectory() as tmp:
+    root = Path(tmp)
+    feed = root / "coins.json"
+    feed.write_text(json.dumps({"schema": 1, "gifts": [event]}))
+    design = {"title":"Happy New Year!", "message":"Welcome to 2027, {player}!", "sender":"Morn",
+              "background":"#150f35", "accent":"#ffbd31", "art":"crown", "effect":"fireworks",
+              "speed":"fast", "font":"bold", "motion":"pop", "border":"neon"}
+    everyone = {"id":"9"*32, "kind":"everyone", "target":"all", "coins":24, "card":design}
+    assert merge(root, [everyone]) == 1
+    assert merge(root, [everyone]) == 0
+    event_id = "event-" + everyone["id"]
+    issued = {"id":event_id, "target":"all", "coins":24}
+    assert json.loads(feed.read_bytes())["gifts"] == [event, issued]
+    assert json.loads((root/"ledger.json").read_bytes())["gifts"] == [event, issued]
+    assert json.loads((root/"cards.json").read_bytes())["cards"] == {event_id:design}
+    before = {f.name: f.read_bytes() for f in root.iterdir()}
+    for bad in [
+        dict(everyone, coins=18), dict(everyone, card=dict(design, sender="Edited")),
+        dict(everyone, id="0"*32, target="b"*64), dict(everyone, id="0"*32, coins=-4),
+        dict(everyone, id="0"*32, kind="undo"), dict(everyone, id="0"*32, kind="remove"),
+        *[dict(everyone, id="0"*32, card=dict(design, **fields)) for fields in [
+            {"art":"https://example.org/picture"}, {"title":" "}, {"message":"a"*121},
+            {"effect":"other"}, {"background":"url(external)"}, {"coins":20}, {"sender":"a\nb"}]]
+    ]:
+        try:
+            merge(root, [bad])
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid event or edited receipt accepted")
+        assert before == {f.name: f.read_bytes() for f in root.iterdir()}
+print("Validated card content, old launcher compatibility and one broadcast per receipt.")

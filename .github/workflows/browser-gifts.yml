@@ -8,6 +8,7 @@ on:
       - 'live/inbox/*.json'
       - 'live/coins.json'
       - 'live/ledger.json'
+      - 'live/cards.json'
       - 'live/adjustments/*.json'
   push:
     branches: [main]
@@ -25,7 +26,7 @@ jobs:
       - run: python3 scripts/test-browser-gifts.py
       - run: python3 scripts/publish-gifts.py "$GITHUB_SHA"
       - if: github.event_name == 'pull_request'
-        run: git diff --exit-code -- live/ledger.json live/coins.json
+        run: git diff --exit-code -- live/ledger.json live/coins.json live/cards.json
   publish:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: validate
@@ -44,7 +45,7 @@ jobs:
             git fetch origin main
             git switch --detach FETCH_HEAD
             python3 scripts/publish-gifts.py "$GITHUB_SHA"
-            git add live/coins.json live/ledger.json
+            git add live/coins.json live/ledger.json live/cards.json
             git diff --cached --quiet && exit 0
             git commit -m 'Publish confirmed Morn coin receipts'
             if git push origin HEAD:main; then exit 0; fi

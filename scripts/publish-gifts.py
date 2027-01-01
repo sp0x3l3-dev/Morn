@@ -11,6 +11,32 @@ OWNER_ID = "280803293"
 LIMIT = 1 << 20
 
 
+OPTIONS = {
+    "art": {"present", "coin", "heart", "star", "crown", "rocket", "gem", "cake"},
+    "effect": {"fireworks", "confetti", "snow", "stars", "coins", "none"},
+    "motion": {"pop", "bounce", "float", "spin", "still"},
+    "font": {"bold", "arcade", "classic"},
+    "border": {"simple", "neon", "ticket", "double"},
+    "speed": {"slow", "normal", "fast"},
+}
+
+
+def validate_card(card):
+    if (not isinstance(card, dict) or set(card) != set(OPTIONS) | {
+            "title", "message", "sender", "background", "accent"}
+            or any(not isinstance(v, str) for v in card.values())):
+        raise ValueError("Unexpected card fields")
+    for key, choices in OPTIONS.items():
+        if card[key] not in choices:
+            raise ValueError("Unknown card option")
+    for key, limit in [("title", 36), ("message", 120), ("sender", 24)]:
+        if len(card[key]) > limit or re.search(r"[\x00-\x1f\x7f-\x9f]", card[key]):
+            raise ValueError("Invalid card text")
+    if (not card["title"].strip() or any(not re.fullmatch("#[a-fA-F0-9]{6}", card[k])
+                                       for k in ("accent", "background"))):
+        raise ValueError("Invalid card title or colour")
+
+
 def request(path, raw, adjustment=False):
     if len(raw) > 1024 or not re.fullmatch(r"[a-f0-9]{32}\.json", path.name):
         raise ValueError("Invalid receipt file")
@@ -18,14 +44,18 @@ def request(path, raw, adjustment=False):
     if not isinstance(item, dict) or item.get("id") != path.stem:
         raise ValueError("Receipt does not match filename")
     fields = {"id", "target", "coins"}
-    if adjustment:
+    everyone = adjustment and item.get("kind") == "everyone"
+    if everyone:
+        fields.update(["kind", "card"])
+        validate_card(item.get("card"))
+    elif adjustment:
         fields.add("kind")
         if item.get("kind") == "undo":
             fields.add("original")
         elif item.get("kind") != "remove":
             raise ValueError("Unknown coin action")
     if (set(item) != fields or not isinstance(item["target"], str)
-            or not re.fullmatch("[a-f0-9]{64}", item["target"])
+            or not re.fullmatch("all" if everyone else "[a-f0-9]{64}", item["target"])
             or type(item["coins"]) is not int or not 1 <= item["coins"] <= 2147483647):
         raise ValueError("Invalid recipient, receipt or amount")
     return item
@@ -43,7 +73,7 @@ def changes(commit, actor):
     if not names:
         return []
     if actor != OWNER_ID:
-        raise ValueError("Only the repository owner can publish coin deductions")
+        raise ValueError("Only the repository owner can publish broadcasts or deductions")
     rows = []
     for name in names.split("\0"):
         if not re.fullmatch(r"live/adjustments/[a-f0-9]{32}\.json", name):
@@ -53,9 +83,9 @@ def changes(commit, actor):
     return rows
 
 
-def encode(feed):
-    data = (json.dumps(feed, separators=(",", ":")) + "\n").encode()
-    if len(data) > LIMIT:
+def encode(feed, limit=LIMIT):
+    data = (json.dumps(feed, ensure_ascii=False, separators=(",", ":")) + "\n").encode()
+    if len(data) > limit:
         raise ValueError("Coin list full")
     return data
 
@@ -63,6 +93,12 @@ def encode(feed):
 def merge(root, adjustments=()):
     file = root / "coins.json"
     history = root / "ledger.json"
+    designs = root / "cards.json"
+    catalog = json.loads(designs.read_bytes()) if designs.exists() else {"schema": 1, "cards": {}}
+    if catalog.get("schema") != 1 or not isinstance(catalog.get("cards"), dict):
+        raise ValueError("Unexpected card catalog")
+    cards = catalog["cards"]
+    original_cards = len(cards)
     feed = json.loads(file.read_bytes())
     ledger = json.loads(history.read_bytes()) if history.exists() else {"schema": 2, "gifts": []}
     if (feed.get("schema") != 1 or ledger.get("schema") != 2
@@ -109,6 +145,18 @@ def merge(root, adjustments=()):
     undone = {e["original"] for e in entries if e.get("kind") == "undo"}
     for item in adjustments:
         request(Path(item["id"] + ".json"), encode(item), True)
+        if item["kind"] == "everyone":
+            key = "event-" + item["id"]
+            gift = {"id": key, "target": "all", "coins": item["coins"]}
+            if key in known or key in cards:
+                if known.get(key) != gift or cards.get(key) != item["card"]:
+                    raise ValueError("Event ID has already been used")
+                continue
+            known[key] = positive[key] = gift
+            entries.append(gift)
+            credits.append(gift)
+            cards[key] = item["card"]
+            continue
         if item["id"] in known:
             if known[item["id"]] != item:
                 raise ValueError("Receipt mismatch")
@@ -123,9 +171,17 @@ def merge(root, adjustments=()):
         known[item["id"]] = item
         entries.append(item)
 
-    # Validate both complete documents before changing either in the checkout.
+    expected = {g["id"] for g in credits if g["target"] == "all" and g["id"].startswith("event-")}
+    if set(cards) != expected:
+        raise ValueError("Missing or orphaned event design")
+    for card in cards.values():
+        validate_card(card)
+    # Publish credit, receipt and design together in a single commit.
     old_data, new_data = encode(feed), encode(ledger)
-    if count:
+    card_data = encode(catalog, 4 * LIMIT)
+    if original_cards != len(cards):
+        designs.write_bytes(card_data)
+    if count or original_cards != len(cards):
         file.write_bytes(old_data)
     if not history.exists() or original_size != len(entries):
         history.write_bytes(new_data)
