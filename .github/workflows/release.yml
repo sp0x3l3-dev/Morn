@@ -37,6 +37,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
+    outputs:
+      windows_signed: ${{ steps.publisher.outputs.valid }}
     strategy:
       fail-fast: false
       matrix:
@@ -106,6 +108,7 @@ jobs:
           MORN_SPOTIFY_CLIENT_ID: ${{ vars.MORN_SPOTIFY_CLIENT_ID }}
         run: node scripts/bundle.mjs ${{ matrix.os }}
       - name: Verify Windows publisher signatures
+        id: publisher
         if: matrix.os == 'windows' && env.MORN_CERT_THUMBPRINT != ''
         shell: pwsh
         run: |
@@ -117,16 +120,60 @@ jobs:
               throw "Invalid Windows publisher signature on $($file.Name)"
             }
           }
+          'valid=true' >> $env:GITHUB_OUTPUT
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: installer-${{ matrix.os }}
           path: release-assets/
           if-no-files-found: error
+  defender:
+    name: Microsoft Defender
+    needs: build
+    runs-on: windows-11-arm
+    timeout-minutes: 15
+    outputs:
+      digest: ${{ steps.checked.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: installer-windows
+          path: release-assets
+      - name: Check Windows installers and their contents
+        shell: pwsh
+        run: ./scripts/scan-windows.ps1 -Folder release-assets
+      - name: Record the checked package hashes
+        id: checked
+        run: python scripts/windows_assets.py record
+  clamav:
+    name: ClamAV and launcher comparison
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      digest: ${{ steps.checked.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: installer-windows
+          path: release-assets
+      - name: Check Windows installers and their contents
+        env:
+          PUBLISHER_SIGNED: ${{ needs.build.outputs.windows_signed }}
+        run: bash scripts/scan-windows.sh release-assets
+      - name: Record the checked package hashes
+        id: checked
+        run: python scripts/windows_assets.py record
   upgrade:
     name: Upgrade existing Windows installation (${{ matrix.installer }})
     runs-on: windows-latest
     timeout-minutes: 10
-    needs: build
+    needs: [build, defender, clamav]
     strategy:
       fail-fast: false
       matrix:
@@ -139,11 +186,16 @@ jobs:
         with:
           name: installer-windows
           path: release-assets
+      - name: Require the same Windows files both scanners checked
+        env:
+          DEFENDER_DIGEST: ${{ needs.defender.outputs.digest }}
+          CLAM_DIGEST: ${{ needs.clamav.outputs.digest }}
+        run: python scripts/windows_assets.py verify
       - name: Check installed app, theme, instances and world files across upgrade
         run: python scripts/test-upgrade.py ${{ matrix.installer }}
   publish:
     runs-on: ubuntu-24.04
-    needs: [build, upgrade]
+    needs: [build, defender, clamav, upgrade]
     permissions:
       contents: write
     steps:
@@ -159,6 +211,11 @@ jobs:
           merge-multiple: true
           path: release-assets
       - run: npm ci --ignore-scripts
+      - name: Require the same Windows files both scanners checked
+        env:
+          DEFENDER_DIGEST: ${{ needs.defender.outputs.digest }}
+          CLAM_DIGEST: ${{ needs.clamav.outputs.digest }}
+        run: python scripts/windows_assets.py verify
       - name: Sign versioned update packages and generate checksums
         env:
           MORN_PUBLISH: ${{ github.ref_type == 'tag' || (inputs.publish_preview && github.ref == 'refs/heads/main') }}

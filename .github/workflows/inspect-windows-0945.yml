@@ -1,5 +1,6 @@
 name: Inspect published Windows preview 0.9.45
 on:
+  workflow_dispatch:
   push:
     branches: ['security/windows-package-checks']
     paths: ['.github/workflows/inspect-windows-0945.yml', 'scripts/scan-windows.ps1', 'scripts/scan-windows.sh']
@@ -40,6 +41,21 @@ jobs:
             if ($hash -ne $expected[$file]) { throw "Unexpected $file digest" }
             Write-Host "$file $hash"
           }
+      - name: Verify release controls and hold the reported digest
+        if: matrix.engine == 'ClamAV'
+        run: |
+          python3 scripts/test_windows_assets.py
+          PYTHONPATH=scripts python3 - <<'PYTEST'
+          from pathlib import Path
+          from windows_assets import fingerprint
+          try:
+              fingerprint(Path("scan"), "0.9.45")
+          except ValueError as exc:
+              if "held for vendor review" not in str(exc):
+                  raise
+          else:
+              raise SystemExit("Reported hash could be republished")
+          PYTEST
       - name: Scan verified installers with Defender
         if: matrix.engine == 'Defender'
         shell: pwsh

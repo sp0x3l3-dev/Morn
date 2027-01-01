@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 export LC_ALL=C
+[[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]] || exit 2
 root=$(realpath "${1:?Expected Windows package folder}")
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
@@ -8,8 +9,8 @@ sudo apt-get update -qq
 sudo apt-get install -y --no-install-recommends clamav clamav-freshclam msitools 7zip
 sudo systemctl stop clamav-freshclam.service
 # The command-line scanner has no running clamd service to notify.
-sed '/^NotifyClamd /d' /etc/clamav/freshclam.conf > "$tmp/freshclam.conf"
-sudo freshclam --stdout --config-file="$tmp/freshclam.conf"
+sudo sed -i '/^NotifyClamd /d' /etc/clamav/freshclam.conf
+sudo freshclam --stdout
 clamscan --version
 mkdir -p "$tmp/nsis" "$tmp/msi"
 shopt -s nullglob
@@ -37,6 +38,7 @@ mapfile -d '' -t b < <(find "$tmp/msi" -iname morn.exe -type f -print0)
 sha256sum "${a[0]}" "${b[0]}"
 python3 - "${a[0]}" "${b[0]}" <<'CHECK'
 from pathlib import Path
+import os
 import sys
 a,b = [Path(x).read_bytes() for x in sys.argv[1:]]
 print("Launcher sizes", len(a),len(b))
@@ -45,7 +47,7 @@ if a.count(tag + b"NSS") != 1 or b.count(tag + b"MSI") != 1:
     raise SystemExit("Unexpected Tauri application markers")
 if a.replace(tag + b"NSS",tag + b"MSI") == b:
     print("Both launchers match apart from the Tauri package identifier")
-elif not __import__("os").environ.get("PUBLISHER_SIGNED") == "true":
+elif os.environ.get("PUBLISHER_SIGNED") != "true":
     raise SystemExit("Unexpected differences between unsigned launcher payloads")
 else:
     print("Separate Authenticode signatures. Both packages require Windows verification.")
