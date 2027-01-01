@@ -47,6 +47,13 @@ public final class Attachments extends RenderLayer<AvatarRenderState,PlayerModel
 // All dimensions are skin pixels in the parent bone's space. Positive Y is up,
 // positive Z is behind the player. A single submission shares light and material.
 final class Locker {
+    static void hinge(PoseStack s,float x,float y,float z,float rx,float ry,float rz){
+        s.translate(x,y,z);
+        if(rx!=0)s.mulPose(Axis.XP.rotation(rx));
+        if(ry!=0)s.mulPose(Axis.YP.rotation(ry));
+        if(rz!=0)s.mulPose(Axis.ZP.rotation(rz));
+        s.translate(-x,-y,-z);
+    }
     static void wingPose(PoseStack s,AvatarRenderState state,int side){
         s.translate(5f*side/16f,state.isCrouching?3f/16f:0f,.125f);
         s.mulPose(Axis.ZP.rotation(side*state.elytraRotZ));
@@ -102,6 +109,7 @@ final class Locker {
                      Catalog.Item item){
         if(item.group().equals("Cloaks") && CapeWings.equipped(state))return;
         if(state.isFallFlying && (item.slot().equals("wings") || item.slot().equals("back")))return;
+        if(Catalog.shop(item)){OutfitRenderer.render(s,c,light,state,model,item);return;}
         var licensed=LicensedModels.item(item);
         if(item.bone().equals("suit")){
             var bones=new net.minecraft.client.model.geom.ModelPart[]{model.body,model.head,model.rightArm,model.leftArm,model.rightLeg,model.leftLeg};
@@ -144,7 +152,7 @@ final class Locker {
                 c.submitCustomGeometry(s,RenderTypes.entityCutout(Attachments.WHITE),(pose,v)->{
                     var b=new Blocks(pose,v,light);
                     for(float[] a:item.boxes()) if(a[7]==2*side)
-                        b.box(a[0]-a[3]/2,a[1]-a[4]/2,a[2]-a[5]/2,a[3],a[4],a[5],(int)a[6]);
+                        b.sculpt(item,a,a[0],a[1],a[2],a[4]);
                 });
                 s.popPose();
             }

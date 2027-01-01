@@ -609,7 +609,10 @@ mod tests {
             let mut z = ZipWriter::new(fs::File::create(&jar)?);
             z.start_file("assets/morn/locker.json", SimpleFileOptions::default())?;
             z.write_all(b"[]")?;
-            z.start_file("app/morn/client/Outfits.class", SimpleFileOptions::default())?;
+            z.start_file(
+                "app/morn/client/Outfits.class",
+                SimpleFileOptions::default(),
+            )?;
             z.finish()?;
         }
         let models = shop::models(&db, &account)?;
