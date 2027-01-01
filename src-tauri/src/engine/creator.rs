@@ -2,6 +2,8 @@
 //! Dates, price and reward size are local launcher decisions, never IPC arguments.
 use super::*;
 
+pub(super) mod gifts;
+
 pub(super) const CAPE: &str = "ff13ad04-d275-562d-9831-416b09745f2b";
 const DAILY: i64 = 10;
 const COST: i64 = 300;
@@ -13,6 +15,12 @@ pub(super) const SCHEMA: &str = "CREATE TABLE IF NOT EXISTS creator_rewards(
     last_day INTEGER NOT NULL,
     points INTEGER NOT NULL CHECK(points >= 0),
     vidavafk INTEGER NOT NULL DEFAULT 0 CHECK(vidavafk IN (0,1))
+);
+CREATE TABLE IF NOT EXISTS coin_receipts(
+    profile TEXT NOT NULL,
+    gift_id TEXT NOT NULL,
+    coins INTEGER NOT NULL CHECK(coins > 0),
+    PRIMARY KEY(profile, gift_id)
 );";
 
 fn balance(db: &Connection, profile: &str) -> Result<(i64, bool)> {

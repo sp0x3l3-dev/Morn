@@ -75,6 +75,7 @@ export type Project = {
 }
 export type CreatorBalance = {
   points: number; daily: number; cost: number; id: string; owned: boolean; credited?: boolean
+  gift?: { coins: number; newYear: number }
 }
 export type CustomCloak = { id: string; name: string; image: string }
 export type PetModel = { fps: number; parts: { name: string; light: boolean; data: string; faces: string; track: string }[] }
@@ -251,7 +252,7 @@ export function useRead<K extends keyof Queries>(
     retry: false,
     staleTime: action === "dashboard" ? 2000 : 15000,
     refetchInterval: poll && action === "liveCosmetics" ? 300_000
-      : poll && action === "dailyPoints" ? () => 86_400_000 - (Date.now() % 86_400_000) + 1000
+      : poll && action === "dailyPoints" ? () => Math.min(300_000, 86_400_000 - (Date.now() % 86_400_000) + 1000)
       : poll && action === "cloudStatus" ? 30000 : poll && action === "dashboard" ? (q) => {
       const job = (q.state.data as Dashboard | undefined)?.job
       return job && job[1].label !== "Playing" ? 1800 : 30000

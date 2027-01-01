@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "gifts": [
+    {
+      "id": "new-year-2027",
+      "target": "all",
+      "coins": 50
+    }
+  ]
+}
