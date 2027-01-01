@@ -29,13 +29,19 @@ $setup = $files | Where-Object Extension -eq '.exe' | Select-Object -First 1
 & 7z x -y "-o$unpacked" $setup.FullName
 if ($LASTEXITCODE -ne 0) { throw "Cannot inspect installer contents" }
 $files += Get-ChildItem -LiteralPath $unpacked -File -Recurse
+if (!(Test-Path -LiteralPath (Join-Path $unpacked "morn.exe") -PathType Leaf)) { throw "Missing launcher payload" }
 foreach ($file in $files) {
     $path = $file.FullName
     $hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
     $publisher = (Get-AuthenticodeSignature -LiteralPath $path).Status
     Write-Host "$($file.Name) $hash Authenticode=$publisher"
-    & $tool.FullName -Scan -ScanType 3 -File $path
-    if ($LASTEXITCODE -ne 0) { throw "Defender scan failed or detected a threat in $($file.Name)" }
+    # Microsoft's report-only custom scan includes archives and ignores
+    # exclusions on hosted build directories. It changes no protection settings.
+    $report = & $tool.FullName -Scan -ScanType 3 -File $path -DisableRemediation 2>&1
+    $code = $LASTEXITCODE
+    $report | Write-Host
+    if ($code -ne 0 -or ($report -match 'skipped|failed') -or
+        !($report -match 'found no threats')) { throw "Defender scan failed or detected a threat in $($file.Name)" }
     if ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $hash) { throw "File changed during scan" }
 }
 # A zero exit code can also indicate successful remediation.

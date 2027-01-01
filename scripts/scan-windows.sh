@@ -7,7 +7,9 @@ trap 'rm -rf -- "$tmp"' EXIT
 sudo apt-get update -qq
 sudo apt-get install -y --no-install-recommends clamav clamav-freshclam msitools 7zip
 sudo systemctl stop clamav-freshclam.service
-sudo freshclam --stdout
+# The command-line scanner has no running clamd service to notify.
+sed '/^NotifyClamd /d' /etc/clamav/freshclam.conf > "$tmp/freshclam.conf"
+sudo freshclam --stdout --config-file="$tmp/freshclam.conf"
 clamscan --version
 mkdir -p "$tmp/nsis" "$tmp/msi"
 shopt -s nullglob
@@ -15,7 +17,15 @@ exe=("$root"/Morn-*-windows-x64.exe)
 msi=("$root"/Morn-*-windows-x64.msi)
 [[ ${#exe[@]} == 1 && ${#msi[@]} == 1 ]]
 scan() {
-  clamscan --recursive --fail-if-cvd-older-than=3 --alert-exceeds-max=yes --max-scansize=500M --max-filesize=150M "$@"
+  local report count
+  count=$(find "$@" -type f | wc -l)
+  (( count > 0 ))
+  report=$(clamscan --recursive --fail-if-cvd-older-than=3 --alert-exceeds-max=yes --max-scansize=500M --max-filesize=150M "$@" 2>&1) || {
+    printf '%s\n' "$report"; return 1
+  }
+  printf '%s\n' "$report"
+  grep -Fxq "Scanned files: $count" <<< "$report"
+  grep -Fxq 'Infected files: 0' <<< "$report"
 }
 scan "$root"
 ziptool=$(command -v 7z || command -v 7zz)
@@ -30,11 +40,15 @@ from pathlib import Path
 import sys
 a,b = [Path(x).read_bytes() for x in sys.argv[1:]]
 print("Launcher sizes", len(a),len(b))
-diff = [i for i,(x,y) in enumerate(zip(a,b)) if x != y]
-print("Bytes differing in common length",len(diff))
-if diff:
-    print("First changes", [(i,a[i],b[i]) for i in diff[:15]])
-    print("Last changed position", diff[-1])
+tag = b"__TAURI_BUNDLE_TYPE_VAR_"
+if a.count(tag + b"NSS") != 1 or b.count(tag + b"MSI") != 1:
+    raise SystemExit("Unexpected Tauri application markers")
+if a.replace(tag + b"NSS",tag + b"MSI") == b:
+    print("Both launchers match apart from the Tauri package identifier")
+elif not __import__("os").environ.get("PUBLISHER_SIGNED") == "true":
+    raise SystemExit("Unexpected differences between unsigned launcher payloads")
+else:
+    print("Separate Authenticode signatures. Both packages require Windows verification.")
 CHECK
 find "$tmp" -iname '*.dll' -exec sha256sum {} +
 find "$tmp" -type f -printf '%f %s bytes\n'
