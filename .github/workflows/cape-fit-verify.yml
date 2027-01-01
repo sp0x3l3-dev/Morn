@@ -1,0 +1,33 @@
+name: Verify cape rendering interfaces
+on:
+  push:
+    branches: [morn-0941-cape-fit]
+    paths: ['.github/workflows/cape-fit-verify.yml']
+permissions:
+  contents: read
+jobs:
+  cape:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        version: ['26.1','26.3']
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Check public layer signatures and cape texture accessors
+        working-directory: companion
+        run: |
+          python3 - <<'PY'
+          import check_versions as cv, pathlib, tempfile, subprocess
+          with tempfile.TemporaryDirectory() as tmp:
+              cp=cv.classpath(pathlib.Path(tmp), "${{ matrix.version }}")
+              for name in ["client.renderer.entity.layers.CapeLayer","client.renderer.entity.state.AvatarRenderState","world.entity.player.PlayerSkin","client.renderer.entity.layers.RenderLayer","core.ClientAsset$Texture"]:
+                  x=subprocess.run(["javap","-cp",cp,"-public","net.minecraft."+name],capture_output=True, text=True)
+                  print(x.stdout, x.stderr)
+          PY
