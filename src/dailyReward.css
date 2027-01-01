@@ -1,3 +1,4 @@
+@import "./giftCards.css";
 .surface.popup.daily-reward { width: min(380px, 92vw); text-align: center }
 .daily-reward .inside { position: relative; background: radial-gradient(ellipse at 50% 12%, #ffb3401e, transparent 55%) }
 .daily-reward .daily-hero svg { margin: 0 auto 10px }

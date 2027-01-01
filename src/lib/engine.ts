@@ -1,3 +1,4 @@
+import type { CardDesign, EventGift } from "./giftCards"
 import { useEffect } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { invoke } from "@tauri-apps/api/core"
@@ -75,7 +76,7 @@ export type Project = {
 }
 export type CreatorBalance = {
   points: number; daily: number; cost: number; id: string; owned: boolean; credited?: boolean
-  gift?: { coins: number; newYear: number }
+  gift?: { coins: number; newYear: number; cards?: EventGift[] }
   removed?: number
 }
 export type CustomCloak = { id: string; name: string; image: string }
@@ -121,17 +122,17 @@ export type Fit = {
   pins?: (string|null)[]
 }
 export type CloudState = { available: boolean; enabled: boolean; phase: "unset" | "disabled" | "recovering" | "enabled"; folder?: string; snapshots: { name: string; created: number }[] }
-export type CoinMode = "give" | "remove" | "undo"
+export type CoinMode = "give" | "remove" | "undo" | "everyone"
 export type GiftChoice = { id: string; coins: number }
 export type GiftHistory = { name: string; uuid: string; choices: GiftChoice[] }
 export type Gift = {
   name: string; uuid: string; coins: number; receipt: string
-  mode: CoinMode; original: string | null
+  mode: CoinMode; original: string | null; card?: CardDesign
 }
 export type Delivery = "queued" | "uncertain" | "browser" | "published" | "waiting"
 type GiftRequest = { step: "history"; name: string }
   | ({ step: "review" } & Omit<Gift, "uuid" | "receipt">)
-  | ({ step: "send" | "browser"; confirmed: true } & Gift)
+  | ({ step: "send" | "browser"; confirmed: true; confirmEveryone?: boolean } & Gift)
   | ({ step: "status" } & Gift)
 
 type Queries = {

@@ -1,3 +1,5 @@
+import { useState } from "react"
+import { GiftCard } from "./GiftCard"
 import type { QueryClient } from "@tanstack/react-query"
 import { GiftHero } from "./GiftHero"
 import type { CreatorBalance } from "../lib/engine"
@@ -11,6 +13,24 @@ export function consumeCredit(client: QueryClient, id: string, result?: CreatorB
   return true
 }
 
+function GiftGallery({ name, gift }: { name: string; gift: NonNullable<CreatorBalance["gift"]> }) {
+  const [page, show] = useState(0)
+  const cards = gift.cards ?? []
+  const ordinary = gift.coins - cards.reduce((sum, entry) => sum + entry.coins, 0)
+  const total = cards.length + Number(ordinary > 0)
+  const index = Math.min(page, total - 1)
+  const current = cards[index]
+  return <>
+    {current ? <GiftCard key={index} name={name} gift={current}/> :
+      <GiftHero name={name} gift={{ coins: ordinary, newYear: gift.newYear }}/>}
+    {total > 1 && <div className="row card-navigation">
+      <button className="soft" disabled={index === 0} onClick={()=>show(index-1)}>Previous</button>
+      <span className="grow">Gift {index+1} of {total}</span>
+      <button className="soft" disabled={index+1 === total} onClick={()=>show(index+1)}>Next</button>
+    </div>}
+  </>
+}
+
 export function RewardSummary({ name, balance }: { name: string; balance: CreatorBalance }) {
   const { points, cost, owned, daily } = balance
   const remaining = Math.max(0, cost - points)
@@ -18,7 +38,7 @@ export function RewardSummary({ name, balance }: { name: string; balance: Creato
     {balance.removed && !balance.credited && !balance.gift ? <div className="daily-hero">
       <h2 id="daily-title">Balance updated</h2>
       <p>Morn’s owner adjusted {name}’s coin balance.</p>
-    </div> : balance.gift ? <GiftHero name={name} gift={balance.gift}/> : <div className="daily-hero">
+    </div> : balance.gift ? <GiftGallery name={name} gift={balance.gift}/> : <div className="daily-hero">
       <svg viewBox="0 0 112 80" width="112" height="80" aria-hidden="true">
         <g fill="var(--sun)">
           <path d="M11 17h3v5h5v3h-5v5h-3v-5H6v-3h5zM96 47h3v5h5v3h-5v5h-3v-5h-5v-3h5z"/>

@@ -1,0 +1,99 @@
+/* Both the sender and recipient use this exact card. */
+.event-card {
+  --card-shade: color-mix(in srgb, var(--card-accent), #441947 56%);
+  --card-light: color-mix(in srgb, var(--card-accent), white 37%);
+  --card-ground: color-mix(in srgb, var(--card-bg), #070517 45%);
+  color: white;
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse at 50% 30%, color-mix(in srgb,var(--card-accent) 23%,transparent),transparent 64%),
+    linear-gradient(var(--card-ground),color-mix(in srgb,var(--card-bg),#070517 80%));
+  overflow: hidden;
+  isolation: isolate;
+  position: relative;
+  padding: 20px 16px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+  border: 1px solid #ffffff27;
+}
+.event-card[data-border="neon"] {
+  border-color: var(--card-accent);
+  box-shadow: inset 0 0 22px color-mix(in srgb,var(--card-accent) 23%,transparent);
+}
+.event-card[data-border="double"] { outline: 2px solid var(--card-accent); outline-offset: -7px }
+.event-card[data-border="ticket"] { border: 2px dashed var(--card-accent); border-radius: 5px }
+.event-by { text-transform: uppercase; letter-spacing: 2px; font-weight: 750; color: var(--card-light); font-size: 10px }
+.event-stage { height: clamp(90px,18vh,128px); display:grid; place-items:center; position: relative; margin: 2px -14px }
+.event-stage .card-art { height: 75%; position:absolute; filter: drop-shadow(0 7px 2px #09021b66) drop-shadow(0 0 15px #ffda8d25) }
+.event-sky { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; pointer-events:none }
+.event-burst { transform-box: fill-box; transform-origin: center }
+.event-sky .fleck { display:block; position:absolute; height: 8px; width: 4px; background: var(--card-accent); border-radius: 1px }
+.event-sky .fleck:nth-child(3n) { background:#fe79ae }
+.event-sky .fleck:nth-child(3n+1) { background:#69eee9 }
+.event-sky .fleck.snow { width: 5px; height:5px; border-radius: 50%; background: #fff }
+.event-sky .fleck.stars { height:9px; width:9px; clip-path:polygon(50% 0,61% 38%,100% 50%,61% 62%,50% 100%,39% 62%,0 50%,39% 38%); background: var(--card-light) }
+.event-sky .fleck.coins { width:10px; height:10px; background:#ffa52d; border: 2px solid #ffe381; border-radius:50%; box-shadow:0 2px #c27033 }
+.event-sky .fleck:nth-child(even) { scale:.65; opacity:.72 }
+.accounts-body .event-card h2, .gift-receipt .inside .event-card h2 {
+  font-size:clamp(20px,3.3vw,26px); margin: 2px 0; color:#fff; font-weight: 800;
+  line-height:1.18; letter-spacing:-.65px; text-wrap: balance;
+}
+.event-card[data-font="arcade"] h2 { font-family:Consolas,monospace; text-transform:uppercase; text-shadow: 2px 2px var(--card-shade); letter-spacing: .5px }
+.event-card[data-font="classic"] h2 { font-family:Georgia,serif; font-style:italic; font-weight:600; font-size:27px }
+.event-card strong { display:block; margin-top:6px; font-size:clamp(23px,4vw,32px); letter-spacing:-1px; color:var(--card-light); line-height:1.2 }
+.accounts-body .event-card p, .daily-reward .inside .event-card p { color:#f5efff; font-size:13px; margin:6px 0 0; line-height:1.45; white-space:pre-wrap }
+.gift-receipt .event-card { margin: -8px -8px 0 }
+.gift-receipt .inside:has(.event-card) .dismiss { background:#191027d9 }
+.owner-coins form > .event-card { margin-top:14px }
+.accounts-dialog:has(.broadcast-designer) { width:min(800px,94vw); max-height:min(90vh,840px) }
+.accounts-dialog:has(.broadcast-designer) .accounts-body { padding-top:18px }
+.broadcast-designer { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:20px; margin:14px 0 0; min-width:0; border:0; padding:0 }
+.design-preview,.design-fields { min-width:0 }
+.design-preview > .design-tools { margin: 0 0 12px }
+.design-fields .design-tools, .design-preview .design-tools { display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:13px }
+.design-tabs { margin: 14px 0 10px; background:var(--base); padding:4px; border-radius:12px }
+.design-tabs .account-small { flex:1; background:transparent; color:var(--muted); padding:7px 4px }
+.design-tabs .account-small[aria-pressed=true] { background:var(--tint); color:var(--active) }
+.design-fields .account-small { display:inline-flex; align-items:center; gap:6px }
+.design-pair { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px }
+.design-fields label { margin: 9px 0 0; min-width:0 }
+.design-fields .design-pair:first-child label { margin: 0 }
+.design-fields :is(input,select,textarea) { height:37px; display:block; margin-top:4px; font:inherit; font-weight:500 }
+.design-fields textarea { width:100%; resize:vertical; height:60px; padding:8px 10px; color:var(--ink); background:var(--base); border:1px solid var(--line); border-radius:9px; user-select:text }
+.design-fields .tint-picker { display:flex; align-items:center; justify-content:space-between; gap:5px }
+.design-fields input[type="color"] { height:30px; width:42px; padding:2px; cursor:pointer }
+.art-picker,.palette-picker { display:grid; gap:5px; margin-top:10px }
+.art-picker { grid-template-columns: repeat(8, minmax(0,1fr)); --card-accent:#ffd166; --card-shade:#a55438 }
+.palette-picker { grid-template-columns:repeat(12,minmax(0,1fr)) }
+.art-picker button,.palette-picker button { background:#24192e; border:1px solid #ffffff28; border-radius:7px; aspect-ratio:1; padding:2px; min-width:0 }
+.art-picker button[aria-pressed=true],.palette-picker button[aria-pressed=true] { outline:2px solid var(--active); outline-offset:1px }
+.art-picker .card-art { width:100% }
+.accounts-body .everyone-confirm { display:flex; gap:10px; align-items:center; cursor:pointer; padding:12px; background:var(--tint); border-radius:10px }
+.accounts-body .everyone-confirm input { width:18px; height:18px; accent-color:var(--accent); flex:none }
+.owner-coins .coin-actions { display:grid; grid-template-columns:1fr 1fr }
+.accounts-dialog:has(.broadcast-designer) .coin-actions { grid-template-columns: repeat(4, 1fr) }
+@media (max-width:680px) {
+  .broadcast-designer { grid-template-columns:minmax(0,1fr); gap:8px }
+  .accounts-dialog:has(.broadcast-designer) .coin-actions { grid-template-columns:1fr 1fr }
+  .palette-picker { grid-template-columns: repeat(6,1fr) }
+  .art-picker { grid-template-columns: repeat(4,1fr) }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-reduced="true"]) :is(.owner-coins, .gift-receipt[open]) .event-card {
+    &[data-motion="pop"] .card-art { animation:event-pop var(--card-time) both }
+    &[data-motion="bounce"] .card-art { animation:event-bounce var(--card-time) both }
+    &[data-motion="float"] .card-art { animation:event-float var(--card-time) ease-in-out 2 }
+    &[data-motion="spin"] .card-art { animation:event-spin var(--card-time) both }
+    & .event-burst { animation:event-burst var(--card-time) ease-out both }
+    & .fleck { animation:event-fall calc(var(--card-time) * 1.5) ease-out both }
+    & .fleck.stars { animation-name:event-spark }
+  }
+}
+@keyframes event-pop { from { transform:scale(.18); opacity:0 } 48% { transform:scale(1.15) } 70% { transform:scale(.94) } to { transform:scale(1); opacity:1 } }
+@keyframes event-float { 50% {transform:translateY(-10px) rotate(4deg)} }
+@keyframes event-spin { from { transform:perspective(250px) rotateY(-360deg) scale(.55) } to { transform:perspective(250px) rotateY(0) scale(1) } }
+@keyframes event-bounce { from { transform:translateY(-34px) } 35%,65%,85% { transform:translateY(5px) scale(1.05,.92) } 50% {transform:translateY(-16px)} 75% {transform:translateY(-6px)} }
+@keyframes event-burst { from { opacity:0;transform:scale(.06) } 45% { opacity:1; transform:scale(1.15) } to { opacity:.72;transform:scale(1) } }
+@keyframes event-fall { from { opacity:0;transform:translate(-12px,-120px) rotate(-125deg) } 35% {opacity:1} to {transform:none} }
+@keyframes event-spark { 0% {transform:scale(.2)} 33% {transform:scale(1.3)} 68% { transform:scale(.6) } }

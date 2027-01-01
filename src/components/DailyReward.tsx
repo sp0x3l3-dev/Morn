@@ -34,8 +34,9 @@ function Receipt({ account, name, signingIn }: { account: string; name: string; 
       if (!old) return data
       const coins = (old.gift?.coins ?? 0) + (data.gift?.coins ?? 0)
       const newYear = (old.gift?.newYear ?? 0) + (data.gift?.newYear ?? 0)
+      const cards = [...(old.gift?.cards ?? []), ...(data.gift?.cards ?? [])]
       const removed = (old.removed ?? 0) + (data.removed ?? 0)
-      return { ...data, removed, credited: !!(old.credited || data.credited), ...(coins ? { gift: { coins, newYear } } : {}) }
+      return { ...data, removed, credited: !!(old.credited || data.credited), ...(coins ? { gift: { coins, newYear, cards } } : {}) }
     })
   }, [client, account, data])
 

@@ -1,3 +1,6 @@
+import { cardOptions, newYear, templates, validCard } from "./giftCards"
+import { GiftDesigner } from "../components/GiftDesigner"
+import { GiftCard } from "../components/GiftCard"
 import type { CreatorBalance } from "./engine"
 import { QueryClient } from "@tanstack/react-query"
 import { renderToStaticMarkup } from "react-dom/server"
@@ -76,4 +79,45 @@ it("shows the actual deduction once without announcing a gift or a new daily cre
   expect(both).toContain("−8 coins")
   expect(both).toContain("+10 coins")
   client.clear()
+})
+
+it("previews the same local artwork that recipients see and safely substitutes their name", () => {
+  for (const design of Object.values(templates)) {
+    expect(validCard(design)).toBe(true)
+    const gift = { coins: 80, design }
+    const preview = renderToStaticMarkup(<GiftCard gift={gift} name="Alex" preview/>)
+    const received = renderToStaticMarkup(<GiftCard gift={gift} name="Alex"/>)
+    expect(preview).toEqual(received.replace(' id="daily-title"', ""))
+    expect(received).toContain("+80 coins")
+    expect(received).not.toContain("{player}")
+    expect(received).not.toContain("https://")
+  }
+  const html = renderToStaticMarkup(<GiftCard name="Alex" gift={{ coins:1, design:{
+    ...newYear, title:"Hello {player}", message:"<script>Text</script>"
+  }}}/>)
+  expect(html).toContain("Hello Alex")
+  expect(html).toContain("+1 coin")
+  expect(html).toContain("&lt;script&gt;")
+  expect(html).not.toContain("<script>")
+  expect(validCard({...newYear,title:"   "})).toBe(false)
+  expect(validCard({...newYear,accent:"url(https://example.com)"})).toBe(false)
+})
+
+it("keeps separate cards and ordinary rewards when offline credits arrive together", () => {
+  const gift = { coins: 101, newYear: 50, cards: [
+    { design:newYear, coins:25 }, { design:{...newYear,title:"Welcome"}, coins:26 },
+  ] }
+  const html = renderToStaticMarkup(<RewardSummary name="Nova" balance={{...reward, gift}}/>)
+  expect(html).toContain("Welcome to 2027, Nova!")
+  expect(html).toContain("+25 coins")
+  expect(html).toContain("Gift 1 of 3")
+  expect(html).not.toContain("+101 coins")
+  const designer = renderToStaticMarkup(<GiftDesigner design={newYear} disabled={false} amount="50"
+    change={()=>undefined} setAmount={()=>undefined}/>)
+  expect(designer).toContain("Live preview")
+  expect(designer).toContain("Coins per player")
+  expect(designer).not.toContain("Send to everyone")
+  for (const art of cardOptions.art) {
+    expect(renderToStaticMarkup(<GiftCard name="Alex" gift={{coins:5,design:{...newYear, art}}}/>)).toContain("card-art")
+  }
 })

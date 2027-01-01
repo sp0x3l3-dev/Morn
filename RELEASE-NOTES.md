@@ -1,3 +1,9 @@
+## Morn 0.9.44 Preview - January 1, 2027
+
+- The owner can now use **Accounts → Give everyone** to create a gift for every player. Review the per-player amount and preview the card before confirming.
+- Choose from nine templates, twelve colour palettes and eight illustrations. Customise the greeting, colours, particles, motion, lettering and frame. Each player can see their own name in the message.
+- Catch up on multiple gifts in one place, including gifts published while you were offline. Each receipt applies once per profile on this device. Reduced motion is supported.
+
 ## Morn 0.9.43 Preview - January 1, 2027
 
 - The signed-in owner can now open **Accounts → Remove coins** or **Undo gift**. Both show the player and amount before confirmation.
