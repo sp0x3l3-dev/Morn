@@ -317,7 +317,13 @@ mod tests {
                     .by_name(&format!("app/morn/hooks/{name}.class"))
                     .is_err());
             }
-            for name in ["SkinMixin", "WingsMixin", "LandscapeMixin", "SkyMixin"] {
+            for name in [
+                "SkinMixin",
+                "WingsMixin",
+                "CapeMixin",
+                "LandscapeMixin",
+                "SkyMixin",
+            ] {
                 assert!(hooks.iter().any(|hook| hook == name), "{version} {name}");
             }
         }

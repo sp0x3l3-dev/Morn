@@ -115,7 +115,7 @@ fn parse(bytes: &[u8]) -> Result<Catalog> {
         let raw = STANDARD.decode(item.image)?;
         if let Some(model) = item.model {
             model.validate()?;
-            let (thumb, _) = decode_image(&raw, true)?;
+            let (thumb, _) = decode_image(&raw, ImageUse::Icon)?;
             catalog.pets.push(Pet {
                 id: item.id,
                 name: item.name,

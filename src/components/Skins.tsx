@@ -321,7 +321,7 @@ function Wardrobe({ player }: { player: Player | undefined }) {
         </> : panel==="cloaks"?<section className="box stack">
           <div className="row"><h3 className="grow">My custom cloaks</h3><small>{imported} / 16 imports</small></div>
           {!player?<button className="primary" onClick={()=>open("account")}>Sign in to import cloaks</button>:<>
-            <p>Import a Cape Studio .morncloak file or an 80×128 PNG. Your designs belong to this Minecraft profile.</p>
+            <p>Import a Cape Studio .morncloak file, an 80×128 or 160×256 print, or a 352×272 cape PNG. Your designs belong to this Minecraft profile.</p>
             <label>Cloak name (optional)<input value={cloakName} maxLength={48} onChange={e=>setCloakName(e.target.value)} placeholder="Use name from file"/></label>
             <button className="primary" disabled={busy||!!dashboard?.job||imported>=16} onClick={async()=>{
               wait(true)
