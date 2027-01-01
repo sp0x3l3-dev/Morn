@@ -8,6 +8,8 @@ struct Record {
     instance: Instance,
     archived: bool,
     companion: bool,
+    #[serde(default)]
+    companion_disabled: bool,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -218,7 +220,8 @@ fn valid_archive_name(name: &str) -> bool {
 }
 
 fn records(c: &Context) -> Result<Vec<Record>> {
-    let companions = companion::enabled(&c.db)?;
+    let companions = companion::configured(&c.db, "1")?;
+    let disabled = companion::configured(&c.db, "0")?;
     let mut stmt = c.db.prepare(
         "SELECT id,body,EXISTS(SELECT 1 FROM archived_instances a WHERE a.id=i.id) FROM instances i",
     )?;
@@ -240,6 +243,7 @@ fn records(c: &Context) -> Result<Vec<Record>> {
             instance,
             archived,
             companion: companions.contains(&id),
+            companion_disabled: disabled.contains(&id),
         });
     }
     Ok(result)
@@ -503,10 +507,11 @@ fn restore(c: &Context, folder: &Path, account: &str, file: &str) -> Result<Valu
             if record.archived {
                 tx.execute("INSERT INTO archived_instances VALUES(?1)", [&i.id])?;
             }
-            if record.companion {
+            if record.companion || record.companion_disabled {
+                let value = if record.companion_disabled { "0" } else { "1" };
                 tx.execute(
-                    "INSERT OR REPLACE INTO settings(key,value) VALUES(?1,'1')",
-                    [format!("morn-companion:{}", i.id)],
+                    "INSERT OR REPLACE INTO settings(key,value) VALUES(?1,?2)",
+                    params![format!("morn-companion:{}", i.id), value],
                 )?;
             }
         }
@@ -831,6 +836,7 @@ mod tests {
                     },
                     archived,
                     companion: !archived,
+                    companion_disabled: archived,
                 });
             }
             zip.start_file("manifest.json", SimpleFileOptions::default())?;
@@ -850,6 +856,7 @@ mod tests {
         assert_eq!(manifest.instances.len(), 2);
         assert!(manifest.instances[1].archived);
         assert!(manifest.instances[0].companion);
+        assert!(manifest.instances[1].companion_disabled);
         assert_eq!(manifest.instances[0].instance.ram, 4096);
         assert!(read_manifest(&mut zip, "wrong-account").is_err());
         let restored = tempfile::tempdir()?;

@@ -466,7 +466,13 @@ fn patch_jar(
     Ok(())
 }
 
-pub(super) fn stage(c: &Context, account: &str, temp: &Path, vm: &mut Vec<String>) -> Result<()> {
+pub(super) fn stage(
+    c: &Context,
+    account: &str,
+    temp: &Path,
+    vm: &mut Vec<String>,
+    manual: bool,
+) -> Result<()> {
     let path = temp.join("morn-companion.jar");
     if !path.is_file() {
         return Ok(());
@@ -478,6 +484,10 @@ pub(super) fn stage(c: &Context, account: &str, temp: &Path, vm: &mut Vec<String
     );
     let dir = folder(&c.app.path().app_local_data_dir()?, account)?;
     let mut list = load(&dir)?;
+    if !manual {
+        let equipped = selected(&dir)?;
+        list.retain(|item| Some(&item.id) == equipped.as_ref());
+    }
     append_reward(&mut list, &c.db, account)?;
     let mut catalog = live::cached(c);
     let outfits = shop::models(&c.db, account)?;

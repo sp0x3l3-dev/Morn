@@ -3,10 +3,10 @@ use std::io::Write;
 
 const API: &str = "P7dR8mSH";
 
-pub(super) fn enabled(db: &Connection) -> Result<Vec<String>> {
+pub(super) fn configured(db: &Connection, value: &str) -> Result<Vec<String>> {
     let mut query =
-        db.prepare("SELECT key FROM settings WHERE key GLOB 'morn-companion:*' AND value='1'")?;
-    let rows = query.query_map([], |row| row.get::<_, String>(0))?;
+        db.prepare("SELECT key FROM settings WHERE key GLOB 'morn-companion:*' AND value=?1")?;
+    let rows = query.query_map([value], |row| row.get::<_, String>(0))?;
     Ok(rows
         .collect::<rusqlite::Result<Vec<_>>>()?
         .into_iter()
@@ -127,7 +127,7 @@ fn wardrobe(db: &Connection) -> Result<Vec<u8>> {
     Ok(serde_json::to_vec(&output)?)
 }
 
-fn stage(db: &Connection, version: &str, temp: &Path, vm: &mut Vec<String>) -> Result<()> {
+fn stage(db: Option<&Connection>, version: &str, temp: &Path, vm: &mut Vec<String>) -> Result<()> {
     use base64::{engine::general_purpose::STANDARD, Engine};
     let jar = temp.join("morn-companion.jar");
     let skins = temp.join("morn-skins.json");
@@ -184,7 +184,12 @@ fn stage(db: &Connection, version: &str, temp: &Path, vm: &mut Vec<String>) -> R
     };
     let bytes = STANDARD.decode(encoded.split_whitespace().collect::<String>())?;
     fs::write(&jar, bytes)?;
-    fs::write(&skins, wardrobe(db)?)?;
+    // The full saved skin collection is only shared after explicit setup.
+    if let Some(db) = db {
+        fs::write(&skins, wardrobe(db)?)?;
+    } else {
+        fs::write(&skins, b"[]")?;
+    }
     if let Some(value) = vm
         .iter_mut()
         .rev()
@@ -201,18 +206,72 @@ fn stage(db: &Connection, version: &str, temp: &Path, vm: &mut Vec<String>) -> R
     Ok(())
 }
 
-pub(super) fn prepare_companion(
+pub(super) fn check(i: &Instance, game: &Path) -> Result<()> {
+    ensure!(supported(i), "Choose a supported Fabric instance.");
+    compatible(&i.version, &components(game)?)
+}
+
+// Called after the active Minecraft account has been verified for online Play.
+// Missing preference means automatic. Never install a mod or replace a dependency here.
+fn prepare_companion(
     db: &Connection,
     i: &Instance,
     game: &Path,
     temp: &Path,
     vm: &mut Vec<String>,
-) -> Result<()> {
-    if !supported(i) || !enabled(db)?.contains(&i.id) {
-        return Ok(());
+) -> Result<Option<bool>> {
+    if !supported(i) {
+        return Ok(None);
     }
-    compatible(&i.version, &components(game)?)?;
-    stage(db, &i.version, temp, vm)
+    let preference: Option<String> = db
+        .query_row(
+            "SELECT value FROM settings WHERE key=?1",
+            [format!("morn-companion:{}", i.id)],
+            |row| row.get(0),
+        )
+        .optional()?;
+    let manual = match preference.as_deref() {
+        Some("1") => true,
+        Some(_) => return Ok(None),
+        None => false,
+    };
+    if manual {
+        check(i, game)?;
+    } else if vm.iter().any(|s| {
+        s.starts_with("-Dfabric.addMods=")
+            || s.starts_with("-Dmorn.wardrobe=")
+            || s.starts_with("-Dmorn.customCloakSelection=")
+    }) || check(i, game).is_err()
+    {
+        return Ok(None);
+    }
+    if let Err(error) = stage(manual.then_some(db), &i.version, temp, vm) {
+        if manual {
+            return Err(error);
+        }
+        return Ok(None);
+    }
+    Ok(Some(manual))
+}
+
+pub(super) fn launch(
+    c: &Context,
+    i: &Instance,
+    account: &str,
+    game: &Path,
+    temp: &Path,
+    vm: &mut Vec<String>,
+) -> Result<()> {
+    let mut staged = vm.clone();
+    let Some(manual) = prepare_companion(&c.db, i, game, temp, &mut staged)? else {
+        return Ok(());
+    };
+    match cloaks::stage(c, account, temp, &mut staged, manual) {
+        Ok(()) => *vm = staged,
+        Err(e) if manual => return Err(e),
+        Err(_) => {} // A damaged local collection must not break automatic launches.
+    }
+    Ok(())
 }
 
 fn install_project(c: &Context, i: &mut Instance, project: &str) -> Result<()> {
@@ -228,7 +287,10 @@ fn install_project(c: &Context, i: &mut Instance, project: &str) -> Result<()> {
 pub fn install(c: &Context, i: &mut Instance, args: &Value) -> Result<Value> {
     let key = format!("morn-companion:{}", i.id);
     if args["disable"] == true {
-        c.db.execute("DELETE FROM settings WHERE key=?1", [key])?;
+        c.db.execute(
+            "INSERT OR REPLACE INTO settings(key,value) VALUES (?1,'0')",
+            [key],
+        )?;
         return Ok(json!(0));
     }
     ensure!(
@@ -262,6 +324,48 @@ mod tests {
     use super::*;
 
     #[test]
+    fn automatic_companion_requires_compatible_mods_and_respects_off() -> Result<()> {
+        let db = Connection::open_in_memory()?;
+        db.execute_batch("CREATE TABLE settings(key TEXT PRIMARY KEY,value TEXT);")?;
+        let i = Instance {
+            id: "auto".into(),
+            loader: "Fabric".into(),
+            loader_version: "0.20.1".into(),
+            version: "26.3".into(),
+            ..Default::default()
+        };
+        let temp = tempfile::tempdir()?;
+        let dir = temp.path();
+        let mods = dir.join("mods");
+        fs::create_dir(&mods)?;
+        let jar = |name: &str, id: &str, version: &str| -> Result<()> {
+            let mut zip = zip::ZipWriter::new(fs::File::create(mods.join(name))?);
+            zip.start_file("fabric.mod.json", zip::write::SimpleFileOptions::default())?;
+            serde_json::to_writer(&mut zip, &json!({"id":id,"version":version}))?;
+            zip.finish()?;
+            Ok(())
+        };
+        let mut vm = vec![];
+        let prepare = |vm: &mut Vec<String>| prepare_companion(&db, &i, dir, dir, vm);
+        assert_eq!(prepare(&mut vm)?, None);
+        jar("api.jar", "fabric-api", "0.161.2+26.2")?;
+        assert_eq!(prepare(&mut vm)?, None);
+        jar("api.jar", "fabric-api", "0.170.0+26.3")?;
+        jar("renamed.jar", "morn_companion", "1")?;
+        assert_eq!(prepare(&mut vm)?, None);
+        fs::remove_file(mods.join("renamed.jar"))?;
+        assert_eq!(prepare(&mut vec!["-Dfabric.addMods=x".into()])?, None);
+        assert!(vm.is_empty());
+        assert_eq!(prepare(&mut vm)?, Some(false));
+        assert_eq!(vm.len(), 2);
+        assert_eq!(fs::read(dir.join("morn-skins.json"))?, b"[]");
+        db.execute("INSERT INTO settings VALUES('morn-companion:auto','0')", [])?;
+        assert_eq!(configured(&db, "0")?, vec!["auto"]);
+        assert_eq!(prepare(&mut vec![])?, None);
+        Ok(())
+    }
+
+    #[test]
     fn only_fabric_api_is_required() {
         let mut mods =
             std::collections::HashMap::from([("fabric-api".into(), "0.170.0+26.3".into())]);
@@ -288,7 +392,7 @@ mod tests {
         let db = Connection::open_in_memory()?;
         db.execute_batch("CREATE TABLE skins(id TEXT PRIMARY KEY,body TEXT);")?;
         let temp = tempfile::tempdir()?;
-        stage(&db, "26.2", temp.path(), &mut vec![])?;
+        stage(Some(&db), "26.2", temp.path(), &mut vec![])?;
         let mut jar =
             zip::ZipArchive::new(fs::File::open(temp.path().join("morn-companion.jar"))?)?;
         let meta: Value = serde_json::from_reader(jar.by_name("fabric.mod.json")?)?;
@@ -304,7 +408,7 @@ mod tests {
         db.execute_batch("CREATE TABLE skins(id TEXT PRIMARY KEY,body TEXT);")?;
         let temp = tempfile::tempdir()?;
         for version in ["1.21.11", "26.1", "26.1.1", "26.1.2", "26.2", "26.3"] {
-            stage(&db, version, temp.path(), &mut vec![])?;
+            stage(Some(&db), version, temp.path(), &mut vec![])?;
             let mut jar =
                 zip::ZipArchive::new(fs::File::open(temp.path().join("morn-companion.jar"))?)?;
             let config: Value = serde_json::from_reader(jar.by_name("morn.mixins.json")?)?;
@@ -347,7 +451,7 @@ mod tests {
                 std::collections::HashMap::from([("fabric-api".into(), "0.155.5+26.1.2".into())]);
             assert!(compatible(version, &mods).is_ok());
             assert!(compatible("26.2", &mods).is_err());
-            stage(&db, version, temp.path(), &mut vec![])?;
+            stage(Some(&db), version, temp.path(), &mut vec![])?;
             let mut jar =
                 zip::ZipArchive::new(fs::File::open(temp.path().join("morn-companion.jar"))?)?;
             let meta: Value = serde_json::from_reader(jar.by_name("fabric.mod.json")?)?;
@@ -379,7 +483,7 @@ mod tests {
         let db = Connection::open_in_memory()?;
         db.execute_batch("CREATE TABLE skins(id TEXT PRIMARY KEY,body TEXT);")?;
         let temp = tempfile::tempdir()?;
-        stage(&db, "1.21.11", temp.path(), &mut vec![])?;
+        stage(Some(&db), "1.21.11", temp.path(), &mut vec![])?;
         let mut jar =
             zip::ZipArchive::new(fs::File::open(temp.path().join("morn-companion.jar"))?)?;
         let meta: Value = serde_json::from_reader(jar.by_name("fabric.mod.json")?)?;
@@ -391,7 +495,7 @@ mod tests {
     }
 
     #[test]
-    fn companion_runs_only_for_opted_in_supported_games() -> Result<()> {
+    fn explicit_setup_and_unsupported_games_keep_their_existing_behavior() -> Result<()> {
         let db = Connection::open_in_memory()?;
         db.execute_batch(
             "CREATE TABLE settings(key TEXT PRIMARY KEY,value TEXT);
@@ -419,7 +523,7 @@ mod tests {
         i.loader = "Fabric".into();
         assert!(prepare_companion(&db, &i, dir, dir, &mut vm).is_err());
         let mut vm = vec!["-Dfabric.addMods=another.jar".to_string()];
-        stage(&db, "26.3", dir, &mut vm)?;
+        stage(Some(&db), "26.3", dir, &mut vm)?;
         assert!(vm[0].starts_with("-Dfabric.addMods=another.jar"));
         assert!(vm[0].ends_with("morn-companion.jar"));
         assert_eq!(vm.len(), 2);

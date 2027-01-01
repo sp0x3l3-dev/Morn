@@ -81,3 +81,10 @@ export function supportsCompanion(instance: Instance | undefined): boolean {
   }
   return true
 }
+
+export function companionMode(instance: Instance | undefined, signedIn: boolean,
+    settings?: {companions?: string[]; companionDisabled?: string[]}) {
+  if (!instance || !settings || settings.companionDisabled?.includes(instance.id)) return "off"
+  if (settings.companions?.includes(instance.id)) return "manual"
+  return signedIn && supportsCompanion(instance) ? "automatic" : "off"
+}

@@ -1,6 +1,6 @@
 import { chooseItem, closet, emptyFit, displayedGear, equipItem, ownsBanner, ownsItem } from "../lib/locker"
 import { useEffect, useMemo, useState } from "react"
-import { supportsCompanion } from "../lib/home"
+import { companionMode, supportsCompanion } from "../lib/home"
 import { Check, Plus, RefreshCw, Search, X } from "lucide-react"
 import { authCall, describeError, useAccounts, type Player } from "../lib/auth"
 import { useUi } from "../lib/store"
@@ -95,7 +95,8 @@ function Wardrobe({ player }: { player: Player | undefined }) {
   const [instance,target]=useState(selectedId)
   const item=targets.find(i=>i.id===instance)??targets.find(supportsCompanion)??targets[0]
   const eligible=supportsCompanion(item)
-  const enabled=!!item&&!!dashboard?.companions?.includes(item.id)
+  const mode=companionMode(item,!!player,dashboard)
+  const enabled=mode!=="off"
   const locker=useRead("locker",item?.id??"",{},eligible&&studio)
   const profile = player?.profile
   const account = profile?.id ?? ""
@@ -373,7 +374,7 @@ function Wardrobe({ player }: { player: Player | undefined }) {
             </div>}
             <small>Works in supported Fabric versions with Morn Companion. Your imported cloaks also appear in Minecraft’s Morn Locker → Cloaks. Stored privately on this device; other players do not see them.</small>
           </>}
-        </section>:panel==="game"?<GameAppearance key={item?.id} instance={item?.id} name={item?.name} enabled={enabled} eligible={eligible}/> : studio ?
+        </section>:panel==="game"?<GameAppearance key={item?.id} instance={item?.id} name={item?.name} enabled={enabled} automatic={mode==="automatic"} eligible={eligible}/> : studio ?
           <Cosmetics key={item?.id} extras={extras} owner={owner} fit={{...fit,gear:wornGear}} chosen={chosen} choose={inspect}
            save={()=>void save(equipItem(fit,chosen,owner))} blocked={busy||blocked} enabled={enabled&&eligible}/> : <>
         {profile && <section className="box stack">

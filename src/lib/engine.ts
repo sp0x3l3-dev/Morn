@@ -41,6 +41,7 @@ export type Dashboard = {
   queue: [string, string][]
   job: [string, Metrics] | null
   companions?: string[]
+  companionDisabled?: string[]
   launcherVersion: string
   updater: boolean
   discordConfigured: boolean
@@ -143,6 +144,7 @@ type Queries = {
   dailyPoints: [Empty, CreatorBalance]
   liveCosmetics: [Empty, { items: LiveItem[]; offline: boolean; outfits: Outfit[] }]
   customCloaks: [Empty, CloakCollection]
+  companionStatus: [Empty, boolean]
   locker: [Empty, Fit]
   activity: [Empty, { enabled: boolean; sessions: import("./activity").Session[] }]
   graphics: [Empty, GraphicsPlan]

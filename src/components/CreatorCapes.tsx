@@ -79,7 +79,7 @@ export function CreatorCapes({ signedIn, rewards, equipped, catEquipped, toggleC
           {catEquipped ? "Unequip cat" : <><Check size={16}/>Equip cat</>}
         </button>
       </div>}
-      <small>Coins and unlocks stay on this device for this profile. Enable Morn Companion under In game to wear either item on your next launch. Players using Morn can see them in shared Morn LAN worlds and on servers with Morn Presence.</small>
+      <small>Coins and unlocks stay on this device for this profile. Companion loads automatically on compatible Fabric launches. Check In game for setup. Players using Morn can see them in shared Morn LAN worlds and on servers with Morn Presence.</small>
     </>}
   </section>
 }

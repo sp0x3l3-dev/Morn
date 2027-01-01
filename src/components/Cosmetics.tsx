@@ -114,7 +114,7 @@ export function Cosmetics({fit,owner,chosen,choose,save,blocked,enabled,extras}:
         {chosen===bannerIndex&&<small>Owner banner · Glowing crown on lavender fabric. Unequip to restore your previous back item.</small>}
         <button className="primary" disabled={blocked} onClick={save}>{wearing?"Unequip":"Equip"}</button>
       </div>:<small>Pick an item to try it on. Drag the model to rotate.</small>}
-      <small>{selected?"Saved to this profile. Morn Companion loads it next time you start Minecraft.":enabled?"Local to this instance. The companion loads changes at launch.":"Enable Morn Companion under In game to wear these items in supported Fabric versions."}</small>
+      <small>{selected?"Saved to this profile. Morn Companion loads it next time you start Minecraft.":enabled?"Local to this instance. Companion loads changes on compatible launches. Check In game for setup.":"Enable Morn Companion under In game to wear these items in supported Fabric versions."}</small>
     </section>
   </div>
 }
