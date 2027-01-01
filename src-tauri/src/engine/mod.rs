@@ -466,7 +466,7 @@ impl Context {
             .as_ref()
             .map(|j| (j.key.clone(), j.metrics.lock().unwrap().clone()));
         Ok(
-            json!({"instances":entries,"companions":companion::enabled(&self.db)?,"archived":library::archived(&self.db)?,"settings":self.config,"root":self.root,"history":history,"queue":queue,"job":metrics,"game":work.game.status(),"discordConfigured":option_env!("MORN_DISCORD_ID").is_some(),"support":option_env!("MORN_REPOSITORY").is_some(),"launcherVersion":env!("CARGO_PKG_VERSION"),"updater":updates::enabled()}),
+            json!({"instances":entries,"companions":companion::configured(&self.db,"1")?,"companionDisabled":companion::configured(&self.db,"0")?,"archived":library::archived(&self.db)?,"settings":self.config,"root":self.root,"history":history,"queue":queue,"job":metrics,"game":work.game.status(),"discordConfigured":option_env!("MORN_DISCORD_ID").is_some(),"support":option_env!("MORN_REPOSITORY").is_some(),"launcherVersion":env!("CARGO_PKG_VERSION"),"updater":updates::enabled()}),
         )
     }
 }
@@ -538,6 +538,7 @@ pub enum Action {
     SkinFile,
     SkinDesign,
     SetCompanion,
+    CompanionStatus,
     Locker,
     SaveLocker,
     SkinFind,
@@ -639,6 +640,10 @@ impl Context {
                     Icon => {
                         i.icon = skins::icon(&pick(&self.app, &["png"])?)?;
                         self.save(&i)?;
+                    }
+                    CompanionStatus => {
+                        companion::check(&i, &dir)?;
+                        return Ok(json!(true));
                     }
                     Locker => return companion::locker(&dir, None),
                     SaveLocker => return companion::locker(&dir, Some(a)),
@@ -751,6 +756,7 @@ pub async fn operate(app: AppHandle, request: Request) -> Result<Value, String> 
                 | Worlds
                 | Logs
                 | Ping
+                | CompanionStatus
                 | Locker
                 | Skins
                 | SkinTexture
@@ -991,6 +997,7 @@ mod contracts {
             "dailyPoints",
             "unlockVidavCape",
             "setCompanion",
+            "companionStatus",
             "artwork",
             "archive",
             "unarchive",

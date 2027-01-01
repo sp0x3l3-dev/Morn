@@ -583,8 +583,7 @@ pub(super) fn start(c: &Context, i: &mut Instance, mode: Mode, a: &Value) -> Res
     vars.insert("auth_xuid", auth.xuid);
     apply(&mut game_args, &vars)?;
     if !isolated && !offline {
-        companion::prepare_companion(&c.db, i, &game, native_dir.path(), &mut vm)?;
-        cloaks::stage(c, &auth.id, native_dir.path(), &mut vm)?;
+        companion::launch(c, i, &auth.id, &game, native_dir.path(), &mut vm)?;
     }
     let mut command = process(&java);
     if offline {

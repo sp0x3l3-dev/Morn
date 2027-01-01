@@ -35,6 +35,7 @@ public final class Morn implements ClientModInitializer {
         boolean horns, wings, mute, hideInventory = true, hideBadge;
         int colours=1, accent;
         boolean hideCosmetics;
+        boolean hideOutfit;
         boolean instantMotion;
         int head, specs, back, pet, banner, dye;
         String pixels = "";

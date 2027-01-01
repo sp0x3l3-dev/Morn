@@ -29,12 +29,32 @@ public final class Presence implements ModInitializer {
         public Type<Peer> type(){return TYPE;}
     }
 
+    record Wear(String gear) implements CustomPacketPayload {
+        static final Type<Wear> TYPE=new Type<>(Identifier.fromNamespaceAndPath("morn","wear_v1"));
+        static final StreamCodec<RegistryFriendlyByteBuf,Wear> CODEC=StreamCodec.composite(
+            ByteBufCodecs.stringUtf8(PresenceLooks.LIMIT),Wear::gear,Wear::new);
+        public Type<Wear> type(){return TYPE;}
+    }
+    record Outfit(UUID profile,String gear) implements CustomPacketPayload {
+        static final Type<Outfit> TYPE=new Type<>(Identifier.fromNamespaceAndPath("morn","outfit_v1"));
+        static final StreamCodec<RegistryFriendlyByteBuf,Outfit> CODEC=StreamCodec.composite(
+            UUIDUtil.STREAM_CODEC,Outfit::profile,ByteBufCodecs.stringUtf8(PresenceLooks.LIMIT),Outfit::gear,Outfit::new);
+        public Type<Outfit> type(){return TYPE;}
+    }
+    private final PresenceRoom<ServerGamePacketListenerImpl> room=new PresenceRoom<>();
+    private static void sendLook(PresenceRoom.Update<ServerGamePacketListenerImpl> update){
+        var viewer=update.recipient().player;
+        if(ServerPlayNetworking.canSend(viewer,Outfit.TYPE))
+            ServerPlayNetworking.send(viewer,new Outfit(update.wearer(),update.gear()));
+    }
+
     private final Set<ServerGamePacketListenerImpl> active=new HashSet<>();
     private final Map<ServerGamePacketListenerImpl,Integer> last=new HashMap<>();
     private static boolean accepts(ServerPlayer p){return ServerPlayNetworking.canSend(p,Peer.TYPE);}
     private void announce(MinecraftServer server,ServerGamePacketListenerImpl connection,boolean visible){
         if(!(visible?active.add(connection):active.remove(connection)))return;
         var sender=connection.player;
+        if(!visible)room.leave(connection,Presence::sendLook);
         var change=new Peer(sender.getUUID(),visible);
         for(var other:PlayerLookup.all(server)){
             if(other.connection==connection||!active.contains(other.connection))continue;
@@ -45,6 +65,13 @@ public final class Presence implements ModInitializer {
     @Override public void onInitialize(){
         PayloadTypeRegistry.serverboundPlay().register(Hello.TYPE,Hello.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(Peer.TYPE,Peer.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(Wear.TYPE,Wear.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(Outfit.TYPE,Outfit.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(Wear.TYPE,(wear,context)->{
+            var sender=context.player();
+            if(!active.contains(sender.connection)||!ServerPlayNetworking.canSend(sender,Outfit.TYPE))return;
+            room.wear(sender.connection,sender.getUUID(),wear.gear(),context.server().getTickCount(),Presence::sendLook);
+        });
         ServerPlayNetworking.registerGlobalReceiver(Hello.TYPE,(hello,context)->{
             var sender=context.player();
             var server=context.server();
@@ -59,6 +86,6 @@ public final class Presence implements ModInitializer {
             last.remove(connection);
             announce(server,connection,false);
         });
-        ServerLifecycleEvents.SERVER_STOPPED.register(server->{active.clear();last.clear();});
+        ServerLifecycleEvents.SERVER_STOPPED.register(server->{active.clear();last.clear();room.clear();});
     }
 }

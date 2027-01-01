@@ -28,11 +28,14 @@ public final class CapeCloth {
         } finally { s.popPose(); }
         return true;
     }
-    private static final CapeMotion capeMotion=new CapeMotion();
+    private static final java.util.Map<net.minecraft.world.entity.Entity,CapeMotion> motions=new java.util.WeakHashMap<>();
+    static void clear(){motions.clear();}
     static void draw(PoseStack s, SubmitNodeCollector c,int light,AvatarRenderState state,Catalog.Item item){
         boolean official=item==null;
         if(!state.chestEquipment.isEmpty())s.translate(0,0,.64f);
-        var player=Minecraft.getInstance().player;
+        var level=Minecraft.getInstance().level;
+        var player=level==null?null:level.getEntity(state.id);
+        var capeMotion=player==null?new CapeMotion():motions.computeIfAbsent(player,key->new CapeMotion());
         float stride=0;
         if(player!=null){
             double velocity=player.getDeltaMovement().horizontalDistance();

@@ -12,8 +12,9 @@ final class Badges {
     // Morn sets this path at launch. Manually loading the jar doesn't opt in.
     static final boolean launched=!System.getProperty("morn.wardrobe","").isBlank();
     private static boolean enabled(){return launched && Morn.wallet!=null && !Morn.wallet.hideBadge;}
-    static void reset(){peers.clear();sharing=false;cooldown=0;}
+    static void reset(){Outfits.reset();peers.clear();sharing=false;cooldown=0;}
     static void register(){
+        Outfits.register();
         ClientPlayConnectionEvents.DISCONNECT.register((c,mc)->reset());
         ClientPlayConnectionEvents.JOIN.register((c,s,mc)->reset());
         ClientPlayNetworking.registerGlobalReceiver(Presence.Peer.TYPE,(change,ctx)->{
@@ -27,6 +28,7 @@ final class Badges {
     }
     static void tick(Minecraft mc){
         if(mc.getConnection()==null || mc.player==null){reset();return;}
+        Outfits.tick(mc,sharing && enabled());
         if(cooldown>0)cooldown--;
         if(enabled()==sharing || (enabled() && cooldown>0))return;
         if(!ClientPlayNetworking.canSend(Presence.Hello.TYPE)){reset();cooldown=20;return;}

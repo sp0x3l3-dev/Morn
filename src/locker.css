@@ -135,3 +135,16 @@
 .creator-capes progress { width: 100%; height: 8px; border: 0; border-radius: 8px; overflow: hidden; accent-color: var(--accent) }
 .creator-capes progress::-webkit-progress-bar { background: var(--line) }
 .creator-capes progress::-webkit-progress-value { background: var(--accent); border-radius: 8px }
+
+.flight-grid {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,152px),1fr)); gap:10px}
+.flight-grid button {
+  display:flex; flex-direction:column; align-items:center; gap:5px; padding:12px;
+  background:linear-gradient(160deg,var(--tile),var(--panel)); border:var(--edge); border-radius:12px;
+  color:var(--ink); min-height:148px; height:auto;
+}
+.flight-grid button:hover {border-color:var(--muted)}
+.flight-grid button[aria-pressed=true] {border-color:var(--active); background:var(--tint)}
+.flight-grid button > svg:first-child {height:108px; width:100%; max-width:148px; filter:drop-shadow(0 5px 4px #0005)}
+.flight-shop small {display:block; color:var(--muted); line-height:1.45}
+.flight-grid small {display:flex; gap:4px; align-items:center}
+.flight-grid button[aria-pressed=true] small {color:var(--active)}

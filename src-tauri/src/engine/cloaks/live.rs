@@ -181,7 +181,8 @@ pub(in crate::engine) fn refresh(c: &Context) -> Result<Value> {
             "creator":catalog.creators.contains(&pet.id),
             "image":format!("data:image/png;base64,{}", STANDARD.encode(pet.thumb))}));
     }
-    Ok(json!({"items":items,"offline":offline}))
+    let outfits = shop::refresh(c)?;
+    Ok(json!({"items":items,"offline":offline,"outfits":outfits}))
 }
 
 #[cfg(test)]
@@ -243,7 +244,7 @@ mod tests {
         writer.start_file("assets/morn/locker.json", SimpleFileOptions::default())?;
         writer.write_all(b"[]")?;
         writer.finish()?;
-        patch_jar(&jar, &capes, &catalog)?;
+        patch_jar(&jar, &capes, &catalog, vec![])?;
         let mut zip = ZipArchive::new(fs::File::open(jar)?)?;
         let mut body = String::new();
         zip.by_name("assets/morn/locker.json")?

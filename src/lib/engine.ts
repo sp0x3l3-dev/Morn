@@ -41,6 +41,7 @@ export type Dashboard = {
   queue: [string, string][]
   job: [string, Metrics] | null
   companions?: string[]
+  companionDisabled?: string[]
   launcherVersion: string
   updater: boolean
   discordConfigured: boolean
@@ -83,8 +84,9 @@ export type CreatorBalance = {
 }
 export type CustomCloak = { id: string; name: string; image: string }
 export type PetModel = { fps: number; parts: { name: string; light: boolean; data: string; faces: string; track: string }[] }
+export type Outfit = { customId:string; name:string; description:string; price:number; back:boolean; boxes:number[][] }
 export type LiveItem = CustomCloak & { creator: boolean; model: PetModel | null }
-export type CloakCollection = { liveCape: string | null; livePet: string | null; items: CustomCloak[]; equipped: string | null; creatorEquipped: boolean; catEquipped: boolean }
+export type CloakCollection = { shopOwned?: string[]; shopEquipped?: string | null; liveCape: string | null; livePet: string | null; items: CustomCloak[]; equipped: string | null; creatorEquipped: boolean; catEquipped: boolean }
 export type Skin = { id: string; name: string; image: string; variant: "slim" | "classic"; tags: string }
 type FileList = { files: { path: string; project: string | null; version: string | null; locked: boolean }[]; warnings: string[] }
 type Worlds = { worlds: string[]; backups: { key: string; world: string; time: number }[] }
@@ -140,8 +142,9 @@ type GiftRequest = { step: "history"; name: string }
 type Queries = {
   cloudStatus: [Empty, CloudState]
   dailyPoints: [Empty, CreatorBalance]
-  liveCosmetics: [Empty, { items: LiveItem[]; offline: boolean }]
+  liveCosmetics: [Empty, { items: LiveItem[]; offline: boolean; outfits: Outfit[] }]
   customCloaks: [Empty, CloakCollection]
+  companionStatus: [Empty, boolean]
   locker: [Empty, Fit]
   activity: [Empty, { enabled: boolean; sessions: import("./activity").Session[] }]
   graphics: [Empty, GraphicsPlan]
@@ -180,7 +183,7 @@ type Results = Queries & {
   cloudEnable: [{ enabled: boolean }, null]
   unlockVidavCape: [Empty, CreatorBalance]
   importCloak: [{ name: string }, CloakCollection]
-  equipCloak: [{ cloak: string | null } | { cat: boolean } | { pet: string | null }, CloakCollection]
+  equipCloak: [{ cloak: string | null } | { cat: boolean } | { pet: string | null } | { purchase: string; quoted: number } | { shop: string | null }, CloakCollection]
   deleteCloak: [{ cloak: string }, CloakCollection]
   cloudBackup: [Empty, { count: number; created: number }]
   cloudRestore: [{ file: string }, { restored: number; skipped: number }]

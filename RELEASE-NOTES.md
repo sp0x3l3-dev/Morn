@@ -1,3 +1,10 @@
+## Morn 0.9.46 Preview - January 1, 2027
+
+- **Skins → Coin shop** has five animated outfits at 120 Morn coins each. Preview them on your skin and confirm the price before buying. Unlocks stay with your Minecraft profile on this device.
+- Morn Companion turns on at sign-in for supported Fabric instances with a compatible Fabric API. **Skins → In game** shows setup issues and lets you switch it off per instance. Older versions did not record opt-outs, so check this setting before playing if you previously switched it off. Equip a set before launch or switch owned sets with **Right Shift → Outfits**.
+- Public cosmetics now appear to other updated Morn players in Morn LAN worlds and on servers running the matching Morn Presence relay. Server owners can install the matching presence JAR from this preview alongside Fabric API. Sharing follows your badge preference. Use **Right Ctrl → Profile → Share equipped items** to opt out. Private imports and previews stay local.
+- The shop checks for new designs and prices alongside the live locker. New purchases and catalogue changes appear in Minecraft on the next launch.
+
 ## Morn 0.9.45 Preview - January 1, 2027
 
 - **Play** turns into a red **Stop** button on the instance you launched. Use it on Home or the instance page while Minecraft is loading or running. **Play** returns when the game exits.

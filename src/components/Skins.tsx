@@ -1,6 +1,6 @@
 import { chooseItem, closet, emptyFit, displayedGear, equipItem, ownsBanner, ownsItem } from "../lib/locker"
 import { useEffect, useMemo, useState } from "react"
-import { supportsCompanion } from "../lib/home"
+import { companionMode, supportsCompanion } from "../lib/home"
 import { Check, Plus, RefreshCw, Search, X } from "lucide-react"
 import { authCall, describeError, useAccounts, type Player } from "../lib/auth"
 import { useUi } from "../lib/store"
@@ -10,6 +10,8 @@ import { localCapes, type CapePreview } from "../lib/capes"
 import { Status, Dialog } from "./Shared"
 import { GameAppearance } from "./GameAppearance"
 import { LiveShelf } from "./LiveShelf"
+import { CoinShop } from "./CoinShop"
+import bundledShop from "../../live/shop.json"
 import { CreatorCapes } from "./CreatorCapes"
 import creatorCape from "../art/vidavafk.png?inline"
 import creatorMoon from "../art/vidavafk-moon.png?inline"
@@ -75,15 +77,17 @@ export function Skins() {
 function Wardrobe({ player }: { player: Player | undefined }) {
   const { open, notify } = useUi()
   const saved = useRead("skins", "", {})
-  const [panel, show] = useState<"skins" | "cosmetics" | "cloaks" | "creators" | "game">("skins")
+  const [panel, show] = useState<"skins" | "cosmetics" | "cloaks" | "creators" | "shop" | "game">("skins")
   const studio = panel === "cosmetics"
+  const shopping = panel === "shop"
+  const [shopPick, pickShop] = useState("")
   function switchPanel(value: typeof panel) {
     if (value === panel) return
     tryCape(null)
     pickLive("")
     show(value)
     tryItem(-1)
-    face({back:value==="cloaks"||value==="creators"})
+    face({back:value==="cloaks"||value==="creators"||(value==="shop"&&featured.back)})
   }
   const {data:dashboard}=useDashboard()
   const selectedId=useUi(s=>s.selected.id)
@@ -91,17 +95,39 @@ function Wardrobe({ player }: { player: Player | undefined }) {
   const [instance,target]=useState(selectedId)
   const item=targets.find(i=>i.id===instance)??targets.find(supportsCompanion)??targets[0]
   const eligible=supportsCompanion(item)
-  const enabled=!!item&&!!dashboard?.companions?.includes(item.id)
+  const mode=companionMode(item,!!player,dashboard)
+  const enabled=mode!=="off"
   const locker=useRead("locker",item?.id??"",{},eligible&&studio)
   const profile = player?.profile
   const account = profile?.id ?? ""
   const creators = panel === "creators"
   const [liveId, pickLive] = useState("")
   const custom = useRead("customCloaks", account, {}, !!player && panel !== "game")
-  const catalog = useRead("liveCosmetics", "", {}, studio || creators || !!custom.data?.liveCape)
+  const catalog = useRead("liveCosmetics", "", {}, studio || creators || shopping || !!custom.data?.liveCape)
   const liveItems = studio || creators ? catalog.data?.items.filter(i => i.creator === creators) ?? [] : []
   const live = liveItems.find(i => i.id === liveId)
-  const rewards = useRead("dailyPoints", account, {}, !!player && (creators || panel === "skins"))
+  const rewards = useRead("dailyPoints", account, {}, !!player && (shopping || creators || panel === "skins"))
+  const offers = catalog.data?.outfits ?? bundledShop.items
+  const focusId = shopPick || custom.data?.shopEquipped
+  const featured = offers.find(entry=>entry.customId===focusId) ?? offers[0]!
+  const outfit = shopping ? featured : undefined
+  async function changeOutfit() {
+    if (!player) return open("account")
+    if (!custom.data?.shopOwned || !rewards.data || busy || dashboard?.job || custom.error || rewards.error) return
+    const { customId, name, price } = featured
+    const owned = custom.data.shopOwned.includes(customId)
+    const equipped = custom.data.shopEquipped === customId
+    wait(true)
+    try {
+      if (!owned && (rewards.data.points < price ||
+          !await confirm("Spend " + price + " Morn coins to unlock " + name + " for " + player.profile.name + " on this device?"))) return
+      const result = await run("equipCloak", account, owned
+        ? { shop: equipped ? null : customId } : { purchase: customId, quoted: price })
+      if (!result) return
+      await Promise.all([custom.refetch(), rewards.refetch()])
+      notify(name + (!owned ? " unlocked. Choose Equip to wear it." : equipped ? " removed." : " equipped for your next launch."))
+    } finally { wait(false) }
+  }
   const isEquipped = (entry:LiveItem) => (entry.model ? custom.data?.livePet : custom.data?.liveCape) === entry.id
   const liveEquipped = !!live && isEquipped(live)
   async function toggleLive() {
@@ -234,17 +260,17 @@ function Wardrobe({ player }: { player: Player | undefined }) {
   const skin = selected ?? (profile ? current.data : undefined)
   const image = skin?.image
   const wornGear=useMemo(()=>displayedGear(fit,owner),[fit,owner])
-  const gear=useMemo(()=>panel==="skins"||panel==="cloaks"||panel==="creators"?[]:chosen<0||wornGear.includes(chosen)?wornGear:chooseItem(wornGear,chosen),[panel,wornGear,chosen])
+  const gear=useMemo(()=>panel==="shop"||panel==="skins"||panel==="cloaks"||panel==="creators"?[]:chosen<0||wornGear.includes(chosen)?wornGear:chooseItem(wornGear,chosen),[panel,wornGear,chosen])
   const variant = skin?.variant ?? "classic"
-  const capeImage = creators || previewCreator ? null : panel==="cloaks" ? customCape?.image??null
+  const capeImage = shopping || creators || previewCreator ? null : panel==="cloaks" ? customCape?.image??null
     : localCape?.image ?? (cape ? cloth.data?.image ?? null : null)
   const clothes = useMemo<ModelClothes | null>(() => image ? {
-    image, variant, gear: live && !live.model ? gear.filter(i=>closet[i]?.slot!=="back") : gear,
+    image, variant, outfit, gear: live && !live.model ? gear.filter(i=>closet[i]?.slot!=="back") : gear,
     cat: live ? !!live.model : creators && !turn.back, petModel: live?.model ?? null,
     cape: live ? live.model ? null : live.image : capeImage,
     creatorPrint: (creators && !live) || previewCreator ? creatorPrint : undefined,
-  } : null, [image, variant, gear, capeImage, creators, previewCreator, live, turn.back])
-  const preview = !!live || chosen>=0 || !!selected || capeId !== equipped ||
+  } : null, [image, variant, outfit, gear, capeImage, creators, previewCreator, live, turn.back])
+  const preview = shopping || !!live || chosen>=0 || !!selected || capeId !== equipped ||
     (panel === "skins" && localCape?.id !== local.worn?.id) || panel==="cloaks" || creators
   const matches = saved.data?.filter(s => (s.name + " " + s.tags).toLowerCase().includes(filter.trim().toLowerCase()))
   function choose(next: string) { pickLive(""); show("skins"); tryItem(-1); select(next); face({ back: false }) }
@@ -296,6 +322,7 @@ function Wardrobe({ player }: { player: Player | undefined }) {
           <button aria-pressed={panel==="skins"} onClick={() => switchPanel("skins")}>Skins</button>
           <button aria-pressed={panel==="cosmetics"} onClick={() => switchPanel("cosmetics")}>Cloaks &amp; pets</button>
           <button aria-pressed={panel==="cloaks"} onClick={() => switchPanel("cloaks")}>My cloaks</button>
+          <button aria-pressed={shopping} onClick={() => switchPanel("shop")}>Coin shop</button>
           <button aria-pressed={creators} onClick={() => switchPanel("creators")}>Creator capes</button>
           <button aria-pressed={panel==="game"} onClick={() => switchPanel("game")}>In game</button>
         </div>
@@ -309,7 +336,12 @@ function Wardrobe({ player }: { player: Player | undefined }) {
           {catalog.data?.offline && <small>The Locker couldn’t refresh. Any saved items are still available.</small>}
           {studio && player && liveItems.length > 0 && <Status query={custom}/>}
         </>}
-        {creators ? <>
+        {shopping ? <>
+          <CoinShop offers={offers} signedIn={!!player} points={rewards.data?.points} collection={custom.data}
+            selected={featured} disabled={busy || !!dashboard?.job || !!custom.error || !!rewards.error}
+            select={set=>{pickShop(set.customId);face({back:set.back})}} apply={()=>void changeOutfit()}/>
+          {player && <><Status query={rewards}/><Status query={custom}/></>}
+        </> : creators ? <>
           <CreatorCapes signedIn={!!player} rewards={rewards.data}
             equipped={!!custom.data?.creatorEquipped} catEquipped={!!custom.data?.catEquipped}
             toggleCat={() => { pickLive(""); void toggleCat() }} preview={back => { pickLive(""); face({back}) }}
@@ -342,7 +374,7 @@ function Wardrobe({ player }: { player: Player | undefined }) {
             </div>}
             <small>Works in supported Fabric versions with Morn Companion. Your imported cloaks also appear in Minecraft’s Morn Locker → Cloaks. Stored privately on this device; other players do not see them.</small>
           </>}
-        </section>:panel==="game"?<GameAppearance key={item?.id} instance={item?.id} name={item?.name} enabled={enabled} eligible={eligible}/> : studio ?
+        </section>:panel==="game"?<GameAppearance key={item?.id} instance={item?.id} name={item?.name} enabled={enabled} automatic={mode==="automatic"} eligible={eligible}/> : studio ?
           <Cosmetics key={item?.id} extras={extras} owner={owner} fit={{...fit,gear:wornGear}} chosen={chosen} choose={inspect}
            save={()=>void save(equipItem(fit,chosen,owner))} blocked={busy||blocked} enabled={enabled&&eligible}/> : <>
         {profile && <section className="box stack">
@@ -386,7 +418,7 @@ function Wardrobe({ player }: { player: Player | undefined }) {
               onClick={() => void toggleCloak(localCape.id)}>
               {localCape.id === local.worn?.id ? "Remove Morn cape" : "Equip Morn cape"}
             </button>}
-            <small>Only you see Morn capes. With Companion enabled, they cover your Minecraft cape without changing it.</small>
+            <small>Imports stay private. Other Morn players can see public capes on compatible servers. Your Minecraft cape stays unchanged.</small>
             {dashboard?.job && <small>Finish the current job or close Minecraft to change your Morn cape.</small>}
           </>}
           <Status query={custom}/>

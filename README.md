@@ -63,9 +63,9 @@ Morn refreshes the selected account using the system credential store. It can re
 
 Open **Skins → Creator capes** to preview the VidavAFK × Morn cape and black cat. Your signed-in Minecraft profile earns 10 coins each day you open Morn (00:00 UTC reset). Unlock both items for 300 coins. The Morn owner and VidavAFK receive this bundle automatically, without spending coins. Previous purchases stay unlocked. Coins and unlocks are saved on this device for the signed-in profile.
 
-Open **Skins → Capes** to preview Minecraft capes, your imports from **My cloaks**, and unlocked creator capes. Choose a Morn design and select **Equip Morn cape**. Creator rewards leave all 16 import slots available. Enable **In game → Morn Companion** on a supported Fabric instance and launch through Morn. Only you see the local cape. Choose **Remove Morn cape** to reveal your Minecraft cape again. You can also manage the bundle in game under **Right Shift → Creators**.
+Open **Skins → Capes** to preview Minecraft capes, your imports from **My cloaks**, and unlocked creator capes. Choose a Morn design and select **Equip Morn cape**. Creator rewards leave all 16 import slots available. Launch a compatible Fabric instance through Morn while signed in. Private imports stay on this device. Other Morn players can see equipped catalogue items in compatible worlds. Choose **Remove Morn cape** to reveal your Minecraft cape again. You can also manage the bundle in game under **Right Shift → Creators**.
 
-The launcher always previews the crescent. In the Overworld, its glow fades in at dusk and fades out by morning. Equipping an Elytra puts your current Morn design on both wings while standing or gliding. Unequip the Elytra to restore the cloak. This works with built-in, imported and creator cloaks. The effect is local and cosmetic.
+The launcher always previews the crescent. In the Overworld, its glow fades in at dusk and fades out by morning. Equipping an Elytra puts your current Morn design on both wings while standing or gliding. Unequip the Elytra to restore the cloak. This works with built-in, imported and creator cloaks. This changes appearance only.
 
 ### Adding mods
 
@@ -73,16 +73,25 @@ Open **Content → Add content** or select your target instance in **Discover �
 
 Open **Activity** for a seven-day or thirty-day chart, instance rankings and local history. Select **Playtime settings** to pause or clear recording. Timing starts when Java launches and includes the menu. All accounts on this computer share the same local history.
 
-Choose **Skins → In game**, select a Fabric 26.2 or 26.3 instance and enable **Morn Companion**. Both use Java 25. For 26.2 use Fabric Loader 0.20.1+ and Fabric API 0.161.2+26.2. For 26.3 use Loader 0.19.5+ and Fabric API 0.170.x. An integrated launch shares up to 64 saved skins with the instance. Turning off the companion takes effect on your next launch.
+When you sign in, Morn Companion defaults to automatic for supported Fabric instances, including new ones. It loads on the next online Play with a compatible Fabric API. It skips unsupported or conflicting setups and leaves your mods folder alone. Go to **Skins → In game** to check compatibility or disable it for an instance. This choice survives sign-in and backups. Older versions deleted disabled settings, so check this once if you disabled it before 0.9.46.
+
+Automatic mode includes your equipped imported cape but leaves the rest of your private collection and saved skins out of the game. Explicit setup can install a missing Fabric API after confirmation and includes your cloak collection and up to 64 saved skins for the game and its mods. For 26.2 use Fabric Loader 0.20.1+ and Fabric API 0.161.2+26.2. For 26.3 use Loader 0.19.5+ and Fabric API 0.170.x.
 
 Press **Right Shift** in a world to open the Locker. You can enable a standard inventory shortcut under **Right Ctrl → Profile**. Remap **Open Morn Locker** in Minecraft’s key binds if needed. The new companion leaves separately installed mods, files and key bindings alone.
 
 Press **Right Ctrl** or open **Settings** in the locker to choose Vanilla, Fresh or Vivid colours. Minecraft draws the hotbar and menu buttons. The Locker keeps its own accent and motion options. You can hide your cosmetics and the inventory button, or disable Morn badge sharing.
 
 
-Choose **Skins → Cloaks & fish** in Morn or select a category in the game locker. Preview an item, rotate the model and choose **Equip**. A new item replaces only the one in its slot. Outfits are local in `config/morn/studio.json`. Morn retains previous slot assignments in the file for compatibility with 0.9.14.
+Choose **Skins → Cloaks & fish** in Morn or select a category in the game locker. Preview an item, rotate the model and choose **Equip**. A new item replaces only the one in its slot. Built-in selections are saved locally in `config/morn/studio.json`. Morn retains previous slot assignments in the file for compatibility with 0.9.14.
 
-The pink M in game is a presence indicator. Other players need a running Morn companion and a compatible Fabric 26.3 server that relays the signal. A regular server leaves remote names unmarked. No player list is sent to a third party. This signal is self-reported and should never be used for permissions. See [the companion notes](companion/REVIEW.md) to build the optional server mod.
+### Coin shop and multiplayer
+
+Open **Skins → Coin shop** to preview each animated outfit on your skin. A confirmed purchase uses the active profile’s Morn coins. Purchases and balances are stored locally per profile. Choose **Equip outfit** before launching or use **Right Shift → Outfits** to switch between purchased sets in game. Outfits are cosmetic and grant no abilities.
+
+Players need the updated integrated Companion on both sides. A LAN world hosted with Companion includes the relay. For a dedicated server, install Fabric API and the matching Morn Presence JAR from the preview assets (for example, `Morn-0.9.46-presence-26.3.jar`), then restart the server. Without a compatible relay the locker still works locally. Older badge-only relays continue to show just the pink M.
+
+Open **Right Ctrl → Profile** to stop sharing equipped items or turn off Morn badges to disable both features. With sharing on, the server can see your public catalogue IDs and relay them to other participating players. No private imports, textures, try-ons, coin balances or purchase history are sent. Public live designs appear when both clients have the same catalogue entry. The server gets the wearer’s identity from the connection. Appearance is self-reported and must never be used for permissions or proof of purchase.
+
 
 ## Local servers
 

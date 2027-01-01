@@ -2,6 +2,10 @@ name: Verify owner gifts and installed content
 on:
   pull_request:
     paths:
+      - 'src-tauri/src/engine/creator.rs'
+      - 'src-tauri/src/engine/cloaks/**'
+      - 'src-tauri/src/engine/cloaks.rs'
+      - 'live/shop.json'
       - 'src-tauri/src/engine/creator/gifts/**'
       - 'src-tauri/src/engine/creator/gifts.rs'
       - 'src-tauri/src/engine/content.rs'
@@ -17,10 +21,9 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup update stable --no-self-update && rustup default stable && rustup component add rustfmt clippy
-      - name: Check formatting
-        run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
       - run: |
           sudo apt-get -qq update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libdbus-1-dev libssl-dev
       - run: cargo test --manifest-path src-tauri/Cargo.toml --locked --lib
+      - run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
       - run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D warnings

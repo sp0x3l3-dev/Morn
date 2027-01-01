@@ -1,4 +1,6 @@
 import * as T from "three"
+import type { Outfit } from "./engine"
+import { mountOutfit } from "./outfitStage"
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js"
 import type { PlayerObject } from "skinview3d"
 import { cloth, closet, retainedItem } from "./locker"
@@ -129,7 +131,7 @@ export function buildLook(player:PlayerObject, redraw:()=>void) {
         const s=Math.sign(channel)
         mesh.position.set(s*2.45,-2,-2.74)
         geometry.translate(-mesh.position.x,2,2.74)
-        moves.push(t=>mesh.rotation.y=s*(.28+.22*Math.sin(t*2.2)))
+        moves.push((t,_pose,reduced)=>mesh.rotation.y=s*(.28+.22*Math.sin(reduced?0:t*2.2)))
       }
       if(channel===3){
         geometry.computeBoundingBox()
@@ -144,13 +146,14 @@ export function buildLook(player:PlayerObject, redraw:()=>void) {
     reset(){
       clear()
     },
-    mount(gear:number[],creator?:CreatorPrint){
-      const next=JSON.stringify([gear,creator])
+    mount(gear:number[],creator?:CreatorPrint,outfit?:Outfit){
+      const next=JSON.stringify([gear,creator,outfit])
       if(next===key)return
       clear()
       key=next
       // Use the standard 10 × 16 cloak as the template. Never stack two back items.
       if(creator)add(closet[0]!,0,creator)
+      if(outfit)mountOutfit(player,outfit,roots,moves)
       for(const i of gear){
         const item=closet[i]
         if(retainedItem(i)&&item&&!(creator&&item.slot==="back"))add(item,i)

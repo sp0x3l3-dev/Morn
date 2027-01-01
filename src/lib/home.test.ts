@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { describe as instanceDescription, greeting, defaults, supportsCompanion } from "./home"
+import { describe as instanceDescription, greeting, defaults, supportsCompanion, companionMode } from "./home"
 import { defaultLook, readAppearance, saveAppearance, validAppearance } from "./desktop"
 import { invoke } from "@tauri-apps/api/core"
 
@@ -71,6 +71,18 @@ describe("Tauri request and response shapes", () => {
 
 
 describe("Morn Companion compatibility", () => {
+  it("defaults on at sign-in for existing and new Fabric instances, preserving explicit choices", () => {
+    const fabric = { ...defaults(), id:"a", loader:"Fabric" as const, version:"26.3" }
+    expect(companionMode(fabric, false, {})).toBe("off")
+    expect(companionMode(fabric, true, {})).toBe("automatic")
+    const saved = {companions:["b"], companionDisabled:["a"]}
+    expect(companionMode(fabric, true, saved)).toBe("off")
+    expect(companionMode({...fabric,id:"b"}, true, saved)).toBe("manual")
+    expect(companionMode({...fabric,id:"new"}, true, saved)).toBe("automatic")
+    expect(companionMode(defaults(), true, {})).toBe("off")
+    expect(companionMode({...fabric, version:"26.4"}, true, {})).toBe("off")
+  })
+
   it("supports only the matching tested Fabric variants", () => {
     const fabric = { ...defaults(), loader: "Fabric" as const, loaderVersion: "0.20.1" }
     for (const version of ["1.21.11", "26.1", "26.1.1", "26.1.2", "26.2", "26.3"]) expect(supportsCompanion({...fabric, version})).toBe(true)

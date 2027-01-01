@@ -17,7 +17,7 @@ import static java.lang.Math.*;
 import static com.mojang.blaze3d.platform.InputConstants.*;
 
 public final class Wardrobe extends Screen {
-    private static final String[] TABS={"All items","Cloaks","Pets","Creators"};
+    private static final String[] TABS={"All items","Cloaks","Pets","Creators","Outfits"};
     private static final int CREATORS=3;
     private static final int FG=0xfffafbff,LOW=0xffbac0d1,ACTIVE=0xffff75a7,BG=0xff191b24;
     record Target(int x,int y,int w,int h,Runnable fn){
@@ -118,6 +118,18 @@ public final class Wardrobe extends Screen {
     private void item(int i,int x,int y,int size){
         var it=ITEMS[i];
         if(headPet(it)){thumb(petThumb(it),x-size/2,y-size/2,size,size,128,128,1);return;}
+        if(shop(it)){
+            float u=size/42f;
+            for(int layer=0;layer<2;layer++)for(float[] a:it.boxes()){
+                int ch=(int)a[7],bone=OutfitRenderer.bone(ch);
+                if((ch==16||ch==17||ch==18?0:1)!=layer)continue;
+                float ox=switch(bone){case 2->-5;case 3->5;case 4->-1.9f;case 5->1.9f;default->0;};
+                float oy=bone>=4?-12:bone>=2?-2:0;
+                box(x+round((ox+a[0])*u),y-round((oy+a[1]+4)*u),max(1,round(a[3]*u)),
+                    max(1,round(a[4]*u)),0xff000000|(int)a[6]);
+            }
+            return;
+        }
         var imported=LicensedModels.thumb(i);
         if(imported!=null){thumb(imported,x-size/2,y-size/2,size,size,128,128,1);return;}
         float u=size/(it.slot().equals("wings")?36f:it.group().equals("Headwear")?12f:18f);
@@ -187,7 +199,8 @@ public final class Wardrobe extends Screen {
                 option("Inventory button: "+(w.hideInventory?"Off":"On"),-51,()->w.hideInventory=!w.hideInventory);
                 option("Share Morn badges: "+(w.hideBadge?"Off":"On"),-28,()->w.hideBadge=!w.hideBadge);
                 option("Show my cosmetics: "+(w.hideCosmetics?"Off":"On"),-5,()->w.hideCosmetics=!w.hideCosmetics);
-                button("Open locker",-128,18,256,()->minecraft.setScreen(owner==null?new Wardrobe(this):owner));
+                option("Share equipped items: "+(w.hideOutfit?"Off":"On"),18,()->w.hideOutfit=!w.hideOutfit);
+                button("Open locker",-128,41,256,()->minecraft.setScreen(owner==null?new Wardrobe(this):owner));
             }else{
                 option("World colours: "+new String[]{"Vanilla","Fresh","Vivid"}[w.colours],-51,()->w.colours=(w.colours+1)%3);
                 option("Locker accent: "+new String[]{"Rose","Honey","Mint","Iris"}[w.accent],-28,()->w.accent=(w.accent+1)%Style.ACCENTS.length);
@@ -202,8 +215,8 @@ public final class Wardrobe extends Screen {
             Morn.logo(gui,x-128,y-103);
             gui.drawCenteredString(font,"Morn Settings",x,y-97,FG);
             Style.round(gui,x+(profile?4:-127),y-58,123,2,1,Style.accent);
-            if(profile){
-                gui.drawCenteredString(font,Badges.launched?"Badges need a compatible server.":"Badges need the integrated companion.",x,y+45,LOW);
+            if(profile && Morn.notice.isEmpty()){
+                gui.drawCenteredString(font,Badges.launched?"Sharing needs badges and Morn Presence.":"Sharing needs the integrated companion.",x,y+65,LOW);
             }
             if(!Morn.notice.isEmpty())gui.drawCenteredString(font,Morn.notice,x,y+66,0xffff9988);
             super.render(gui,mx,my,dt);
