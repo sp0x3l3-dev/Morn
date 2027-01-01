@@ -1,0 +1,120 @@
+name: Publish Morn 0.9.46 signed preview
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-0946-preview.yml']
+permissions:
+  contents: read
+jobs:
+  verify-embedded:
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: 53219252843
+          pattern: glow-*
+          path: glow-builds
+      - name: Verify live gift processing and all six embedded Companion builds
+        run: |
+          python3 scripts/test-browser-gifts.py
+          python3 scripts/publish-gifts.py
+          git diff --exit-code -- live/ledger.json live/coins.json live/cards.json
+          python3 scripts/live-cosmetics.py check
+          python3 - <<'PY'
+          import base64, hashlib, io, json, pathlib, zipfile, shutil
+          root = pathlib.Path('src-tauri')
+          relays = pathlib.Path('presence-release')
+          relays.mkdir()
+          for name in ['package.json', 'package-lock.json', 'src-tauri/tauri.conf.json']:
+              assert json.loads(pathlib.Path(name).read_text())['version'] == '0.9.46'
+          for version in ['1.21.11', '26.1', '26.1.1', '26.1.2', '26.2', '26.3']:
+              stem = 'companion' if version == '26.3' else 'companion-' + version
+              parts = [stem + ('' if i == 1 and version == '26.3' else f'-part{i}') + '.b64' for i in range(1, 5)]
+              data = base64.b64decode(b''.join((root / p).read_bytes() for p in parts))
+              build = pathlib.Path('glow-builds') / ('glow-' + version)
+              assert (build / ('Morn-Companion-' + version + '.jar')).read_bytes() == data
+              server = build / ('Morn-Presence-' + version + '.jar')
+              with zipfile.ZipFile(io.BytesIO(data)) as jar, zipfile.ZipFile(server) as relay:
+                  assert relay.testzip() is None
+                  server_meta = json.loads(relay.read('fabric.mod.json'))
+                  assert server_meta['id'] == 'morn_presence' and server_meta['environment'] == 'server'
+                  assert server_meta['version'].split('-')[0] == '0.9.46' and server_meta['depends']['minecraft'] == version
+                  assert server_meta['entrypoints'] == {'main': ['app.morn.client.Presence']}
+                  for name in relay.namelist():
+                      if name == 'fabric.mod.json':
+                          continue
+                      assert name.startswith(('app/morn/client/Presence', 'app/morn/client/GlowMode', 'app/morn/client/CapeMotion')) and name.endswith('.class')
+                      assert relay.read(name) == jar.read(name)
+                  for name in ['Presence', 'GlowMode']:
+                      assert relay.read('app/morn/client/' + name + '.class')[:4] == bytes.fromhex('cafebabe')
+                  for name in ['GlowMode', 'SharedCosmetics']:
+                      assert jar.read('app/morn/client/' + name + '.class')[:4] == bytes.fromhex('cafebabe')
+                  catalog = json.loads(jar.read('assets/morn/locker.json'))
+                  assert len(catalog) == 102 and catalog[94]['name'] == 'Orange halo' and catalog[101]['name'] == 'Rainbow halo'
+                  assert all(item['group'] == 'Halos' and item['slot'] == 'halo' for item in catalog[90:])
+                  for texture in ['peer-vidav', 'peer-vidav-moon']:
+                      assert jar.read('assets/morn/textures/' + texture + '.png').startswith(bytes.fromhex('89504e47'))
+                  assert jar.testzip() is None
+                  meta = json.loads(jar.read('fabric.mod.json'))
+                  assert meta['id'] == 'morn_companion' and meta['version'].split('-')[0] == '0.9.46'
+                  owner_class = jar.read('app/morn/client/Morn.class')
+                  assert b'3394d324-e640-4501-8768-65da3bba284e' in owner_class and b'ee9f25a8-443d-46ab-893e-7906168659fe' not in owner_class
+                  assert meta['depends']['minecraft'] == version
+                  assert b'CapeMotion' in jar.read('app/morn/client/CapeCloth.class')
+                  assert b'CapeCloth' in jar.read('app/morn/hooks/CapeMixin.class')
+                  hooks = json.loads(jar.read('morn.mixins.json'))['client']
+                  assert {'WingsMixin', 'CapeMixin'}.issubset(hooks)
+                  assert not {'HudMixin', 'ButtonMixin'}.intersection(hooks)
+                  for name in ['client/GoldfishMotion', 'client/FireflyCat', 'client/CapeMotion', 'client/CapeCloth', 'hooks/CapeMixin', 'client/CapeWings', 'client/WorldTime', 'hooks/WingsMixin']:
+                      assert jar.read('app/morn/' + name + '.class')[:4] == bytes.fromhex('cafebabe')
+              shutil.copyfile(server, relays / server.name)
+              print('Verified', version)
+          (relays / 'Morn-Presence-SHA256SUMS.txt').write_text(''.join(hashlib.sha256(p.read_bytes()).hexdigest() + '  ' + p.name + '\n' for p in sorted(relays.glob('*.jar'))), encoding='utf-8')
+          PY
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: morn-presence-release
+          path: presence-release/
+          if-no-files-found: error
+  preview:
+    needs: verify-embedded
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml
+    with:
+      publish_preview: true
+      use_intel_mac: true
+    secrets:
+      MORN_WINDOWS_PFX_BASE64: ${{ secrets.MORN_WINDOWS_PFX_BASE64 }}
+      MORN_WINDOWS_PFX_PASSWORD: ${{ secrets.MORN_WINDOWS_PFX_PASSWORD }}
+      MORN_MICROSOFT_CLIENT_ID: ${{ secrets.MORN_MICROSOFT_CLIENT_ID }}
+      MORN_UPDATE_SIGNING_KEY: ${{ secrets.MORN_UPDATE_SIGNING_KEY }}
+  publish-relays:
+    needs: preview
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: morn-presence-release
+          path: presence-release
+      - name: Publish verified server-only relay packages alongside the signed preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="preview-0.9.46-$GITHUB_RUN_NUMBER"
+          target=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json targetCommitish --jq .targetCommitish)
+          test "$target" = "$GITHUB_SHA"
+          (cd presence-release && sha256sum --check Morn-Presence-SHA256SUMS.txt)
+          gh release upload "$tag" presence-release/* --repo "$GITHUB_REPOSITORY"
