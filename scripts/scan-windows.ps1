@@ -5,14 +5,30 @@ if (($files | Where-Object Extension -eq '.exe').Count -lt 1 -or
     ($files | Where-Object Extension -eq '.msi').Count -lt 1) { throw "Missing Windows packages" }
 $status = Get-MpComputerStatus
 if (!$status.AntivirusEnabled -or !$status.AMServiceEnabled) { throw "Defender is unavailable" }
-if ($status.AntivirusSignatureAge -ge 1) { Update-MpSignature -ErrorAction Stop }
+$status | Format-List AMEngineVersion,AntivirusSignatureVersion,AntivirusSignatureLastUpdated,AntivirusEnabled
+if ($status.AntivirusSignatureAge -ge 1) {
+    try { Update-MpSignature -UpdateSource MMPC -ErrorAction Stop }
+    catch { Write-Warning "Definition update interrupted. Checking service and definitions again." }
+    # The platform updater may restart its service during the installation.
+    for ($i=0; $i -lt 8; $i++) {
+        Start-Sleep -Seconds 6
+        $status = Get-MpComputerStatus -ErrorAction SilentlyContinue
+        if ($status.AntivirusEnabled -and $status.AMServiceEnabled -and $status.AntivirusSignatureAge -lt 1) { break }
+    }
+}
 $status = Get-MpComputerStatus
+if (!$status.AntivirusEnabled -or !$status.AMServiceEnabled) { throw "Defender is unavailable" }
 $status | Format-List AMEngineVersion,AntivirusSignatureVersion,AntivirusSignatureLastUpdated,AntivirusEnabled
 if (!$status.AntivirusSignatureVersion -or $status.AntivirusSignatureAge -gt 2) { throw "Outdated definitions" }
 $tool = Get-ChildItem "$env:ProgramData\Microsoft\Windows Defender\Platform\*\MpCmdRun.exe" |
     Sort-Object LastWriteTime -Descending | Select-Object -First 1
 if (!$tool) { $tool = Get-Item "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" }
 $start = (Get-Date).AddSeconds(-5)
+$unpacked = Join-Path $env:RUNNER_TEMP "morn-scan"
+$setup = $files | Where-Object Extension -eq '.exe' | Select-Object -First 1
+& 7z x -y "-o$unpacked" $setup.FullName
+if ($LASTEXITCODE -ne 0) { throw "Cannot inspect installer contents" }
+$files += Get-ChildItem -LiteralPath $unpacked -File -Recurse
 foreach ($file in $files) {
     $path = $file.FullName
     $hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash

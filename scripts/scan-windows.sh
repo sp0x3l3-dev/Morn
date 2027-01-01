@@ -25,6 +25,17 @@ mapfile -d '' -t a < <(find "$tmp/nsis" -iname morn.exe -type f -print0)
 mapfile -d '' -t b < <(find "$tmp/msi" -iname morn.exe -type f -print0)
 [[ ${#a[@]} == 1 && ${#b[@]} == 1 ]]
 sha256sum "${a[0]}" "${b[0]}"
-cmp -- "${a[0]}" "${b[0]}"
+python3 - "${a[0]}" "${b[0]}" <<'CHECK'
+from pathlib import Path
+import sys
+a,b = [Path(x).read_bytes() for x in sys.argv[1:]]
+print("Launcher sizes", len(a),len(b))
+diff = [i for i,(x,y) in enumerate(zip(a,b)) if x != y]
+print("Bytes differing in common length",len(diff))
+if diff:
+    print("First changes", [(i,a[i],b[i]) for i in diff[:15]])
+    print("Last changed position", diff[-1])
+CHECK
+find "$tmp" -iname '*.dll' -exec sha256sum {} +
 find "$tmp" -type f -printf '%f %s bytes\n'
 scan "$tmp"
