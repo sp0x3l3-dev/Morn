@@ -162,11 +162,12 @@ pub(in crate::engine) fn receive(
         }
         let amount = i64::from(gift.coins);
         if gift.kind == Kind::Give {
-            let fresh = tx.prepare_cached(
-                "INSERT INTO coin_receipts(profile, gift_id, coins) VALUES (?1, ?2, ?3)
+            let fresh = tx
+                .prepare_cached(
+                    "INSERT INTO coin_receipts(profile, gift_id, coins) VALUES (?1, ?2, ?3)
                  ON CONFLICT(profile, gift_id) DO NOTHING",
-            )?
-            .execute(params![key, gift.id, gift.coins])?;
+                )?
+                .execute(params![key, gift.id, gift.coins])?;
             if fresh == 0 {
                 continue;
             }
@@ -175,7 +176,10 @@ pub(in crate::engine) fn receive(
                 continue;
             }
             points += amount;
-            ensure!(points <= 9_007_199_254_740_991, "Coin balance limit reached");
+            ensure!(
+                points <= 9_007_199_254_740_991,
+                "Coin balance limit reached"
+            );
             coins += amount;
             if gift.id == NEW_YEAR {
                 new_year = gift.coins;
@@ -196,11 +200,12 @@ pub(in crate::engine) fn receive(
                 debit = 0;
             }
         }
-        let fresh = tx.prepare_cached(
-            "INSERT INTO coin_adjustments(profile, receipt, original, requested, removed)
+        let fresh = tx
+            .prepare_cached(
+                "INSERT INTO coin_adjustments(profile, receipt, original, requested, removed)
              VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT DO NOTHING",
-        )?
-        .execute(params![key, gift.id, gift.original, amount, debit])?;
+            )?
+            .execute(params![key, gift.id, gift.original, amount, debit])?;
         if fresh == 1 {
             points -= debit;
             removed += debit;
@@ -357,12 +362,12 @@ mod tests {
             json!({"id":"r","kind":"undo","target":"0".repeat(64),"original":"a","coins":7}),
             json!({"id":"r","kind":"undo","target":TARGET,"original":"missing","coins":7}),
         ] {
-            assert!(sample(json!([credit,bad])).is_err());
+            assert!(sample(json!([credit, bad])).is_err());
         }
         let mut duplicate = undo.clone();
         duplicate["id"] = json!("c");
-        assert!(sample(json!([credit,undo,duplicate])).is_err());
-        assert!(sample(json!([undo,credit])).is_err());
+        assert!(sample(json!([credit, undo, duplicate])).is_err());
+        assert!(sample(json!([undo, credit])).is_err());
     }
 
     #[test]

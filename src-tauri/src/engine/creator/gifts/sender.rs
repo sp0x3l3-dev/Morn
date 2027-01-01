@@ -136,8 +136,11 @@ impl Review {
         let target = recipient(self.to);
         let id = self.id.simple().to_string();
         gifts.iter().any(|g| {
-            g.id == id && g.target == target && g.coins == self.coins
-                && g.kind == self.mode && g.original == self.original
+            g.id == id
+                && g.target == target
+                && g.coins == self.coins
+                && g.kind == self.mode
+                && g.original == self.original
         })
     }
 }
@@ -248,7 +251,13 @@ pub(in crate::engine) fn run(c: &Context, r: &Request) -> Result<Value> {
             "name":name, "uuid":to.to_string(), "coins":coins,
             "receipt":id.simple().to_string(), "mode":mode, "original":original
         });
-        *REVIEW.lock().unwrap() = Some(Review { id, to, coins, mode, original });
+        *REVIEW.lock().unwrap() = Some(Review {
+            id,
+            to,
+            coins,
+            mode,
+            original,
+        });
         return Ok(result);
     }
     let review = Review {
@@ -335,7 +344,10 @@ mod tests {
         assert!(validate_undo(&live, to, "test", 46).is_err());
         assert!(validate_undo(&live, other, "test", 45).is_err());
         assert!(validate_undo(&live, to, "public", 50).is_err());
-        assert_eq!(browser_url(&change)?.path(), "/sp0x3l3-dev/Morn/new/main/live/adjustments");
+        assert_eq!(
+            browser_url(&change)?.path(),
+            "/sp0x3l3-dev/Morn/new/main/live/adjustments"
+        );
         assert!(!change.published(&live));
         gifts.push(serde_json::from_str(&change.line())?);
         let live = read(&gifts)?;
@@ -349,7 +361,13 @@ mod tests {
     fn browser_and_direct_use_the_same_private_target_and_stable_receipt() -> Result<()> {
         let id = Uuid::new_v4();
         let to = Uuid::new_v4();
-        let review = Review { id, to, coins: 25, mode: Kind::Give, original: None };
+        let review = Review {
+            id,
+            to,
+            coins: 25,
+            mode: Kind::Give,
+            original: None,
+        };
         let line = review.line();
         let url = browser_url(&review)?;
         assert_eq!(url.host_str(), Some("github.com"));

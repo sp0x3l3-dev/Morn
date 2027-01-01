@@ -1,4 +1,4 @@
-name: Browser coin requests
+name: Publish live coin requests
 on:
   pull_request:
     paths:
@@ -6,9 +6,12 @@ on:
       - 'scripts/publish-gifts.py'
       - 'scripts/test-browser-gifts.py'
       - 'live/inbox/*.json'
+      - 'live/coins.json'
+      - 'live/ledger.json'
+      - 'live/adjustments/*.json'
   push:
     branches: [main]
-    paths: ['live/inbox/*.json']
+    paths: ['live/inbox/*.json', 'live/adjustments/*.json', 'live/coins.json']
 permissions:
   contents: read
 jobs:
@@ -17,32 +20,34 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
         with:
+          fetch-depth: 2
           persist-credentials: false
-      - run: python3 scripts/test-browser-gifts.py && python3 scripts/publish-gifts.py
+      - run: python3 scripts/test-browser-gifts.py
+      - run: python3 scripts/publish-gifts.py "$GITHUB_SHA"
+      - if: github.event_name == 'pull_request'
+        run: git diff --exit-code -- live/ledger.json live/coins.json
   publish:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: validate
     runs-on: ubuntu-24.04
     permissions:
       contents: write
-    concurrency:
-      group: publish-live-coins
-      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v7.0.1
         with:
-          ref: main
+          fetch-depth: 2
       - name: Append confirmed receipts without overwriting concurrent gifts
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for attempt in 1 2 3; do
+          for attempt in 1 2 3 4 5; do
             git fetch origin main
             git switch --detach FETCH_HEAD
-            python3 scripts/publish-gifts.py
-            git add live/coins.json
+            python3 scripts/publish-gifts.py "$GITHUB_SHA"
+            git add live/coins.json live/ledger.json
             git diff --cached --quiet && exit 0
-            git commit -m 'Publish confirmed Morn coin gifts'
+            git commit -m 'Publish confirmed Morn coin receipts'
             if git push origin HEAD:main; then exit 0; fi
+            sleep "$attempt"
           done
           exit 1
