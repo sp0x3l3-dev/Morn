@@ -253,3 +253,28 @@
   font-size: 11px;
   color: var(--muted);
 }
+
+.owner-coins > .account-secondary {
+  color: var(--accent);
+  background: var(--tint);
+}
+.owner-coins form {
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.owner-coins .gift-summary {
+  margin-top: 14px;
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+}
+.owner-coins small {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+  user-select: text;
+  -webkit-user-select: text;
+  overflow-wrap: anywhere;
+  margin-top: 6px;
+}
+.owner-coins button svg { flex-shrink: 0; }

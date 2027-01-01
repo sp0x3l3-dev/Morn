@@ -6,7 +6,7 @@ import type { ProjectRef } from "./engine"
 type Modal = "account" | "create" | "palette" | "import" | null
 export type Page = "Activity" | "Home" | "Instances" | "Discover" | "Skins" | "Settings" | "Detail" | "Downloads" | "Servers" | "Friends" | "Music"
 export type Category = "mod" | "modpack" | "resourcepack" | "shader" | "datapack"
-type Route = { page: Page; detail: string; category: Category; project: ProjectRef | null }
+type Route = { page: Page; detail: string; discoverTarget: string; category: Category; project: ProjectRef | null }
 type Ui = Route & {
   appearance: Appearance
   rewardProfile: string | null
@@ -23,8 +23,8 @@ type Ui = Route & {
   notify: (notice: string) => void
 }
 
-function snapshot({ page, detail, category, project }: Route): Route {
-  return { page, detail, category, project }
+function snapshot({ page, detail, discoverTarget, category, project }: Route): Route {
+  return { page, detail, discoverTarget, category, project }
 }
 
 let pending = Promise.resolve()
@@ -33,16 +33,18 @@ let latest = 0
 let timeout: ReturnType<typeof setTimeout> | undefined
 
 export const useUi = create<Ui>((set, get) => ({
-  rewardProfile: null, appearance: defaultLook, selected: defaults(), page: "Home", detail: "", category: "mod",
+  rewardProfile: null, appearance: defaultLook, selected: defaults(), page: "Home", detail: "", discoverTarget: "", category: "mod",
   project: null, modal: null, notice: "", past: [], future: [],
   go: (page, instance, category = "mod", project) => {
     const current = get()
     const selected = instance ?? current.selected
     const detail = page === "Detail" ? selected.id : ""
-    const changed = page !== current.page || detail !== current.detail ||
+    // Sidebar browsing must not inherit the last played instance.
+    const discoverTarget = page === "Discover" ? instance?.id ?? "" : ""
+    const changed = discoverTarget !== current.discoverTarget || page !== current.page || detail !== current.detail ||
       project?.project_id !== current.project?.project_id
     set({
-      page, selected, detail, category, project: project ?? null, modal: null, notice: "", rewardProfile: null,
+      page, selected, detail, discoverTarget, category, project: project ?? null, modal: null, notice: "", rewardProfile: null,
       ...(changed && { past: [...current.past.slice(-49), snapshot(current)], future: [] }),
     })
   },
@@ -54,9 +56,9 @@ export const useUi = create<Ui>((set, get) => ({
     while (stack.length) {
       const next = stack.pop()
       if (!next) break
-      const item = instances.find((i) => i.id === next.detail)
+      const item = instances.find((i) => i.id === (next.detail || next.discoverTarget))
       if (next.page === "Detail" && !item) continue
-      set({ ...next, selected: item ?? state.selected, modal: null, notice: "", rewardProfile: null,
+      set({ ...next, discoverTarget: item ? next.discoverTarget : "", selected: item ?? state.selected, modal: null, notice: "", rewardProfile: null,
         [source]: stack, [destination]: [...state[destination], snapshot(state)] })
       return
     }

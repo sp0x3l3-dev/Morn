@@ -13,6 +13,7 @@ import {
 } from "lucide-react"
 import { authCall, authKey, describeError, playerStatus, problems, stages, useAccounts } from "../lib/auth"
 import type { Player, Profile, Prompt } from "../lib/auth"
+import { OwnerCoins } from "./OwnerCoins"
 import { nativeWindow } from "../lib/desktop"
 import { useUi } from "../lib/store"
 
@@ -152,6 +153,7 @@ function AccountRow({
           <LogOut size={15} />
         </button>
       </div>
+      <OwnerCoins player={player} disabled={busy}/>
       {player.removing ? (
         <Warning text="Unlock the credential store and retry sign-out to finish removing this account." />
       ) : (

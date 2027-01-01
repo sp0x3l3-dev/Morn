@@ -1,3 +1,9 @@
+## Morn 0.9.42 Preview - January 1, 2027
+
+- Open Discover from the sidebar to browse without selecting an instance. Choose a target or use **Add content** in an instance to see pink **Add** buttons that turn grey and say **Added** once installed.
+- Removing a mod clears its installed status and stale missing-file warnings. Disabled mods still count as added.
+- The signed-in Morn owner can now review and send live coin gifts from **Accounts → Give coins**.
+
 ## Morn 0.9.41 Preview - January 1, 2027
 
 - Minecraft, imported, creator and Locker capes now share a 10 × 16 shape. The cloth trails behind you as you move and settles when you stop.

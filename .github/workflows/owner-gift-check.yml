@@ -1,10 +1,11 @@
 name: Verify owner gifts and installed content
 on:
-  push:
-    branches: [morn-0942-owner-gifts]
-    paths: ['src-tauri/src/engine/**', '.github/workflows/owner-gift-check.yml']
   pull_request:
-    paths: ['src-tauri/src/engine/creator/gifts/sender.rs']
+    paths:
+      - 'src-tauri/src/engine/creator/gifts/**'
+      - 'src-tauri/src/engine/creator/gifts.rs'
+      - 'src-tauri/src/engine/content.rs'
+      - '.github/workflows/owner-gift-check.yml'
 permissions:
   contents: read
 jobs:
@@ -17,13 +18,9 @@ jobs:
           persist-credentials: false
       - run: rustup update stable --no-self-update && rustup default stable && rustup component add rustfmt clippy
       - name: Check formatting
-        id: format
-        continue-on-error: true
         run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
       - run: |
           sudo apt-get -qq update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libdbus-1-dev libssl-dev
       - run: cargo test --manifest-path src-tauri/Cargo.toml --locked --lib
       - run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D warnings
-      - if: steps.format.outcome != 'success'
-        run: exit 1

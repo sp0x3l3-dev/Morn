@@ -119,7 +119,10 @@ fn owner_cli() -> Option<Command> {
 }
 
 fn publish(mut cmd: Command, id: Uuid, line: &str) -> Result<()> {
-    let file = format!("repos/sp0x3l3-dev/Morn/contents/live/inbox/{}.json", id.simple());
+    let file = format!(
+        "repos/sp0x3l3-dev/Morn/contents/live/inbox/{}.json",
+        id.simple()
+    );
     // Create only. Never supply a SHA, so retrying cannot replace a previous receipt.
     let body = json!({
         "message":format!("Request Morn gift {}", id.simple()),
@@ -159,13 +162,18 @@ pub(in crate::engine) fn run(c: &Context, r: &Request) -> Result<Value> {
     if step == "status" {
         let gifts = fetch(c).map_err(|_| anyhow!("The live list is unavailable. Check again."))?;
         let published = gifts.iter().any(|gift| {
-            gift.id == id.simple().to_string() && gift.coins == coins && gift.target == recipient(to)
+            gift.id == id.simple().to_string()
+                && gift.coins == coins
+                && gift.target == recipient(to)
         });
         return Ok(json!({"status":if published {"published"} else {"waiting"}}));
     }
     ensure!(step == "send" || step == "browser", "Unknown gift action.");
     let (_, current) = profile(c, name)?;
-    ensure!(current == to, "The recipient changed. Review the gift again.");
+    ensure!(
+        current == to,
+        "The recipient changed. Review the gift again."
+    );
     let line = request(id, to, coins);
     let direct = (step == "send").then(owner_cli).flatten();
     // A profile switch during either lookup must abort the submission.
