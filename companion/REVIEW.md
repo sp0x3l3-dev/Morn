@@ -4,10 +4,20 @@
 
 1. Close Minecraft and select a Fabric 26.2 or 26.3 instance under **Skins → In game**. Both use Java 25. For 26.2 use Loader 0.20.1+ and API 0.161.2+26.2; for 26.3 use Loader 0.19.5+ and API 0.170.x. Disable any standalone copy of Morn Companion before enabling the integrated one.
 2. Start a world. Use **Right Ctrl** for Morn Settings or **Right Shift** for the locker. Remap both in Minecraft’s key binds. Some shaders can override the world colours.
-3. Choose a cloak or Goldfish in the locker. Other cosmetics are retired. Custom account cloaks remain available.
+3. Choose a public cloak, pet or purchased pair of wings in the locker. Imported cloaks remain private.
 4. To disable the companion, return to **Skins → In game**. Other mods and skins remain untouched.
 
-Existing coin balances remain stored, with no shop or purchases.
+Use **Skins → Coin shop** in the launcher to purchase wings before starting the game. A locked model can render on another wearer without appearing in your collection.
+
+## Multiplayer verification
+
+Use the **Test shared locker** workflow artifacts for the target game version. Install only the matching `Morn-Presence-<version>.jar` alongside Fabric API on a dedicated server. Use the integrated Companion on both clients. A Companion LAN host already runs the relay.
+
+1. On A, equip a public cloak and a shop item. Join from B with a different set of imports and no purchase. Check that B sees A's gear while B's locker keeps the item locked.
+2. Try an alternate cloak on A. B should see the previous cloak until Equip. Select a private import and check that the public cloak disappears for B.
+3. Turn off **Share equipped items** in A's Profile. Check that B still sees A's badge but no gear. Turn off badges to clear both. Rejoin and test a second world for stale gear.
+4. Repeat on a server without Presence and check local rendering and ordinary gameplay. No outfit packets should be sent.
+
 
 ## Build and test
 

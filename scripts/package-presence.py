@@ -12,6 +12,8 @@ with ZipFile(jar) as client:
     assert meta["id"] == "morn_companion" and meta["depends"]["minecraft"] == game
     assert "app/morn/client/Outfits.class" in client.namelist()
     assert "app/morn/client/PresenceLooks.class" in client.namelist()
+    assert "app/morn/client/PresenceRoom.class" in client.namelist()
+    assert not any(name.endswith(("/HudMixin.class", "/ButtonMixin.class")) for name in client.namelist())
     relay = dict(schemaVersion=1, id="morn_presence", name="Morn Presence", environment="server",
                  version=meta["version"], license="GPL-3.0-only", depends=meta["depends"],
                  entrypoints={"main": ["app.morn.client.Presence"]})

@@ -11,6 +11,7 @@ import { raisedLayer, posePlayer, samplePose, tailorCape, type Motion, type Pose
 
 export type ModelClothes = {
   gear?: number[]
+  shopId?: string | undefined
   cat?: boolean
   petModel?: PetModel | null
   image: string
@@ -160,6 +161,7 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
   const player = new PlayerObject()
   const look = buildLook(player,request)
   let gear:number[]=[]
+  let shopId:string|undefined
   let creatorPrint: CreatorPrint | undefined
   let pet: ReturnType<typeof fireflyCat> | undefined
   let petModel: PetModel | undefined
@@ -213,7 +215,7 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
     const w = canvas.clientWidth, h = canvas.clientHeight
     if (!w || !h) return
     camera.aspect = w / h
-    camera.zoom = Math.min(1, camera.aspect / (gear.includes(goldfishIndex) ? 0.82 : 0.72))
+    camera.zoom = Math.min(1, camera.aspect / (shopId ? 1.02 : gear.includes(goldfishIndex) ? 0.82 : 0.72))
     camera.updateProjectionMatrix()
     logo.fit(camera, h)
     renderer.setSize(w, h, false)
@@ -225,7 +227,7 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
     look.reset()
     for (const mesh of raised.splice(0)) { mesh.removeFromParent(); mesh.geometry.dispose() }
     player.skin.setOuterLayerVisible(true)
-    look.mount(gear,creatorPrint)
+    look.mount(gear,creatorPrint,shopId)
     const texture = player.skin.map?.image
     if (!options.layers || !(texture instanceof HTMLCanvasElement)) return
     const pixels = texture.getContext("2d")?.getImageData(0, 0, 64, 64).data
@@ -245,8 +247,9 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
 
   function mount(clothes: ModelClothes | null) {
     gear=(clothes?.gear??[]).filter(retainedItem)
+    shopId=clothes?.shopId
     creatorPrint=clothes?.creatorPrint
-    look.mount(gear,creatorPrint)
+    look.mount(gear,creatorPrint,shopId)
     const model = clothes?.petModel ?? undefined
     if (pet && model !== petModel) {
       pet.root.removeFromParent()
@@ -355,7 +358,7 @@ export function createStage(canvas: HTMLCanvasElement, problem: (message: string
       const changed = next.layers !== options.layers
       options = next
       if (changed) updateLayers()
-      else look.mount(gear,creatorPrint)
+      else look.mount(gear,creatorPrint,shopId)
       request()
     },
     face(back: boolean) {

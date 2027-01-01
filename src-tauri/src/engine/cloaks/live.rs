@@ -98,6 +98,7 @@ fn parse(bytes: &[u8]) -> Result<Catalog> {
     );
     let mut ids = std::collections::HashSet::new();
     let mut catalog = Catalog::default();
+    let reserved = shop::items()?;
     for item in feed.items {
         validate_name(&item.name)?;
         let id = Uuid::parse_str(&item.id)?;
@@ -106,6 +107,7 @@ fn parse(bytes: &[u8]) -> Result<Catalog> {
             id.get_version_num() == 5
                 && id.to_string() == item.id
                 && item.id != creator::CAPE
+                && !reserved.iter().any(|entry| entry["customId"] == item.id)
                 && ids.insert(id),
             "Invalid live ID"
         );

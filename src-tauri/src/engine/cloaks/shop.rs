@@ -1,7 +1,7 @@
 //! Fixed-price local unlocks. IPC provides an item ID, never a price or model.
 use super::*;
 
-fn items() -> Result<Vec<Value>> {
+pub(super) fn items() -> Result<Vec<Value>> {
     Ok(serde_json::from_str(include_str!(
         "../../../../companion/shop.json"
     ))?)

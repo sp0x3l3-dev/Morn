@@ -47,10 +47,9 @@ fn load(dir: &Path) -> Result<Vec<Cloak>> {
     ensure!(list.len() <= LIMIT, "Too many custom cloaks");
     let mut ids = std::collections::HashSet::new();
     for item in &list {
+        let id = Uuid::parse_str(&item.id)?;
         ensure!(
-            Uuid::parse_str(&item.id)?.to_string() == item.id
-                && item.id != creator::CAPE
-                && ids.insert(&item.id),
+            id.to_string() == item.id && id.get_version_num() == 4 && ids.insert(&item.id),
             "Invalid or duplicate custom cloak"
         );
         validate_name(&item.name)?;
@@ -596,6 +595,32 @@ mod tests {
         assert_eq!(items[LIMIT]["customId"], creator::CAPE);
         assert_eq!(items[LIMIT]["boxes"][0][8], 34);
         assert!(z.by_name("assets/morn/textures/cloth34.png")?.size() > 0);
+        Ok(())
+    }
+
+    #[test]
+    fn unowned_models_are_only_for_remote_wearers() -> Result<()> {
+        let db = Connection::open_in_memory()?;
+        db.execute_batch(creator::SCHEMA)?;
+        let account = Uuid::new_v4().to_string();
+        let dir = tempfile::tempdir()?;
+        let jar = dir.path().join("morn-companion.jar");
+        {
+            let mut z = ZipWriter::new(fs::File::create(&jar)?);
+            z.start_file("assets/morn/locker.json", SimpleFileOptions::default())?;
+            z.write_all(b"[]")?;
+            z.start_file("app/morn/client/Outfits.class", SimpleFileOptions::default())?;
+            z.finish()?;
+        }
+        let models = shop::models(&db, &account)?;
+        let count = models.len();
+        patch_jar(&jar, &[], &live::Catalog::default(), models)?;
+        let mut z = ZipArchive::new(fs::File::open(&jar)?)?;
+        let items: Vec<Value> = serde_json::from_reader(z.by_name("assets/morn/locker.json")?)?;
+        assert_eq!(items.len(), count + 2);
+        assert!(items.iter().all(|item| item["remoteOnly"] == true));
+        assert_eq!(items[count]["customId"], creator::CAPE);
+        assert_eq!(items[count + 1]["customId"], "vidav-cat");
         Ok(())
     }
 

@@ -10,9 +10,10 @@ final class Outfits {
     private static final Map<UUID,Catalog.Fit> peers=new HashMap<>();
     private static String sent;
     private static int delay;
+    private static int retry;
 
     static void reset(){
-        peers.clear();sent=null;delay=0;
+        peers.clear();sent=null;delay=0;retry=0;
         CapeCloth.clear();
     }
     static String key(int i){
@@ -59,10 +60,11 @@ final class Outfits {
         if(!ClientPlayNetworking.canSend(Presence.Wear.TYPE))return;
         var w=Morn.wallet;
         String gear=w.hideCosmetics||w.hideOutfit?"":encode(mc.player.getUUID(),Catalog.fit.dressed());
-        if(!gear.equals(sent)){
-            ClientPlayNetworking.send(new Presence.Wear(gear));
-            sent=gear;
-        }
+        // Retry once after a lag burst. The server drops identical updates before broadcasting.
+        if(!gear.equals(sent))retry=3;
+        else if(retry==0 || --retry>0)return;
+        ClientPlayNetworking.send(new Presence.Wear(gear));
+        sent=gear;
     }
     static Catalog.Fit remote(UUID id){
         if(Morn.wallet==null||Morn.wallet.hideCosmetics||Morn.wallet.hideBadge)return Catalog.EMPTY;

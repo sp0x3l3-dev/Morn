@@ -41,31 +41,11 @@ public final class Presence implements ModInitializer {
             UUIDUtil.STREAM_CODEC,Outfit::profile,ByteBufCodecs.stringUtf8(PresenceLooks.LIMIT),Outfit::gear,Outfit::new);
         public Type<Outfit> type(){return TYPE;}
     }
-    private record Look(String gear,int tick) {}
-    private final Map<ServerGamePacketListenerImpl,Look> looks=new HashMap<>();
-
-    private void change(MinecraftServer server,ServerPlayer sender,String gear,boolean leaving){
-        var connection=sender.connection;
-        var before=looks.get(connection);
-        int now=server.getTickCount();
-        if(leaving){
-            if(looks.remove(connection)==null || before.gear().isEmpty())return;
-        }else{
-            if(!active.contains(connection)||!ServerPlayNetworking.canSend(sender,Outfit.TYPE))return;
-            if(before!=null && (before.gear().equals(gear)||(!gear.isEmpty()&&now-before.tick()<5)))return;
-            if(!PresenceLooks.valid(sender.getUUID(),gear))return;
-            looks.put(connection,new Look(gear,now));
-        }
-        var update=new Outfit(sender.getUUID(),gear);
-        for(var other:PlayerLookup.all(server)){
-            if(other.connection==connection)continue;
-            Look theirs=looks.get(other.connection);
-            if(theirs==null)continue;
-            if((before!=null||!gear.isEmpty())&&ServerPlayNetworking.canSend(other,Outfit.TYPE))
-                ServerPlayNetworking.send(other,update);
-            if(before==null&&!theirs.gear().isEmpty())
-                ServerPlayNetworking.send(sender,new Outfit(other.getUUID(),theirs.gear()));
-        }
+    private final PresenceRoom<ServerGamePacketListenerImpl> room=new PresenceRoom<>();
+    private static void sendLook(PresenceRoom.Update<ServerGamePacketListenerImpl> update){
+        var viewer=update.recipient().player;
+        if(ServerPlayNetworking.canSend(viewer,Outfit.TYPE))
+            ServerPlayNetworking.send(viewer,new Outfit(update.wearer(),update.gear()));
     }
 
     private final Set<ServerGamePacketListenerImpl> active=new HashSet<>();
@@ -74,7 +54,7 @@ public final class Presence implements ModInitializer {
     private void announce(MinecraftServer server,ServerGamePacketListenerImpl connection,boolean visible){
         if(!(visible?active.add(connection):active.remove(connection)))return;
         var sender=connection.player;
-        if(!visible)change(server,sender,"",true);
+        if(!visible)room.leave(connection,Presence::sendLook);
         var change=new Peer(sender.getUUID(),visible);
         for(var other:PlayerLookup.all(server)){
             if(other.connection==connection||!active.contains(other.connection))continue;
@@ -87,8 +67,11 @@ public final class Presence implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(Peer.TYPE,Peer.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(Wear.TYPE,Wear.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(Outfit.TYPE,Outfit.CODEC);
-        ServerPlayNetworking.registerGlobalReceiver(Wear.TYPE,(wear,context)->
-            change(context.server(),context.player(),wear.gear(),false));
+        ServerPlayNetworking.registerGlobalReceiver(Wear.TYPE,(wear,context)->{
+            var sender=context.player();
+            if(!active.contains(sender.connection)||!ServerPlayNetworking.canSend(sender,Outfit.TYPE))return;
+            room.wear(sender.connection,sender.getUUID(),wear.gear(),context.server().getTickCount(),Presence::sendLook);
+        });
         ServerPlayNetworking.registerGlobalReceiver(Hello.TYPE,(hello,context)->{
             var sender=context.player();
             var server=context.server();
@@ -103,6 +86,6 @@ public final class Presence implements ModInitializer {
             last.remove(connection);
             announce(server,connection,false);
         });
-        ServerLifecycleEvents.SERVER_STOPPED.register(server->{active.clear();last.clear();looks.clear();});
+        ServerLifecycleEvents.SERVER_STOPPED.register(server->{active.clear();last.clear();room.clear();});
     }
 }
