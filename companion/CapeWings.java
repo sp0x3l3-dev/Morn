@@ -7,7 +7,7 @@ import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.world.item.Items;
 
-// Render only the local player's Morn design. Equipment, durability and flight
+// Render the wearer's Morn design. Equipment, durability and flight
 // remain entirely under the game's control.
 public final class CapeWings {
     static boolean equipped(AvatarRenderState state){
@@ -18,8 +18,8 @@ public final class CapeWings {
         if(Morn.wallet==null || state.isInvisible || state.isSpectator || state.skin==null || !equipped(state))
             return false;
         var player=Minecraft.getInstance().player;
-        if(player==null || state.id!=player.getId())return false;
-        var cloak=Catalog.visibleCloak();
+        if(player==null)return false;
+        var cloak=state.id==player.getId()?Catalog.visibleCloak():Outfits.cloak(Outfits.remote(state.id));
         if(cloak==null)return false;
 
         float[] cloth=cloak.boxes()[0];

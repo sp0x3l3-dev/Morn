@@ -8,7 +8,7 @@ import net.minecraft.network.chat.*;
 import net.minecraft.resources.Identifier;
 
 public final class Catalog {
-    record Item(String name,String group,String slot,String bone,float[][] boxes,String customId,boolean creatorCape,boolean moonGlow) {}
+    record Item(String name,String group,String slot,String bone,float[][] boxes,String customId,boolean creatorCape,boolean moonGlow,boolean remoteOnly) {}
     // Preserve legacy slots for users who switch back to 0.9.14. No actions read these slots.
     record Fit(int[] wheel,int[] gear,UUID[] pins,boolean banner) {
         Fit(int[] wheel,int[] gear){this(wheel,gear,null,false);}
@@ -62,6 +62,9 @@ public final class Catalog {
         return false;
     }
     static boolean retained(int n){
+        return wearable(n) && !ITEMS[n].remoteOnly();
+    }
+    static boolean wearable(int n){
         return n>=0 && n<ITEMS.length && ("Cloaks".equals(ITEMS[n].group()) || n==36 || headPet(ITEMS[n]));
     }
     static boolean owned(int n){
@@ -122,7 +125,7 @@ public final class Catalog {
     private static void loadCape(Path path) throws IOException {
         if(Files.size(path)>64)throw new IOException();
         String id=Files.readString(path).trim();
-        for(int i=0;i<ITEMS.length;i++)if(!headPet(ITEMS[i]) && id.equals(ITEMS[i].customId())){
+        for(int i=0;i<ITEMS.length;i++)if(owned(i) && "Cloaks".equals(ITEMS[i].group()) && id.equals(ITEMS[i].customId())){
             int chosen=i;
             int[] gear=Arrays.stream(fit.gear()).filter(n->!ITEMS[n].slot().equals("back")).toArray();
             gear=Arrays.copyOf(gear,gear.length+1);gear[gear.length-1]=chosen;

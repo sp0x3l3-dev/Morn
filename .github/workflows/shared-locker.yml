@@ -1,0 +1,53 @@
+name: Test shared locker
+on:
+  push:
+    branches: [feature/shared-locker]
+    paths: ['companion/**', 'scripts/package-presence.py', '.github/workflows/shared-locker.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  companion:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        game: ['1.21.11', '26.1', '26.1.1', '26.1.2', '26.2', '26.3']
+    env:
+      GAME: ${{ matrix.game }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.game == '1.21.11' && '21' || '25' }}
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+      - name: Check public item IDs and reject private imports
+        run: |
+          javac -d "$RUNNER_TEMP" companion/PresenceLooks.java companion/test/Looks.java
+          java -cp "$RUNNER_TEMP" app.morn.client.Looks
+      - uses: gradle/actions/setup-gradle@v4
+        if: matrix.game == '1.21.11'
+        with:
+          gradle-version: '9.2.1'
+      - name: Build and package client and server
+        run: |
+          if [[ "$GAME" = 1.21.11 ]]; then
+            gradle -p companion/legacy --no-daemon build
+            cp companion/legacy/build/libs/Morn-Companion-0.9.46-12111.jar "client-$GAME.jar"
+          else
+            python3 companion/check_versions.py "$GAME" --package "$PWD/client-$GAME.jar"
+          fi
+          python3 scripts/package-presence.py "$GAME"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: shared-locker-${{ matrix.game }}
+          path: |
+            client-*.jar
+            Morn-Presence-*.jar
+          if-no-files-found: error

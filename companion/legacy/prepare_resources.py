@@ -15,7 +15,7 @@ with zipfile.ZipFile(io.BytesIO(raw)) as src:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(src.read(entry))
     mod = json.loads(src.read("fabric.mod.json"))
-    mod["version"] = "0.9.41-12111"
+    mod["version"] = "0.9.46-12111"
     mod["depends"].update(minecraft="1.21.11", fabricloader=">=0.18.4", java=">=21")
     mixins = json.loads(src.read("morn.mixins.json"))
     mixins["compatibilityLevel"] = "JAVA_21"

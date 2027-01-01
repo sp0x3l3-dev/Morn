@@ -187,7 +187,8 @@ public final class Wardrobe extends Screen {
                 option("Inventory button: "+(w.hideInventory?"Off":"On"),-51,()->w.hideInventory=!w.hideInventory);
                 option("Share Morn badges: "+(w.hideBadge?"Off":"On"),-28,()->w.hideBadge=!w.hideBadge);
                 option("Show my cosmetics: "+(w.hideCosmetics?"Off":"On"),-5,()->w.hideCosmetics=!w.hideCosmetics);
-                button("Open locker",-128,18,256,()->minecraft.gui.setScreen(owner==null?new Wardrobe(this):owner));
+                option("Share equipped items: "+(w.hideOutfit?"Off":"On"),18,()->w.hideOutfit=!w.hideOutfit);
+                button("Open locker",-128,41,256,()->minecraft.gui.setScreen(owner==null?new Wardrobe(this):owner));
             }else{
                 option("World colours: "+new String[]{"Vanilla","Fresh","Vivid"}[w.colours],-51,()->w.colours=(w.colours+1)%3);
                 option("Locker accent: "+new String[]{"Rose","Honey","Mint","Iris"}[w.accent],-28,()->w.accent=(w.accent+1)%Style.ACCENTS.length);
@@ -202,8 +203,8 @@ public final class Wardrobe extends Screen {
             Morn.logo(gui,x-128,y-103);
             gui.centeredText(font,"Morn Settings",x,y-97,FG);
             Style.round(gui,x+(profile?4:-127),y-58,123,2,1,Style.accent);
-            if(profile){
-                gui.centeredText(font,Badges.launched?"Badges need a compatible server.":"Badges need the integrated companion.",x,y+45,LOW);
+            if(profile && Morn.notice.isEmpty()){
+                gui.centeredText(font,Badges.launched?"Sharing needs badges and Morn Presence.":"Sharing needs the integrated companion.",x,y+65,LOW);
             }
             if(!Morn.notice.isEmpty())gui.centeredText(font,Morn.notice,x,y+66,0xffff9988);
             super.extractRenderState(gui,mx,my,dt);

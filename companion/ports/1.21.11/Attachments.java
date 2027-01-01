@@ -19,7 +19,8 @@ public final class Attachments extends RenderLayer<AvatarRenderState,PlayerModel
     static final Identifier WHITE = Identifier.fromNamespaceAndPath("morn","textures/white.png");
     public Attachments(AvatarRenderer<?> renderer) { super(renderer); }
     public static boolean localCape(UUID id) {
-        return Morn.wallet!=null && Catalog.cloak() && Minecraft.getInstance().getUser().getProfileId().equals(id);
+        return Morn.wallet!=null && (Minecraft.getInstance().getUser().getProfileId().equals(id)
+            ?Catalog.cloak():Outfits.cloak(Outfits.remote(id))!=null);
     }
     static int shade(int rgb,float tone) {
         int target=tone>0 ? 0xfffaf8 : 0x09081b;
@@ -37,7 +38,8 @@ public final class Attachments extends RenderLayer<AvatarRenderState,PlayerModel
         var wallet=Morn.wallet;
         boolean local=player!=null && state.id==player.getId() && wallet!=null;
         if(local && wallet.hideCosmetics && Catalog.selection<0)return;
-        if(local)Locker.submit(stack,collector,light,state,getParentModel(),Catalog.visible());
+        var fit=local?Catalog.visible():Outfits.remote(state.id);
+        if(fit.gear().length>0)Locker.submit(stack,collector,light,state,getParentModel(),fit);
 
     }
 }
