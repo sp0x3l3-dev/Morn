@@ -1,5 +1,6 @@
 //! The same public, data-only feed is downloaded for everyone. Matching happens
 //! locally, after verifying the active Java profile. No profile is sent to GitHub.
+pub(in crate::engine) mod sender;
 use super::*;
 use sha2::{Digest, Sha256};
 use std::{collections::HashSet, time::Instant};
