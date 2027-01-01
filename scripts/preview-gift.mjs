@@ -41,3 +41,38 @@ for (const [mode,width,height] of [["dark",500,680],["light",500,540]]) {
   execFileSync("google-chrome", [...flags, `--screenshot=gift-${mode}.png`, url])
   if (!dom.includes('data-preview="ok"')) throw Error("Missing gift styles or motion setting")
 }
+
+// Render the live card separately from the original 2027 animation. Confirm
+// the browser uses local artwork, personalises the text and honours reduced motion.
+const design = {
+  title: "For {player}", message: "Thanks for playing!", sender: "Morn", art: "gem",
+  effect: "fireworks", motion: "pop", speed: "normal", border: "neon",
+  font: "bold", background: "#004350", accent: "#52ffca",
+}
+const event = { ...balance, gift: { coins: 50, newYear: 0, cards: [{coins: 50, design}] } }
+const live = renderToStaticMarkup(h("dialog", { className:"surface popup daily-reward gift-receipt" },
+  h("div", {className:"inside"},
+    h("button", {className:"dismiss tool"}, h(X, {size:16})),
+    h(RewardSummary, {name:"Alex",balance:event}),
+    h("button", {className:"primary"}, "View in Locker"),
+    h("button", {className:"soft"}, "Got it"))))
+for(const [mode,width,height] of [["dark",520,740],["light",390,610]]) {
+  await writeFile("dist/event.html", `<!doctype html><html data-mode="${mode}" data-reduced="${mode==="light"}">
+    <meta charset="utf-8">${head.join("")}<body>${live}<script>
+      const dialog = document.querySelector('dialog')
+      dialog.showModal()
+      const card = dialog.querySelector('.event-card')
+      const active = document.getAnimations().some(a => a.animationName === 'event-pop')
+      document.getAnimations().forEach(a => {a.pause(); a.currentTime = 1450})
+      if (active === ${mode==="dark"} && card.querySelector('h2').textContent === "For Alex" &&
+          card.querySelector('svg.card-art').getBoundingClientRect().height > 50 &&
+          getComputedStyle(card).backgroundImage.includes("gradient") &&
+          dialog.scrollWidth <= dialog.clientWidth + 1) document.body.dataset.preview = "ok"
+    </script></body></html>`)
+  const flags = ["--headless","--disable-gpu","--hide-scrollbars","--virtual-time-budget=3000",
+    "--run-all-compositor-stages-before-draw",`--window-size=${width},${height}`]
+  const url = "http://127.0.0.1:4173/event.html"
+  const dom = execFileSync("google-chrome", [...flags, "--dump-dom", url], {encoding:"utf8"})
+  execFileSync("google-chrome", [...flags, `--screenshot=gift-event-${mode}.png`, url])
+  if (!dom.includes('data-preview="ok"')) throw Error("Check event layout and motion")
+}

@@ -10,7 +10,7 @@ const owner: Player = {
 
 it("only shows Give coins for the active, verified Java owner",()=>{
   const button=(player:Player)=>renderToStaticMarkup(<OwnerCoins player={player} disabled={false}/>)
-  for (const label of ["Give coins", "Remove coins", "Undo gift"])
+  for (const label of ["Give coins", "Give everyone", "Remove coins", "Undo gift"])
     expect(button(owner)).toContain(label)
   expect(button({...owner,profile:{...owner.profile,id:"9f1cea93549b4273b43848f3519dc371"}})).toBe("")
   for(const state of [{active:false},{signedIn:false,offlineReady:true},{removing:true},{needsLogin:true},{refreshing:true}])

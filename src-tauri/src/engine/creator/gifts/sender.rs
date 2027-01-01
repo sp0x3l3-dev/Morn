@@ -39,12 +39,15 @@ fn username(args: &Value) -> Result<&str> {
 
 fn input(args: &Value) -> Result<(&str, i32)> {
     let name = username(args)?;
-    let coins = args["coins"]
+    Ok((name, amount(args)?))
+}
+
+fn amount(args: &Value) -> Result<i32> {
+    args["coins"]
         .as_i64()
         .and_then(|n| i32::try_from(n).ok())
         .filter(|n| *n > 0)
-        .context("Enter a positive whole number up to 2,147,483,647.")?;
-    Ok((name, coins))
+        .context("Enter a positive whole number up to 2,147,483,647.")
 }
 
 fn profile(c: &Context, name: &str) -> Result<(String, Uuid)> {
@@ -101,7 +104,8 @@ fn validate_undo(gifts: &[Gift], to: Uuid, original: &str, coins: i32) -> Result
 #[derive(PartialEq, Eq)]
 struct Review {
     id: Uuid,
-    to: Uuid,
+    to: Option<Uuid>,
+    card: Option<cards::Card>,
     coins: i32,
     mode: Kind,
     original: Option<String>,
@@ -114,14 +118,21 @@ static REVIEW: Mutex<Option<Review>> = Mutex::new(None);
 impl Review {
     fn folder(&self) -> &'static str {
         match self.mode {
-            Kind::Give => "inbox",
+            Kind::Give if self.to.is_some() => "inbox",
             _ => "adjustments",
         }
     }
 
     fn line(&self) -> String {
+        if let Some(card) = &self.card {
+            return json!({
+                "id":self.id.simple().to_string(), "target":"all", "kind":"everyone",
+                "coins":self.coins, "card":card
+            })
+            .to_string();
+        }
         let mut value = json!({
-            "id":self.id.simple().to_string(), "target":recipient(self.to), "coins":self.coins
+            "id":self.id.simple().to_string(), "target":recipient(self.to.expect("individual change")), "coins":self.coins
         });
         if self.mode != Kind::Give {
             value["kind"] = json!(self.mode);
@@ -133,14 +144,19 @@ impl Review {
     }
 
     fn published(&self, gifts: &[Gift]) -> bool {
-        let target = recipient(self.to);
-        let id = self.id.simple().to_string();
+        let target = self.to.map(recipient).unwrap_or_else(|| "all".into());
+        let id = if self.card.is_some() {
+            format!("event-{}", self.id.simple())
+        } else {
+            self.id.simple().to_string()
+        };
         gifts.iter().any(|g| {
             g.id == id
                 && g.target == target
                 && g.coins == self.coins
                 && g.kind == self.mode
                 && g.original == self.original
+                && g.card == self.card
         })
     }
 }
@@ -232,6 +248,38 @@ pub(in crate::engine) fn run(c: &Context, r: &Request) -> Result<Value> {
             .collect();
         return Ok(json!({"name":name, "uuid":to.to_string(), "choices":choices}));
     }
+    if a["mode"] == "everyone" {
+        let card: cards::Card = serde_json::from_value(a["card"].clone())?;
+        card.validate()?;
+        let coins = amount(a)?;
+        ensure!(a["original"].is_null(), "Unexpected gift reference.");
+        let id = if step == "review" {
+            Uuid::new_v4()
+        } else {
+            receipt(a)?
+        };
+        let review = Review {
+            id,
+            to: None,
+            card: Some(card),
+            coins,
+            mode: Kind::Give,
+            original: None,
+        };
+        if step == "review" {
+            ensure!(
+                review.line().len() <= 1024 && browser_url(&review)?.as_str().len() < 2000,
+                "Shorten your message to fit GitHub’s editor."
+            );
+            let result = json!({
+                "name":"Everyone", "uuid":"", "coins":coins, "mode":"everyone",
+                "receipt":id.simple().to_string(), "original":null, "card":review.card
+            });
+            *REVIEW.lock().unwrap() = Some(review);
+            return Ok(result);
+        }
+        return finish(c, r, step, review);
+    }
     let (name, coins) = input(a)?;
     let mode: Kind = serde_json::from_value(a["mode"].clone())?;
     let original = if mode == Kind::Undo {
@@ -253,7 +301,8 @@ pub(in crate::engine) fn run(c: &Context, r: &Request) -> Result<Value> {
         });
         *REVIEW.lock().unwrap() = Some(Review {
             id,
-            to,
+            to: Some(to),
+            card: None,
             coins,
             mode,
             original,
@@ -262,11 +311,17 @@ pub(in crate::engine) fn run(c: &Context, r: &Request) -> Result<Value> {
     }
     let review = Review {
         id: receipt(a)?,
-        to: Uuid::parse_str(string(a, "uuid")?)?,
+        to: Some(Uuid::parse_str(string(a, "uuid")?)?),
+        card: None,
         coins,
         mode,
         original,
     };
+    finish(c, r, step, review)
+}
+
+fn finish(c: &Context, r: &Request, step: &str, review: Review) -> Result<Value> {
+    let a = &r.args;
     if step == "status" {
         let gifts = fetch(c).map_err(|_| anyhow!("The live list is unavailable. Check again."))?;
         return Ok(json!({"status":if review.published(&gifts) {"published"} else {"waiting"}}));
@@ -276,14 +331,18 @@ pub(in crate::engine) fn run(c: &Context, r: &Request) -> Result<Value> {
         a["confirmed"] == true && REVIEW.lock().unwrap().as_ref() == Some(&review),
         "Review and confirm this exact change first."
     );
-    let (_, current) = profile(c, name)?;
-    ensure!(current == review.to, "Player changed. Review again.");
-    if let Some(ref gift) = review.original {
-        let gifts = fetch(c)?;
-        if review.published(&gifts) {
-            return Ok(json!({"status":"published"}));
+    if let Some(to) = review.to {
+        let (_, current) = profile(c, username(a)?)?;
+        ensure!(current == to, "Player changed. Review again.");
+        if let Some(ref gift) = review.original {
+            let gifts = fetch(c)?;
+            if review.published(&gifts) {
+                return Ok(json!({"status":"published"}));
+            }
+            validate_undo(&gifts, current, gift, review.coins)?;
         }
-        validate_undo(&gifts, current, gift, coins)?;
+    } else {
+        ensure!(a["confirmEveryone"] == true, "Confirm sending to everyone.");
     }
     let direct = (step == "send").then(owner_cli).flatten();
     // A profile switch during either lookup must abort the submission.
@@ -327,7 +386,8 @@ mod tests {
         let target = recipient(to);
         let change = Review {
             id: Uuid::new_v4(),
-            to,
+            to: Some(to),
+            card: None,
             coins: 45,
             mode: Kind::Undo,
             original: Some("test".into()),
@@ -358,12 +418,33 @@ mod tests {
     }
 
     #[test]
+    fn broadcast_is_positive_and_uses_the_owner_only_inbox() -> Result<()> {
+        let review = Review {
+            id: Uuid::new_v4(),
+            to: None,
+            card: Some(serde_json::from_value(cards::example())?),
+            coins: 51,
+            mode: Kind::Give,
+            original: None,
+        };
+        let request: Value = serde_json::from_str(&review.line())?;
+        assert_eq!(request["target"], "all");
+        assert_eq!(request["kind"], "everyone");
+        assert_eq!(request["card"], cards::example());
+        assert_eq!(request["coins"], 51);
+        assert_eq!(review.folder(), "adjustments");
+        assert!(browser_url(&review)?.as_str().len() < 2000);
+        Ok(())
+    }
+
+    #[test]
     fn browser_and_direct_use_the_same_private_target_and_stable_receipt() -> Result<()> {
         let id = Uuid::new_v4();
         let to = Uuid::new_v4();
         let review = Review {
             id,
-            to,
+            to: Some(to),
+            card: None,
             coins: 25,
             mode: Kind::Give,
             original: None,

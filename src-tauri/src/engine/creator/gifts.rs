@@ -1,5 +1,6 @@
 //! The same public, data-only feed is downloaded for everyone. Matching happens
 //! locally, after verifying the active Java profile. No profile is sent to GitHub.
+mod cards;
 pub(in crate::engine) mod sender;
 use super::*;
 use sha2::{Digest, Sha256};
@@ -35,6 +36,8 @@ pub(in crate::engine) struct Gift {
     #[serde(default)]
     kind: Kind,
     original: Option<String>,
+    #[serde(skip)]
+    card: Option<cards::Card>,
 }
 
 fn parse(bytes: &[u8]) -> Result<Vec<Gift>> {
@@ -98,7 +101,9 @@ fn parse(bytes: &[u8]) -> Result<Vec<Gift>> {
 fn fetch(c: &Context) -> Result<Vec<Gift>> {
     let response = net::checked(c.http()?.get(URL).timeout(Duration::from_secs(5)).send())?;
     ensure!(response.url().as_str() == URL, "Unexpected gift origin");
-    parse(&net::data(response, LIMIT as u64)?)
+    let mut gifts = parse(&net::data(response, LIMIT as u64)?)?;
+    cards::load(c, &mut gifts)?;
+    Ok(gifts)
 }
 
 struct Cache {
@@ -147,6 +152,7 @@ pub(in crate::engine) fn receive(
     let mut coins = 0_i64;
     let mut removed = 0_i64;
     let mut new_year = 0;
+    let mut cards = Vec::new();
     let cancelled: HashSet<&str> = gifts
         .iter()
         .filter(|g| g.target == target && g.kind == Kind::Undo)
@@ -181,6 +187,9 @@ pub(in crate::engine) fn receive(
                 "Coin balance limit reached"
             );
             coins += amount;
+            if let Some(card) = &gift.card {
+                cards.push(json!({"coins":gift.coins,"design":card}));
+            }
             if gift.id == NEW_YEAR {
                 new_year = gift.coins;
             }
@@ -220,6 +229,9 @@ pub(in crate::engine) fn receive(
     }
     if coins > 0 {
         result["gift"] = json!({"coins": coins, "newYear": new_year});
+        if !cards.is_empty() {
+            result["gift"]["cards"] = json!(cards);
+        }
     }
     if removed > 0 {
         result["removed"] = json!(removed);
@@ -249,6 +261,7 @@ mod tests {
             coins: 50,
             kind: Kind::Give,
             original: None,
+            card: None,
         }];
         gifts.push(Gift {
             id: "thank-you".into(),
@@ -256,6 +269,7 @@ mod tests {
             coins: 250,
             kind: Kind::Give,
             original: None,
+            card: None,
         });
         let first = receive(&db, PLAYER, 0, &gifts)?;
         assert_eq!(first["points"], 310);

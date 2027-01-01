@@ -44,6 +44,14 @@ The launcher processes [ledger.json](ledger.json) in publication order. Each ded
 
 The publisher maintains [coins.json](coins.json) for positive credits on older clients and mirrors these into the new history, including credits from the Windows sender. Leave existing entries and receipts intact. Never enter negative values or edit an existing receipt.
 
+## Give everyone
+
+In 0.9.44 or later, select **Accounts → Give everyone** with the active owner profile. Set a positive amount per player, load a template and use the Message, Look and Motion tabs. A template replaces the design. Shuffle keeps your wording. Put `{player}` in the headline or message for local name substitution. The preview uses Alex. All text and design choices are public, so keep private details out of the card.
+
+Choose **Review gift for everyone**, check the amount, tick the audience confirmation and choose **Send to everyone**. If GitHub opens, commit the unchanged request to main as the repository owner. **Check delivery** reports publication. A repeat of the same receipt cannot pay again. Starting a new request creates another grant. A gift to everyone cannot be reversed through Undo gift.
+
+This is a persistent grant to all profiles, including future players. Morn checks for coins on sign-in and while active. Publication writes the existing positive feed, the ledger and [cards.json](cards.json) together. Old versions that support live coins receive the standard gift. Version 0.9.44 adds the design to newly claimed gifts. Existing grants do not pay again on upgrade. Card designs are plain text, colours and local illustration options. The amount always comes from the ledger.
+
 ## Public rewards
 
 To send a live gift to everyone, append an object with a fresh, permanent lowercase ID, a target of `all` and a positive integer amount in `coins`. Keep IDs unique. Publishing a new ID pays again. Reusing or deleting an ID never reverses credits. The list must stay within 1 MiB. Editing this data alone does not build a launcher.

@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react"
-import { ArrowUpRight, Check, Coins, LoaderCircle, MinusCircle, Undo2 } from "lucide-react"
+import { ArrowUpRight, Check, Coins, Gift as Present, LoaderCircle, MinusCircle, Undo2 } from "lucide-react"
 import { ownerGift, type CoinMode, type Delivery, type Gift, type GiftHistory } from "../lib/engine"
 import type { Player } from "../lib/auth"
+import { GiftDesigner } from "./GiftDesigner"
+import { GiftCard } from "./GiftCard"
+import { newYear, validCard } from "../lib/giftCards"
 import { ownsBanner } from "../lib/locker"
 
 export function canGiveCoins(player: Player) {
@@ -11,6 +14,7 @@ export function canGiveCoins(player: Player) {
 
 const actions = {
   give: { label: "Give coins", icon: Coins, review: "Review gift", confirm: "Send coins" },
+  everyone: { label: "Give everyone", icon: Present, review: "Review gift for everyone", confirm: "Send to everyone" },
   remove: { label: "Remove coins", icon: MinusCircle, review: "Review removal", confirm: "Confirm removal" },
   undo: { label: "Undo gift", icon: Undo2, review: "Review undo", confirm: "Confirm undo" },
 }
@@ -46,6 +50,9 @@ function GiftForm({ id, disabled }: { id: string; disabled: boolean }) {
   const [open, toggle] = useState(!!saved)
   const [name, setName] = useState(saved?.gift.name ?? "")
   const [amount, setAmount] = useState(saved?.gift.coins.toString() ?? "")
+  const [design, change] = useState(saved?.gift.card ?? newYear)
+  const [acknowledged, acknowledge] = useState(false)
+  const everyone = mode === "everyone"
   const [history, setHistory] = useState<GiftHistory>()
   const [original, select] = useState("")
   const [gift, setGift] = useState<Gift | undefined>(saved?.gift)
@@ -54,7 +61,9 @@ function GiftForm({ id, disabled }: { id: string; disabled: boolean }) {
   const [error, setError] = useState("")
   const working = useRef(false)
   const chosen = history?.choices.find(g => g.id === original)
-  const input = giftInput(name, mode === "undo" ? String(chosen?.coins ?? "") : amount)
+  const input = everyone
+    ? validCard(design) && giftInput("Everyone", amount)
+    : giftInput(name, mode === "undo" ? String(chosen?.coins ?? "") : amount)
   const locked = busy || disabled
   const published = delivery === "published"
   const action = actions[mode]
@@ -69,9 +78,10 @@ function GiftForm({ id, disabled }: { id: string; disabled: boolean }) {
     pending.delete(id)
     if (!editing) {
       clearHistory()
-      setAmount("")
-      if (mode === next) setName("")
+      setAmount(next === "everyone" ? "50" : "")
+      if (mode === next || everyone || next === "everyone") setName("")
     }
+    acknowledge(false)
     setGift(undefined)
     setDelivery(undefined)
     setError("")
@@ -80,7 +90,8 @@ function GiftForm({ id, disabled }: { id: string; disabled: boolean }) {
   }
 
   async function perform(step: "history" | "review" | "send" | "browser" | "status") {
-    if (locked || working.current || !validName(name)) return
+    if (locked || working.current || (!everyone && !validName(name))) return
+    if (step === "send" && everyone && !acknowledged) return
     working.current = true
     setBusy(true)
     setError("")
@@ -92,12 +103,15 @@ function GiftForm({ id, disabled }: { id: string; disabled: boolean }) {
         setName(result.name)
         setHistory(result)
       } else if (step === "review" && input) {
-        const result = await ownerGift(id, { ...input, step, mode, original: chosen?.id ?? null })
+        const result = await ownerGift(id, {
+          ...input, step, mode, original: chosen?.id ?? null, ...(everyone && { card: design })
+        })
         if (!("receipt" in result)) throw new Error("Couldn’t review this change.")
+        acknowledge(false)
         setGift(result)
       } else if (gift && step !== "review") {
         if (step !== "status") pending.set(id, { gift, status: "uncertain" })
-        const result = await ownerGift(id, step === "status" ? { ...gift, step } : { ...gift, step, confirmed: true })
+        const result = await ownerGift(id, step === "status" ? { ...gift, step } : { ...gift, step, confirmed: true, confirmEveryone: everyone })
         if (!("status" in result)) throw new Error("Couldn’t confirm delivery.")
         const current = pending.get(id)
         if (current?.gift.receipt !== gift.receipt) return
@@ -135,6 +149,10 @@ function GiftForm({ id, disabled }: { id: string; disabled: boolean }) {
       if (!gift) void perform(mode === "undo" && !chosen ? "history" : "review")
     }}>
       {!gift ? <>
+        {everyone ? <>
+          <GiftDesigner design={design} amount={amount} disabled={locked} change={change} setAmount={setAmount}/>
+          {!input && <small>Enter a headline and a whole number from 1 to 2,147,483,647 per player.</small>}
+        </> : <>
         <label htmlFor="gift-user">Minecraft Java username</label>
         <input id="gift-user" autoComplete="off" spellCheck={false} maxLength={16} value={name}
           disabled={locked} onChange={e => { setName(e.target.value); clearHistory(); setError("") }} placeholder="Player name"/>
@@ -159,20 +177,29 @@ function GiftForm({ id, disabled }: { id: string; disabled: boolean }) {
             value={amount} disabled={locked} onChange={e => setAmount(e.target.value)}/>
           {(name || amount) && !input && <small>Enter a Java username and a whole number from 1 to 2,147,483,647.</small>}
         </>}
+        </>}
         {(mode !== "undo" || chosen) && <button type="submit" className="account-primary" disabled={locked || !input}>{action.review}</button>}
       </> : <>
+        {gift.card && <GiftCard name="Alex" gift={{design:gift.card, coins:gift.coins}} preview/>}
         <div className="gift-summary">
-          <strong>{mode === "give" ? "Give" : mode === "remove" ? "Remove" : "Undo gift of"} {gift.coins.toLocaleString()} coins {mode === "give" ? "to" : "from"} {gift.name}</strong>
-          <small>{delivery ? "Receipt " + gift.receipt : "Minecraft UUID " + gift.uuid}</small>
+          {everyone ? <strong>{gift.coins.toLocaleString()} coins for every Morn player</strong> :
+          <strong>{mode === "give" ? "Give" : mode === "remove" ? "Remove" : "Undo gift of"} {gift.coins.toLocaleString()} coins {mode === "give" ? "to" : "from"} {gift.name}</strong>}
+          {(delivery || !everyone) && <small>{delivery ? "Receipt " + gift.receipt : "Minecraft UUID " + gift.uuid}</small>}
           {gift.original && <small>Original gift {gift.original}</small>}
         </div>
         {!delivery ? <>
+          {everyone ? <>
+            <p>The design and amount will be public. Each profile can receive this gift once per device, including players who join later. Gifts to everyone cannot be undone.</p>
+            <label className="everyone-confirm"><input type="checkbox" checked={acknowledged} disabled={locked}
+              onChange={e=>acknowledge(e.target.checked)}/>I want to send {gift.coins.toLocaleString()} coins to each player.</label>
+          </> : <>
           {mode !== "give" && <p className="coin-warning">
             {mode === "undo" && "An unclaimed gift will be cancelled. "}
             The balance stops at zero. Future rewards and unlocked items are unaffected. Requires Morn 0.9.43 or later.
           </p>}
           <p>GitHub publishes the amount and a hash of the player’s UUID. If a browser opens, confirm the commit as the repository owner.</p>
-          <button type="button" className="account-primary" disabled={locked} onClick={() => void perform("send")}>{action.confirm}</button>
+          </>}
+          <button type="button" className="account-primary" disabled={locked || (everyone && !acknowledged)} onClick={() => void perform("send")}>{action.confirm}</button>
         </> : <>
           <p role="status">{published && <Check size={15}/>} {descriptions[delivery]}</p>
           {!published && <>
