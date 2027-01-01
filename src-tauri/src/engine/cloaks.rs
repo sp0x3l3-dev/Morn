@@ -275,7 +275,12 @@ fn verify(c: &Context, account: &str) -> Result<()> {
 pub(super) fn run(c: &Context, r: &Request) -> Result<Value> {
     verify(c, &r.id)?;
     match r.action {
-        Action::DailyPoints => return creator::visit(&c.db, &r.id, now()),
+        Action::DailyPoints => {
+            let gifts = creator::gifts::current(c);
+            // The active account can change while the feed downloads.
+            verify(c, &r.id)?;
+            return creator::gifts::receive(&c.db, &r.id, now(), &gifts);
+        }
         Action::UnlockVidavCape => return creator::unlock(&c.db, &r.id),
         _ => (),
     }
