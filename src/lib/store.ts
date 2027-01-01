@@ -11,6 +11,8 @@ type Ui = Route & {
   appearance: Appearance
   rewardProfile: string | null
   selected: Instance
+  launching: string
+  stopping: string
   modal: Modal
   notice: string
   past: Route[]
@@ -33,6 +35,7 @@ let latest = 0
 let timeout: ReturnType<typeof setTimeout> | undefined
 
 export const useUi = create<Ui>((set, get) => ({
+  launching: "", stopping: "",
   rewardProfile: null, appearance: defaultLook, selected: defaults(), page: "Home", detail: "", discoverTarget: "", category: "mod",
   project: null, modal: null, notice: "", past: [], future: [],
   go: (page, instance, category = "mod", project) => {

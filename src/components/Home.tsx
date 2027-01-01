@@ -1,6 +1,7 @@
+import { PlayButton, useGameBusy } from "./PlayButton"
 import { useEffect, useState } from "react"
-import { ChevronLeft, ChevronRight, ArrowRight, Box, Clock3, Compass, FolderOpen, Layers3, Pin, Play, Plus } from "lucide-react"
-import { useDashboard, usePlay, useRead, useOfflinePlay, offlineSupported } from "../lib/engine"
+import { ChevronLeft, ChevronRight, ArrowRight, Box, Clock3, Compass, FolderOpen, Layers3, Pin, Plus } from "lucide-react"
+import { useDashboard, useRead, useOfflinePlay, offlineSupported } from "../lib/engine"
 import { greeting, type Instance } from "../lib/home"
 import { useUi } from "../lib/store"
 import { Scenery } from "./Scenery"
@@ -23,7 +24,6 @@ function useGreeting() {
 
 export function InstanceCard({ instance: item }: { instance: Instance }) {
   const go = useUi((s) => s.go)
-  const play = usePlay()
   return (
     <article className="instance-card">
       <button className="instance-info" onClick={() => go("Detail", item)} title={item.name}>
@@ -34,8 +34,7 @@ export function InstanceCard({ instance: item }: { instance: Instance }) {
         </span>
         {item.pinned && <Pin size={13} className="pin" aria-label="Pinned" />}
       </button>
-      <button className="card-play" title={"Play " + item.name} aria-label={"Play " + item.name}
-        onClick={() => play(item)}><Play size={15} fill="currentColor" /></button>
+      <PlayButton instance={item} variant="card-play"/>
     </article>
   )
 }
@@ -70,8 +69,8 @@ function Recommendations() {
 export function Home() {
   const title = useGreeting()
   const { open, go } = useUi()
-  const play = usePlay()
   const offline = useOfflinePlay()
+  const busy = useGameBusy()
   const list = useDashboard().data?.instances ?? []
   const recent = [...list].sort((a, b) => b.lastPlayed - a.lastPlayed)
   const [focus, feature] = useState("")
@@ -98,8 +97,8 @@ export function Home() {
             <p>Start fresh or import an existing instance.</p>}
           <div className="hero-controls">
             {last ? <>
-              <button className="play" onClick={() => play(last)}><Play fill="currentColor" />Play</button>
-              {offline.ready && offlineSupported(last) && <button className="manage" onClick={() => offline.play(last)}>Play offline</button>}
+              <PlayButton instance={last} variant="play"/>
+              {!busy && offline.ready && offlineSupported(last) && <button className="manage" onClick={() => offline.play(last)}>Play offline</button>}
               <button className="manage" onClick={() => go("Detail", last)}><FolderOpen />Manage</button>
             </> : <>
               <button className="play" onClick={() => open("create")}><Plus />Create instance</button>
