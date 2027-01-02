@@ -102,7 +102,7 @@ function home() {
     </div>
       <div class="kicker"><img width="23" height="23" alt="" src="${art.grass}"> Minecraft Java Edition</div>
       <h1>Minecraft,<br><em>your way.</em></h1>
-      <p>Manage mods, switch worlds and design your own cape in Morn, a free, open-source launcher.</p>
+      <p>Manage mods, switch worlds and design your own cape in Morn, a free, independently developed launcher.</p>
       <div class="controls">
         <a class="button primary" href="download">${down} Download Morn</a>
         <a class="button secondary" href="cape-studio">${brush} Cape Studio</a>
@@ -120,7 +120,7 @@ function home() {
       </a>`).join("")}
     </div>
   </section>
-  <section class="wrap support-strip"><div><h2>Help Morn grow</h2><p>Morn is free and open source. Voluntary donations help us improve the launcher and build better resources for everyone.</p></div><a class="button primary" href="donate">Support Morn</a></section>
+  <section class="wrap support-strip"><div><h2>Help Morn grow</h2><p>Morn is free to use. Voluntary donations help us improve the launcher and build better resources for everyone.</p></div><a class="button primary" href="donate">Support Morn</a></section>
   <section class="wrap faq"><div><h2>Common questions</h2><a href="support">Visit support ${arrow}</a></div>
   <div>
     <details><summary>How do I wear my cape?</summary><p>Open <a href="cape-studio">Cape Studio</a>, download the .morncloak file, import it in Morn’s Locker → My cloaks, and equip it. Enable Morn Companion in a supported Fabric instance. The cloak is private to your profile on this device.</p></details>
@@ -310,7 +310,7 @@ function privacy() {
 function terms() {
   section(
     "Terms",
-    `<p>The Morn source code is licensed under GNU GPL version 3 only. The Morn name and logo are excluded. Third-party components retain their own licenses. See LICENSE in the source repository for permissions and warranty terms.</p>
+    `<p>Future releases after Morn 0.9.46 are developed privately and their original Morn-owned materials are distributed under the <a href="https://github.com/sp0x3l3-dev/Morn/blob/main/MORN-LICENSE.txt">Morn proprietary software licence</a>. This is not a withdrawal of the GNU GPL version 3 rights for historical releases and source snapshots through 0.9.46. The Morn name and logo remain separately protected. Third-party components retain their respective licences and statutory rights.</p>
     <h2>Your account and content</h2><p>You need a valid Microsoft account with Java Edition access. Use the launcher consistently with the <a href="https://www.minecraft.net/eula">Minecraft EULA</a>, <a href="https://www.minecraft.net/usage-guidelines">usage guidelines</a>, applicable Microsoft terms and the licenses of each mod, pack and runtime.</p>
     <p>Morn does not grant rights to Minecraft, its brand, or third-party content. Share only content you are permitted to distribute. Do not use the launcher to bypass authentication.</p>
     <h2>Backups and responsibility</h2><p>Mods, hooks, runtime flags and version changes can affect your computer and saves. Review sources and maintain separate backups. Third-party services may change or become unavailable. The software is provided as is to the extent permitted by law. Your statutory rights remain unaffected.</p>

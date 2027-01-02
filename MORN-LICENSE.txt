@@ -1,0 +1,42 @@
+MORN PROPRIETARY SOFTWARE LICENSE
+Copyright (c) 2026-2027 sp0x3l. All rights reserved.
+
+Scope. This licence applies to the original, copyrightable Morn launcher,
+Morn Companion, Morn Presence, and original Morn assets distributed under
+this licence, to the extent sp0x3l owns or is authorized to license them.
+It applies prospectively to proprietary builds following Morn 0.9.46.
+
+Permission. You may download and install an authorized, unmodified copy of
+Morn, Morn Companion and Morn Presence for your own personal use, including
+use on your own Minecraft clients or servers, and make copies necessary for
+installation and personal backup.
+
+Restrictions. Except with prior written permission or where applicable law
+or a third-party licence permits otherwise, you may not copy or redistribute
+the software or its protected assets beyond the permission above, sell it,
+publish modified or derivative versions, or use its proprietary materials
+in another product. You may not use Morn's name or logo to identify your
+own software or falsely imply that it is an official Morn product. This
+licence does not restrict lawful interoperability, statutory exceptions,
+or any rights that applicable law makes non-waivable.
+
+Earlier releases. Morn 0.9.46 and earlier releases and source snapshots made
+available under GNU GPL version 3 only remain under that licence. Nothing
+here withdraws, modifies, or restricts rights already granted under the GPL
+or other applicable licences. See the historical public repository:
+https://github.com/sp0x3l3-dev/Morn
+
+Third-party materials. Dependencies, fonts, models and other third-party
+materials remain governed by their respective licences, including any rights
+to obtain their source and redistribute them. No ownership of Minecraft,
+Microsoft, Mojang, Fabric or third-party assets is asserted. See
+DEPENDENCIES.csv and THIRD-PARTY-COSMETICS.md. Morn's branding is separate
+from the historical source-code licence.
+
+No warranty. To the extent permitted by applicable law, the software is
+provided as is, without warranties. Nothing in this licence limits
+non-waivable consumer rights or excludes liability that cannot lawfully be
+excluded.
+
+Official permissions and contact:
+https://github.com/sp0x3l3-dev/Morn

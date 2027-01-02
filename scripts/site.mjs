@@ -101,8 +101,8 @@ for (const [page,title] of Object.entries(entries)) {
     here: page === "index" ? "./" : page,
     description: editor
       ? "Draw, import and preview a custom cape for Morn Companion on Fabric 26.3. Export a resource pack right in your browser."
-      : page === "donate" ? "Help support Morn’s independent open-source development. Donations are completely optional."
-      : "Morn is a free, open-source launcher for Minecraft Java Edition. Manage mods, run local servers and create your own cape.",
+      : page === "donate" ? "Help support Morn’s independent development. Donations are completely optional."
+      : "Morn is a free, independently developed launcher for Minecraft Java Edition. Manage mods, run local servers and create your own cape.",
     extra: editor
       ? '<link rel="stylesheet" href="studio.css"><script defer src="studio.js"></script>'
       : '<link rel="preload" referrerpolicy="no-referrer" href="'+(page==="index"?art.sunset:art.grove)+'" as="image">',

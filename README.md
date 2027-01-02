@@ -1,4 +1,6 @@
-# Morn
+# Morn — official downloads and legacy source archive
+
+> **Licence transition (January 2027):** Morn's future launcher and Companion development is now private. The next new release after 0.9.46 will be distributed under the [Morn proprietary software licence](MORN-LICENSE.txt) for Morn-owned materials. The historical source and published GPLv3 releases through 0.9.46 retain their existing licence and rights. This public repository remains the official home of [downloads](https://github.com/sp0x3l3-dev/Morn/releases), signed updates, website, live services and support. The source below is the legacy GPL snapshot, not source for future proprietary builds. Do not submit or publish unreleased private source here.
 
 A desktop launcher for Minecraft Java Edition built with Tauri 2, Rust, React and TypeScript. Made by [sp0x3l](https://www.youtube.com/@sp0x3lMC) · © 2026 sp0x3l.
 
@@ -8,7 +10,7 @@ A desktop launcher for Minecraft Java Edition built with Tauri 2, Rust, React an
 
 ## License and branding
 
-The source code is licensed under [GNU GPL version 3 only](LICENSE). The Morn name and logo are not covered by this license. Use your own branding when distributing a fork. Dependencies retain their own licenses, listed in [DEPENDENCIES.csv](DEPENDENCIES.csv).
+The legacy application source preserved here is licensed under [GNU GPL version 3 only](LICENSE). The Morn name and logo are not covered by that licence. Use your own branding when distributing a lawful legacy fork. Future proprietary releases have [separate terms](MORN-LICENSE.txt); those terms do not withdraw rights already granted under GPLv3. Dependencies retain their own licenses, listed in [DEPENDENCIES.csv](DEPENDENCIES.csv) and [THIRD-PARTY-COSMETICS.md](THIRD-PARTY-COSMETICS.md).
 
 ## Run from source
 
@@ -120,7 +122,9 @@ The website is generated into `_site`. The Pages workflow takes the owner and re
 
 Morn 0.9.0 needs one manual upgrade. Close Morn, including the tray, and run the matching installer in the existing location. Keep EXE installations on EXE and MSI installations on MSI. Keep a separate backup of worlds. Starting with 0.9.1, select **Update available** in the title bar or **Settings → About → Check for updates** (in 0.9.1, **Settings → Check for updates**). Choose **Update and restart** to install the verified package, or **Later** to keep working. The application ID remains app.morn.launcher.
 
-## Publishing an update
+## Historical release workflow
+
+The instructions below document the legacy public build system. Future official releases must be built in the private development repository and only their approved binaries and signed manifests published here.
 
 1. Increase the version in package.json, package-lock.json, both Rust manifests and tauri.conf.json. Update RELEASE-NOTES.md. Use a new numeric version for each build intended for in-app distribution.
 2. Run **Build Morn** on main with preview publishing selected. The workflow checks both Windows upgrades, then signs the update packages with the MORN_UPDATE_SIGNING_KEY Actions secret. The corresponding public verification key is in src-tauri/update-public-key.txt. Keep the private key secret. Replacing it can require existing installations to upgrade manually.
