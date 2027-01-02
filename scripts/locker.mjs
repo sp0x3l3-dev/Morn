@@ -244,5 +244,19 @@ for(const [i,[name,base,accent,light]] of collections.entries()){
  }
 }
 
-const retained = new Set([0,1,2,3,4,5,6,7,8,9,10,11,12,13,36,37,42,50,58,66,74,82])
+// Original floating, rotating segmented rings. New IDs start at 90.
+const haloColours=[
+ ["Gold",0xffc34a],["Silver",0xe5f1ff],["Rose",0xff65a9],["Red",0xff414f],
+ ["Orange",0xff8c24],["Lime",0xa7f34d],["Emerald",0x29d98e],["Cyan",0x4defff],
+ ["Blue",0x4d79ff],["Violet",0xa570ff],["Magenta",0xe44be8],["Rainbow",0xffffff]
+]
+const rainbow=[0xff465c,0xff9b2c,0xffdf53,0x59e68b,0x40cfff,0x9b73ff]
+for(const [i,[name,rgb]] of haloColours.entries()){
+ const b=piece(name+" halo","Halos","halo","head")
+ for(let j=0;j<24;j++){
+   const a=j*Math.PI/12
+   b(Math.cos(a)*5.4,10.3,Math.sin(a)*5.4,1.4,.6,1.4,i===11?rainbow[Math.floor(j/4)]:rgb,6)
+ }
+}
+const retained = new Set([0,1,2,3,4,5,6,7,8,9,10,11,12,13,36,37,42,50,58,66,74,82,...Array.from({length:haloColours.length},(_,i)=>90+i)])
 writeFileSync(new URL("../companion/locker.json",import.meta.url),JSON.stringify(items.map((item,i)=>retained.has(i)?item:{name:"",group:"Retired",slot:"retired",bone:"body",boxes:[]}))+"\n")

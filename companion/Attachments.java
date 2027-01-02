@@ -19,7 +19,8 @@ public final class Attachments extends RenderLayer<AvatarRenderState,PlayerModel
     static final Identifier WHITE = Identifier.fromNamespaceAndPath("morn","textures/white.png");
     public Attachments(AvatarRenderer<?> renderer) { super(renderer); }
     public static boolean localCape(UUID id) {
-        return Morn.wallet!=null && Catalog.cloak() && Minecraft.getInstance().getUser().getProfileId().equals(id);
+        if(Minecraft.getInstance().getUser().getProfileId().equals(id))return Morn.wallet!=null && Catalog.cloak();
+        return SharedCosmetics.remoteCape(id);
     }
     static int shade(int rgb,float tone) {
         int target=tone>0 ? 0xfffaf8 : 0x09081b;
@@ -38,6 +39,11 @@ public final class Attachments extends RenderLayer<AvatarRenderState,PlayerModel
         boolean local=player!=null && state.id==player.getId() && wallet!=null;
         if(local && wallet.hideCosmetics && Catalog.selection<0)return;
         if(local)Locker.submit(stack,collector,light,state,getParentModel(),Catalog.visible());
+        else if(wallet!=null){
+            int look=SharedCosmetics.remote(state),halo=GlowMode.halo(look);
+            if(GlowMode.cloak(look)!=0)Locker.item(stack,collector,light,state,getParentModel(),SharedCosmetics.VIDAV);
+            if(halo>0)Locker.item(stack,collector,light,state,getParentModel(),Catalog.ITEMS[Catalog.HALO_FIRST+halo-1]);
+        }
 
     }
 }
@@ -125,6 +131,21 @@ final class Locker {
         (item.bone().equals("head")?model.head:model.body).translateAndRotate(s);
         s.scale(.0625f,-.0625f,.0625f);
         float t=state.ageInTicks;
+        if(Catalog.halo(item)){
+            float time=Morn.wallet!=null&&Morn.wallet.instantMotion?0:t;
+            s.translate(0,.55f*(float)Math.sin(time*.09f),0);
+            s.rotate(Axis.YP,time*.035f);
+            int glow=SharedCosmetics.haloAlpha(state);
+            c.submitCustomGeometry(s,glow==255?RenderTypes.entityTranslucentEmissive(Attachments.WHITE):RenderTypes.entityCutout(Attachments.WHITE),(pose,v)->{
+                var b=new Blocks(pose,v,glow==255?0xf000f0:light);
+                for(float[] a:item.boxes())b.box(a[0]-a[3]/2,a[1]-a[4]/2,a[2]-a[5]/2,a[3],a[4],a[5],(int)a[6]);
+            });
+            if(glow>0&&glow<255)c.submitCustomGeometry(s,RenderTypes.entityTranslucentEmissive(Attachments.WHITE),(pose,v)->{
+                var b=new Blocks(pose,v,0xf000f0,glow);
+                for(float[] a:item.boxes())b.box(a[0]-a[3]/2-.008f,a[1]-a[4]/2-.008f,a[2]-a[5]/2-.008f,a[3]+.016f,a[4]+.016f,a[5]+.016f,(int)a[6]);
+            });
+            s.popPose();return;
+        }
         if(Catalog.headPet(item)){
             float seconds=Morn.wallet!=null && Morn.wallet.instantMotion ? 0 : t/20f;
             c.submitCustomGeometry(s,RenderTypes.entityCutout(Attachments.WHITE),(pose,v)->

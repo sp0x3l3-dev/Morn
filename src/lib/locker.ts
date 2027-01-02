@@ -6,7 +6,7 @@ export const emptyFit: Fit = { wheel: [0,1,2,3,4,5,96,88], gear: [] }
 export const bannerIndex = 37
 export const goldfishIndex = 36
 export function retainedItem(id:number) {
-  return Number.isInteger(id) && (closet[id]?.group==="Cloaks" || id===goldfishIndex)
+  return Number.isInteger(id) && (closet[id]?.group==="Cloaks" || closet[id]?.group==="Halos" || id===goldfishIndex)
 }
 export function ownsItem(id:number,owner:boolean) {
   return retainedItem(id) && (id!==bannerIndex || owner)

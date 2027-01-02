@@ -4,10 +4,16 @@
 
 1. Close Minecraft and select a Fabric 26.2 or 26.3 instance under **Skins → In game**. Both use Java 25. For 26.2 use Loader 0.20.1+ and API 0.161.2+26.2; for 26.3 use Loader 0.19.5+ and API 0.170.x. Disable any standalone copy of Morn Companion before enabling the integrated one.
 2. Start a world. Use **Right Ctrl** for Morn Settings or **Right Shift** for the locker. Remap both in Minecraft’s key binds. Some shaders can override the world colours.
-3. Choose a cloak or Goldfish in the locker. Other cosmetics are retired. Custom account cloaks remain available.
+3. Choose a cloak, halo or Goldfish in the locker. Other cosmetics are retired. The Glow tab in Settings controls the Vidav cloak and halos independently. Blinking is slow (1.6 seconds on / 1.6 seconds off); Instant motion replaces blinking with steady glow. Custom account cloaks remain available.
 4. To disable the companion, return to **Skins → In game**. Other mods and skins remain untouched.
 
 Existing coin balances remain stored, with no shop or purchases.
+
+## Multiplayer glow
+
+The optional server-only **Morn Presence** JAR must match the Minecraft/Fabric version. Use that JAR (not the client mod) on the dedicated server with Fabric API. Updated clients send only an allowlisted Vidav cloak mode and halo colour/mode, with player UUID assigned by the server. Remote displays do not unlock or equip a creator reward locally. Changes, unequips, hiding cosmetics, and disconnects clear the remote display. Private custom cloaks, account balances, tokens and texture uploads are not shared. No relay is required to see your own glow; vanilla clients cannot see these custom shapes. Glow is emissive rendering, not a world light source or Minecraft's through-wall Glowing status effect.
+
+Manual QA: join the same relay-enabled server with two updated clients; equip the cloak and orange halo; cycle each mode independently in daylight and darkness, equip/unequip Elytra, change halo colour, turn sharing off/on, rejoin and disconnect. Repeat without a relay: only local cosmetics should be rendered and no unknown packets should be sent.
 
 ## Build and test
 

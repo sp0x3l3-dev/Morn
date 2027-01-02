@@ -34,13 +34,13 @@ public final class CapeCloth {
         if(!state.chestEquipment.isEmpty())s.translate(0,0,.64f);
         var player=Minecraft.getInstance().player;
         float stride=0;
-        if(player!=null){
+        if(player!=null&&SharedCosmetics.local(state)){
             double velocity=player.getDeltaMovement().horizontalDistance();
             stride=(float)Math.min(1,velocity/.15);
             if(player.isSprinting()&&velocity>.025)stride=Math.max(stride,.85f);
         }
         boolean still=Morn.wallet!=null && Morn.wallet.instantMotion;
-        var mesh=capeMotion.sample(state.id,still?0:state.ageInTicks,still?0:state.capeLean,
+        var mesh=(SharedCosmetics.local(state)?capeMotion:new CapeMotion()).sample(state.id,still?0:state.ageInTicks,still?0:state.capeLean,
             still?0:state.capeFlap,still?0:stride);
         float half=CapeMotion.DEPTH/2;
         var front=mesh.surface(-half);
@@ -71,7 +71,10 @@ public final class CapeCloth {
                 b.vertex(X,fy[j-1],fz[j-1],1,0,0,side,0,2*j);
             }
         });
-        if(id>=0)printCape(s,c,light,Catalog.PRINTS[id],mesh,half+.006f,frame,count,false,255);
+        boolean full=!official&&item.moonGlow()&&SharedCosmetics.fullPrint(state);
+        int printLight=full?0xf000f0:light;
+        if(item==SharedCosmetics.VIDAV)printCape(s,c,printLight,SharedCosmetics.VIDAV_PRINT,mesh,half+.006f,0,1,full,255);
+        else if(id>=0)printCape(s,c,printLight,Catalog.PRINTS[id],mesh,half+.006f,frame,count,full,255);
         else c.submitCustomGeometry(s,RenderTypes.entityCutout(cloth),(pose,v)->{
             Blocks b=new Blocks(pose,v,light);
             for(int j=1;j<=CapeMotion.N;j++){
@@ -84,8 +87,8 @@ public final class CapeCloth {
         if(id==16)printCape(s,c,0xf000f0,Catalog.PRINTS[17],mesh,half+.018f,frame,count,true,255);
         // The moon follows the same cloth strips. Its single transparent print is
         // full-bright, while the base fabric keeps the world's normal lighting.
-        int moon=item.moonGlow()?Catalog.moonAlpha():0;
-        if(moon>0)printCape(s,c,0xf000f0,Catalog.VIDAV_MOON,mesh,half+.018f,0,1,true,moon);
+        int moon=item.moonGlow()?SharedCosmetics.cloakAlpha(state):0;
+        if(moon>0)printCape(s,c,0xf000f0,item==SharedCosmetics.VIDAV?SharedCosmetics.VIDAV_GLOW:Catalog.VIDAV_MOON,mesh,half+.018f,0,1,true,moon);
     }
     private static void printCape(PoseStack s,SubmitNodeCollector c,int light,Identifier texture,CapeMotion.Mesh mesh,
                                   float offset,float frame,int count,boolean emissive,int alpha){

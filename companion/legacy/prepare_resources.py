@@ -15,7 +15,7 @@ with zipfile.ZipFile(io.BytesIO(raw)) as src:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(src.read(entry))
     mod = json.loads(src.read("fabric.mod.json"))
-    mod["version"] = "0.9.41-12111"
+    mod["version"] = "0.9.46-12111"
     mod["depends"].update(minecraft="1.21.11", fabricloader=">=0.18.4", java=">=21")
     mixins = json.loads(src.read("morn.mixins.json"))
     mixins["compatibilityLevel"] = "JAVA_21"
@@ -27,6 +27,9 @@ with zipfile.ZipFile(io.BytesIO(raw)) as src:
     dest.mkdir(parents=True, exist_ok=True)
     for name, data in [("fabric.mod.json", mod), ("morn.mixins.json", mixins)]:
         (dest / name).write_text(json.dumps(data, indent=2), encoding="utf-8")
+
+for name,source in [("peer-vidav","vidavafk"),("peer-vidav-moon","vidavafk-moon")]:
+    (dest/"assets/morn/textures"/(name+".png")).write_bytes((root/"src/art"/(source+".png")).read_bytes())
 
 catalog = dest / "assets/morn/locker.json"
 catalog.write_bytes((root / "companion/locker.json").read_bytes())

@@ -37,7 +37,7 @@ public final class Controls {
         check(royal.toggle(37).dressed().has(0)&&royal.toggle(1).dressed().has(1));
         Morn.creator=false;
         check(!royal.dressed().has(37)&&royal.dressed().has(0));
-        check(Catalog.ITEMS.length==90 && coat.valid());
+        check(Catalog.ITEMS.length==102 && coat.valid());
         var wallet=Morn.JSON.fromJson("{\"coins\":150,\"classicMenus\":false}",Morn.Wallet.class);
         check(wallet.colours==1 && !wallet.instantMotion && wallet.coins==150);
         Morn.wallet=wallet;
@@ -46,6 +46,9 @@ public final class Controls {
         check(!Catalog.owned(40)&&coat.toggle(40)==coat);
         var fish=coat.toggle(36);
         check(fish.valid()&&fish.has(0)&&fish.has(36));
+        var halo=fish.toggle(94);
+        check(halo.valid()&&halo.has(0)&&halo.has(36)&&halo.has(94));
+        check(!halo.toggle(95).has(94)&&halo.toggle(95).has(95));
         check(!new Catalog.Fit(coat.wheel(),new int[]{0,14}).valid());
         Morn.creator=false;
         for(int i=0;i<299;i++)check(!wallet.earn());

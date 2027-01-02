@@ -1,3 +1,11 @@
+## Morn 0.9.46 Preview - January 1, 2027
+
+- VidavAFK's cloak and all halos now have independent **Full glow**, **Blinking**, **Off**, and **Night only** settings in **Morn Locker → Settings → Glow**. Full glow lights the entire cloak print, including when it is worn as Elytra. Off leaves the cosmetic equipped in normal lighting.
+- Choose from 12 original floating, rotating halos: gold, silver, rose, red, orange, lime, emerald, cyan, blue, violet, magenta and rainbow.
+- On regular servers, your own glow is rendered locally. For other updated Morn players to see your equipped Vidav cloak and halo, install the matching optional **Morn Presence** Fabric relay on the server. Vanilla clients will not see the custom models. Sharing can be disabled in the Glow settings.
+- Updated Companion builds for Minecraft Java 1.21.11, 26.1, 26.1.1, 26.1.2, 26.2 and 26.3. Restart Minecraft after updating Morn.
+- Development preview: Companion compilation, automatic initialization checks, and launcher tests passed; live two-player glow rendering still needs verification. Cosmetic glow does not light world blocks.
+
 ## Morn 0.9.45 Preview - January 1, 2027
 
 - **Play** turns into a red **Stop** button on the instance you launched. Use it on Home or the instance page while Minecraft is loading or running. **Play** returns when the game exits.

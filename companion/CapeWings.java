@@ -18,14 +18,16 @@ public final class CapeWings {
         if(Morn.wallet==null || state.isInvisible || state.isSpectator || state.skin==null || !equipped(state))
             return false;
         var player=Minecraft.getInstance().player;
-        if(player==null || state.id!=player.getId())return false;
-        var cloak=Catalog.visibleCloak();
+        if(player==null)return false;
+        var cloak=SharedCosmetics.cloak(state);
         if(cloak==null)return false;
 
         float[] cloth=cloak.boxes()[0];
         int rgb=(int)cloth[6], print=(int)cloth[8], frames=print<5?1:16;
         float frame=CapeMotion.frame(state.ageInTicks,frames);
-        int moon=cloak.moonGlow()?Catalog.moonAlpha():0;
+        int moon=cloak.moonGlow()?SharedCosmetics.cloakAlpha(state):0;
+        boolean full=cloak.moonGlow()&&SharedCosmetics.fullPrint(state);
+        int printLight=full?0xf000f0:light;
         boolean foil=state.chestEquipment.hasFoil();
         float shimmer=Morn.wallet.instantMotion?0:state.ageInTicks*.14f;
         // Each half gets the whole print, so lettering and asymmetric logos
@@ -39,8 +41,10 @@ public final class CapeWings {
                     var blocks=new Locker.Blocks(pose,v,light);
                     wing.shell(blocks,rgb,Attachments.shade(rgb,-.28f));
                 });
-                if(print>=0)collector.submitCustomGeometry(stack,RenderTypes.entityCutout(Catalog.PRINTS[print]),
-                    (pose,v)->wing.print(new Locker.Blocks(pose,v,light),frame,frames,.008f));
+                if(cloak==SharedCosmetics.VIDAV)collector.submitCustomGeometry(stack,(full?RenderTypes.entityTranslucentEmissive(SharedCosmetics.VIDAV_PRINT):RenderTypes.entityCutout(SharedCosmetics.VIDAV_PRINT)),
+                    (pose,v)->wing.print(new Locker.Blocks(pose,v,printLight),0,1,.008f));
+                else if(print>=0)collector.submitCustomGeometry(stack,(full?RenderTypes.entityTranslucentEmissive(Catalog.PRINTS[print]):RenderTypes.entityCutout(Catalog.PRINTS[print])),
+                    (pose,v)->wing.print(new Locker.Blocks(pose,v,printLight),frame,frames,.008f));
                 // 26.3 no longer provides the old standalone armor glint layer.
                 // Use one soft travelling highlight across all supported versions.
                 if(foil)collector.submitCustomGeometry(stack,RenderTypes.entityTranslucentEmissive(Attachments.WHITE),
@@ -50,7 +54,7 @@ public final class CapeWings {
                     },0,1,.014f));
                 if(print==16)collector.submitCustomGeometry(stack,RenderTypes.entityTranslucentEmissive(Catalog.PRINTS[17]),
                     (pose,v)->wing.print(new Locker.Blocks(pose,v,0xf000f0),frame,frames,.021f));
-                if(moon>0)collector.submitCustomGeometry(stack,RenderTypes.entityTranslucentEmissive(Catalog.VIDAV_MOON),
+                if(moon>0)collector.submitCustomGeometry(stack,RenderTypes.entityTranslucentEmissive(cloak==SharedCosmetics.VIDAV?SharedCosmetics.VIDAV_GLOW:Catalog.VIDAV_MOON),
                     (pose,v)->wing.print(new Locker.Blocks(pose,v,0xf000f0,moon),0,1,.021f));
             } finally {
                 stack.popPose();

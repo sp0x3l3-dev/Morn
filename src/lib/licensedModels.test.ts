@@ -5,7 +5,9 @@ import { closet } from "./locker"
 import { licensedItems, licensedGeometry } from "./licensedModels"
 describe("licensed cosmetics",()=>{
   it("keeps existing catalogue identifiers and finite authored triangles",()=>{
-    expect(closet).toHaveLength(90)
+    expect(closet).toHaveLength(102)
+    expect(closet[36]?.name).toBe("Goldfish")
+    expect(closet.slice(90).every(item=>item.group==="Halos"&&item.slot==="halo")).toBe(true)
     expect(Object.keys(licensedItems)).toEqual(["36"])
     for(const [id,item] of Object.entries(licensedItems)){
       expect(closet[Number(id)]).toBeDefined()

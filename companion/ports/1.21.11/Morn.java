@@ -35,11 +35,14 @@ public final class Morn implements ClientModInitializer {
         boolean horns, wings, mute, hideInventory = true, hideBadge;
         int colours=1, accent;
         boolean hideCosmetics;
+        int cloakGlow=GlowMode.NIGHT, haloGlow=GlowMode.FULL;
+        boolean hideSharedCosmetics;
         boolean instantMotion;
         int head, specs, back, pet, banner, dye;
         String pixels = "";
         void normalize() {
             accent=Math.floorMod(accent,Style.ACCENTS.length);
+            cloakGlow=GlowMode.normalize(cloakGlow);haloGlow=GlowMode.normalize(haloGlow);
             head=Math.floorMod(head,4);
             specs=Math.floorMod(specs,4);
             back=Math.floorMod(back,3);
@@ -91,6 +94,7 @@ public final class Morn implements ClientModInitializer {
         locker=KeyBindingHelper.registerKeyBinding(new KeyMapping("key.morn.locker",InputConstants.KEY_RSHIFT,KEY_CATEGORY));
         preferences=KeyBindingHelper.registerKeyBinding(new KeyMapping("key.morn.settings",InputConstants.KEY_RCONTROL,KeyMapping.Category.INVENTORY));
         Badges.register();
+        SharedCosmetics.register();
         ScreenEvents.AFTER_INIT.register((client,screen,w,h) -> {
             if (!(screen instanceof InventoryScreen || screen instanceof CreativeModeInventoryScreen)) return;
             if (wallet==null || wallet.hideInventory) return;
@@ -109,6 +113,7 @@ public final class Morn implements ClientModInitializer {
 
     private static void tick(Minecraft mc) {
         Badges.tick(mc);
+        SharedCosmetics.tick(mc);
         while(preferences.consumeClick()){
             if(wallet!=null && mc.player!=null && mc.level!=null && mc.screen==null && mc.player.isAlive())
                 mc.setScreen(new Wardrobe.Preferences(null));
